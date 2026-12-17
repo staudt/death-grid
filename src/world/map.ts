@@ -1,62 +1,23 @@
 import type { TextureBank } from '../render/texture';
+import {
+  DEFAULT_CEIL_Z,
+  decodeHeight,
+  toV2,
+  type EntityDef,
+  type KeyColor,
+  type LevelData,
+  type LevelDataV2,
+  type LightDef,
+  type RGB,
+} from './levelFormat';
 
-/* ---------------- Level file format (JSON in src/world/levels) ---------------- */
+export type { EntityDef, KeyColor, LevelData, LevelDataV2, LightDef, RGB } from './levelFormat';
 
-export type RGB = [number, number, number];
-
-export interface TileDef {
-  /** Wall texture name. Omit for an open cell. */
-  wall?: string;
-  /** Wall height in world units (1 = standard). Tall walls are only visible over sky cells. */
-  wallHeight?: number;
-  floor?: string;
-  /** Ceiling texture name; null = open sky. Defaults to level.defaultCeil. */
-  ceil?: string | null;
-  /** Sliding door centered in the cell. Axis auto-detected from neighbouring walls. */
-  door?: { tex: string; key?: KeyColor; locked?: boolean };
-  /** Entity placed at the cell center (e.g. player start, spawn zone). */
-  entity?: Omit<EntityDef, 'x' | 'y'>;
-}
-
-export type KeyColor = 'red' | 'blue' | 'yellow';
-
-export interface LightDef {
-  x: number;
-  y: number;
-  radius: number;
-  /** 0..1 per channel. */
-  color: RGB;
-  intensity: number;
-  /** Flickering lights are evaluated per frame instead of baked. */
-  flicker?: number;
-}
-
-export interface EntityDef {
-  type: string;
-  x: number;
-  y: number;
-  angle?: number;
-  [prop: string]: unknown;
-}
-
-export interface LevelData {
-  name: string;
-  mode: 'waves' | 'explore';
-  objective?: string;
-  rows: string[];
-  legend: Record<string, TileDef>;
-  defaultFloor: string;
-  defaultCeil: string | null;
-  /** Ambient light 0..1+ per channel. */
-  ambient: RGB;
-  /** Fog color (0-255) and the distance at which fog is total. */
-  fog: { color: RGB; far: number };
-  sky?: string;
-  weather?: 'rain' | null;
-  lights: LightDef[];
-  entities: EntityDef[];
-  waves?: unknown;
-}
+/** Highest rise a walker climbs without jumping. */
+export const STEP_UP = 0.3;
+/** Body heights, used for headroom checks. */
+export const STAND_HEIGHT = 0.8;
+export const CROUCH_HEIGHT = 0.5;
 
 /* ---------------- Runtime map ---------------- */
 
@@ -76,6 +37,20 @@ export interface Door {
   hold: number;
 }
 
+/** A thin wall on a cell edge, resolved for runtime use. */
+export interface EdgeBrush {
+  tex: number;
+  z0: number;
+  z1: number;
+  solid: boolean;
+  blocksSight: boolean;
+  cutout: boolean;
+  breakable: boolean;
+  reachThrough: boolean;
+}
+
+export type HitKind = 'none' | 'wall' | 'floor' | 'ceil' | 'edge' | 'door';
+
 export interface DynamicLight {
   x: number;
   y: number;
@@ -88,7 +63,16 @@ export interface DynamicLight {
 export class GameMap {
   readonly w: number;
   readonly h: number;
-  /** Wall texture id per cell (0 = no wall). */
+  /** Floor and ceiling height per cell. Open sky = Infinity. A cell with floorZ >= ceilZ is closed. */
+  readonly floorZ: Float32Array;
+  readonly ceilZ: Float32Array;
+  /** Texture ids of the faces below the floor top / above the ceiling (0 = none). */
+  readonly sideLo: Uint16Array;
+  readonly sideHi: Uint16Array;
+  /**
+   * Renderer view of raised cells until the height renderer lands (roadmap L2): texture id of any
+   * cell with a raised floor, drawn as a block from 0 to wallH. 0 = not drawn.
+   */
   readonly wall: Uint16Array;
   readonly wallH: Float32Array;
   readonly floor: Uint16Array;
@@ -97,6 +81,10 @@ export class GameMap {
   /** Door index per cell or -1. */
   readonly doorAt: Int16Array;
   readonly doors: Door[] = [];
+  /** Edge brush index per edge or -1. Both arrays are (w+1)*(h+1), index ey*(w+1)+ex. */
+  readonly edgeN: Int16Array;
+  readonly edgeW: Int16Array;
+  readonly edgeBrushes: EdgeBrush[] = [];
   /** Baked static light at cell vertices: (w+1)*(h+1)*3 floats. */
   readonly light: Float32Array;
   readonly entities: EntityDef[] = [];
@@ -106,65 +94,109 @@ export class GameMap {
   readonly skyTex: number;
   readonly hasSky: boolean;
   readonly maxWallH: number;
+  /** Details of the last raycast3d hit. */
+  readonly hit = { kind: 'none' as HitKind, cx: 0, cy: 0 };
+  readonly data: LevelDataV2;
+  /** 1 = a ground-level walker can't stand in this cell (raised floor or too little headroom). */
+  private readonly blocked: Uint8Array;
 
-  constructor(
-    readonly data: LevelData,
-    bank: TextureBank,
-  ) {
+  constructor(level: LevelData, bank: TextureBank) {
+    const data = toV2(level);
+    this.data = data;
     const rows = data.rows;
     this.h = rows.length;
     this.w = Math.max(...rows.map((r) => r.length));
     const n = this.w * this.h;
+    this.floorZ = new Float32Array(n);
+    this.ceilZ = new Float32Array(n);
+    this.sideLo = new Uint16Array(n);
+    this.sideHi = new Uint16Array(n);
     this.wall = new Uint16Array(n);
     this.wallH = new Float32Array(n).fill(1);
     this.floor = new Uint16Array(n);
     this.ceil = new Uint16Array(n);
     this.doorAt = new Int16Array(n).fill(-1);
+    this.blocked = new Uint8Array(n);
+    const en = (this.w + 1) * (this.h + 1);
+    this.edgeN = new Int16Array(en).fill(-1);
+    this.edgeW = new Int16Array(en).fill(-1);
     this.fogColor = data.fog.color;
     this.fogFar = data.fog.far;
     this.skyTex = data.sky ? bank.id(data.sky) : 0;
     const defFloor = bank.id(data.defaultFloor);
     const defCeil = data.defaultCeil ? bank.id(data.defaultCeil) : 0;
+    const zBase = data.zBase ?? 0;
     let anySky = false;
     let maxH = 1;
 
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
         const i = y * this.w + x;
-        const ch = rows[y][x] ?? ' ';
-        const def: TileDef = data.legend[ch] ?? (ch === '.' || ch === ' ' ? {} : { wall: data.legend['#']?.wall });
-        if (def.wall) {
-          this.wall[i] = bank.id(def.wall);
-          this.wallH[i] = def.wallHeight ?? 1;
+        const b = data.brushes[rows[y][x] ?? ' '] ?? {};
+        this.floor[i] = b.floor ? bank.id(b.floor) : defFloor;
+        this.ceil[i] = b.ceil === null ? 0 : b.ceil ? bank.id(b.ceil) : defCeil;
+        const fz = decodeHeight(data.floorZ?.[y]?.[x], zBase) ?? b.floorZ ?? 0;
+        let cz = decodeHeight(data.ceilZ?.[y]?.[x], zBase) ?? b.ceilZ ?? DEFAULT_CEIL_Z;
+        if (cz === Infinity) this.ceil[i] = 0;
+        if (this.ceil[i] === 0) cz = Infinity;
+        this.floorZ[i] = fz;
+        this.ceilZ[i] = cz;
+        this.sideLo[i] = b.side ? bank.id(b.side) : 0;
+        this.sideHi[i] = b.sideUpper ? bank.id(b.sideUpper) : this.sideLo[i];
+        const closed = fz >= cz;
+        if (fz > 0 || closed) {
+          this.wall[i] = this.sideLo[i] || this.floor[i];
+          this.wallH[i] = closed ? Math.max(fz, DEFAULT_CEIL_Z) : fz;
           maxH = Math.max(maxH, this.wallH[i]);
         }
-        this.floor[i] = def.floor ? bank.id(def.floor) : defFloor;
-        this.ceil[i] = def.ceil === null ? 0 : def.ceil ? bank.id(def.ceil) : defCeil;
-        if (!def.wall && this.ceil[i] === 0) anySky = true;
-        if (def.door) {
+        if (fz > STEP_UP || cz - Math.max(fz, 0) < STAND_HEIGHT) this.blocked[i] = 1;
+        if (!this.wall[i] && this.ceil[i] === 0) anySky = true;
+        if (b.door) {
           this.doorAt[i] = this.doors.length;
           this.doors.push({
             cx: x,
             cy: y,
             planeY: false, // resolved below once all walls are known
-            tex: bank.id(def.door.tex),
-            key: def.door.key,
-            locked: def.door.locked ?? false,
+            tex: bank.id(b.door.tex),
+            key: b.door.key,
+            locked: b.door.locked ?? false,
             open: 0,
             dir: 0,
             hold: 0,
           });
         }
-        if (def.entity) this.entities.push({ ...def.entity, x: x + 0.5, y: y + 0.5 } as EntityDef);
+        if (b.entity) this.entities.push({ ...b.entity, x: x + 0.5, y: y + 0.5, z: b.entity.z ?? fz } as EntityDef);
       }
     }
     for (const d of this.doors) {
       // Walls left+right of the door -> door plane runs along x (constant y), passage is north/south.
       d.planeY = this.isWall(d.cx - 1, d.cy) && this.isWall(d.cx + 1, d.cy);
     }
+
+    const brushIndex = new Map<string, number>();
+    for (const [name, eb] of Object.entries(data.edgeBrushes ?? {})) {
+      brushIndex.set(name, this.edgeBrushes.length);
+      const cutout = eb.cutout ?? false;
+      this.edgeBrushes.push({
+        tex: bank.id(eb.tex),
+        z0: eb.z0 ?? 0,
+        z1: eb.z1 ?? 1,
+        solid: eb.solid ?? true,
+        blocksSight: eb.blocksSight ?? !cutout,
+        cutout,
+        breakable: eb.breakable ?? false,
+        reachThrough: eb.reachThrough ?? false,
+      });
+    }
+    for (const e of data.edges ?? []) {
+      const bi = brushIndex.get(e.brush);
+      if (bi === undefined) throw new Error(`Unknown edge brush "${e.brush}"`);
+      (e.side === 'n' ? this.edgeN : this.edgeW)[e.y * (this.w + 1) + e.x] = bi;
+    }
+
     this.hasSky = anySky && this.skyTex !== 0;
     this.maxWallH = maxH;
-    this.entities.push(...data.entities);
+    for (const e of data.entities) this.entities.push(e.z !== undefined ? e : { ...e, z: this.floorAt(e.x, e.y) });
     for (const l of data.lights) if (l.flicker) this.flickerLights.push({ ...l, phase: Math.random() * 100 });
     this.light = this.bakeLight(data);
   }
@@ -175,23 +207,37 @@ export class GameMap {
   inBounds(x: number, y: number) {
     return x >= 0 && y >= 0 && x < this.w && y < this.h;
   }
-  isWall(x: number, y: number) {
-    return !this.inBounds(x, y) || this.wall[y * this.w + x] !== 0;
+  /** Floor height under a world position (0 outside the map). */
+  floorAt(x: number, y: number) {
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    return this.inBounds(cx, cy) ? this.floorZ[cy * this.w + cx] : 0;
   }
-  /** Blocks movement: walls and doors that aren't (almost) fully open. */
-  isSolid(x: number, y: number) {
+  /** A ground-level walker can't stand here (ignores doors). Out of bounds counts as wall. */
+  isWall(x: number, y: number) {
+    return !this.inBounds(x, y) || this.blocked[y * this.w + x] !== 0;
+  }
+  /**
+   * Can a body with feet at feetZ and the given height NOT occupy the cell?
+   * Blocked by a floor rising more than STEP_UP above the feet, too little headroom, or a closed door.
+   */
+  isSolidAt(x: number, y: number, feetZ: number, height: number) {
     if (!this.inBounds(x, y)) return true;
     const i = y * this.w + x;
-    if (this.wall[i] !== 0) return true;
+    const fz = this.floorZ[i];
+    if (fz > feetZ + STEP_UP) return true;
+    if (this.ceilZ[i] - Math.max(fz, feetZ) < height) return true;
     const d = this.doorAt[i];
     return d >= 0 && this.doors[d].open < 0.85;
   }
+  /** Blocks movement at ground level: raised cells and doors that aren't (almost) fully open. */
+  isSolid(x: number, y: number) {
+    return this.isSolidAt(x, y, 0, STAND_HEIGHT);
+  }
   /** Blocks sight/bullets: like isSolid but doors only block while mostly closed. */
   blocksSight(x: number, y: number) {
-    if (!this.inBounds(x, y)) return true;
-    const i = y * this.w + x;
-    if (this.wall[i] !== 0) return true;
-    const d = this.doorAt[i];
+    if (this.isWall(x, y)) return true;
+    const d = this.doorAt[y * this.w + x];
     return d >= 0 && this.doors[d].open < 0.5;
   }
 
@@ -231,6 +277,90 @@ export class GameMap {
     return maxDist;
   }
 
+  /**
+   * 3D ray through the height field. Starts at (x0, y0, z0), moves along the unit horizontal
+   * direction (dx, dy) and rises `slope` per horizontal unit. Returns the horizontal distance to the
+   * first floor, ceiling, cell side, sight-blocking edge or closed door, capped at maxDist.
+   * Details go to `this.hit`.
+   */
+  raycast3d(x0: number, y0: number, z0: number, dx: number, dy: number, slope: number, maxDist: number) {
+    const hit = this.hit;
+    const W = this.w;
+    const EW = W + 1;
+    let mx = Math.floor(x0);
+    let my = Math.floor(y0);
+    hit.cx = mx;
+    hit.cy = my;
+    if (!this.inBounds(mx, my)) {
+      hit.kind = 'wall';
+      return 0;
+    }
+    const ddx = dx === 0 ? 1e30 : Math.abs(1 / dx);
+    const ddy = dy === 0 ? 1e30 : Math.abs(1 / dy);
+    const sx = dx < 0 ? -1 : 1;
+    const sy = dy < 0 ? -1 : 1;
+    let sdx = (dx < 0 ? x0 - mx : mx + 1 - x0) * ddx;
+    let sdy = (dy < 0 ? y0 - my : my + 1 - y0) * ddy;
+    let t0 = 0;
+    for (;;) {
+      // Floor / ceiling of the current cell between t0 and the next boundary.
+      const i = my * W + mx;
+      const tEnd = Math.min(sdx, sdy, maxDist);
+      const zEnd = z0 + slope * tEnd;
+      if (zEnd < this.floorZ[i]) {
+        hit.kind = 'floor';
+        return slope < 0 ? Math.max(t0, (this.floorZ[i] - z0) / slope) : t0;
+      }
+      if (zEnd > this.ceilZ[i]) {
+        hit.kind = 'ceil';
+        return slope > 0 ? Math.max(t0, (this.ceilZ[i] - z0) / slope) : t0;
+      }
+      if (tEnd >= maxDist) {
+        hit.kind = 'none';
+        return maxDist;
+      }
+      // Cross into the next cell. The edge on a shared border belongs to the east / south cell.
+      let t: number;
+      let e: number;
+      if (sdx < sdy) {
+        t = sdx;
+        sdx += ddx;
+        e = this.edgeW[my * EW + (sx > 0 ? mx + 1 : mx)];
+        mx += sx;
+      } else {
+        t = sdy;
+        sdy += ddy;
+        e = this.edgeN[(sy > 0 ? my + 1 : my) * EW + mx];
+        my += sy;
+      }
+      const z = z0 + slope * t;
+      hit.cx = mx;
+      hit.cy = my;
+      if (e >= 0) {
+        const eb = this.edgeBrushes[e];
+        if (eb.blocksSight && z >= eb.z0 && z <= eb.z1) {
+          hit.kind = 'edge';
+          return t;
+        }
+      }
+      if (!this.inBounds(mx, my)) {
+        hit.kind = 'wall';
+        return t;
+      }
+      const ni = my * W + mx;
+      const d = this.doorAt[ni];
+      if (d >= 0 && this.doors[d].open < 0.5) {
+        hit.kind = 'door';
+        return t;
+      }
+      if (z < this.floorZ[ni] || z > this.ceilZ[ni]) {
+        hit.kind = 'wall';
+        return t;
+      }
+      t0 = t;
+    }
+  }
+
   /** Bilinear sample of baked light at a world position into out[0..2]. */
   sampleLight(x: number, y: number, out: Float32Array | number[]) {
     const W = this.w + 1;
@@ -267,7 +397,7 @@ export class GameMap {
     }
   }
 
-  private bakeLight(data: LevelData) {
+  private bakeLight(data: LevelDataV2) {
     const W = this.w + 1;
     const H = this.h + 1;
     const L = new Float32Array(W * H * 3);

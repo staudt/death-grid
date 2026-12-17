@@ -6,18 +6,21 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 
 | Phase | State | Goal |
 |---|---|---|
-| L1 Format & runtime map | **Next** | Level format v2 with cell heights and edges; v1 levels still load |
-| L2 Renderer | Planned | Draw floor and ceiling heights, step faces and thin edges, with a per-pixel depth buffer |
+| L1 Format & runtime map | Done | Level format v2 with cell heights and edges; v1 levels still load |
+| L2a Depth buffer | **Next** | Per-pixel depth buffer; sprites and rain test it. Looks the same |
+| L2b Height renderer | Planned | Draw floor and ceiling heights, step faces and thin edges |
 | L3 Physics & AI | Planned | Player, bullets, zombies and pathing understand heights and edges |
 | L4 Thin edges in full | Planned | Edge doors, railings, windows, chainlink, breakable glass |
+| C1 Engine / content split | Planned | Theme content out of the engine; one content pack registers it. Before L5 |
 | L5 Editor | Planned | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | Backlog | Tagged cells and edges driving events, lifts and secrets |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
+| C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
 | A Art pipeline & polish | Backlog | Leftover TODOs from `ART_SPEC.md` |
 
-L1–L5 run in order. The F phases come after L5, in any order. The A items can be done at any time.
+L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Level system: locked decisions
 
@@ -79,9 +82,18 @@ It stays hand-editable and readable in diffs:
 
 ## L2 Renderer
 
-**Goal:** draw the new geometry.
+**Goal:** draw the new geometry. Split in two so each part is a small, safe change.
 
-- `src/render/view.ts`: a **per-pixel depth buffer** (`depth: Float32Array(W*H)`, about 230k floats at 640×360). `sprites.ts` and `weather.ts` test depth per pixel instead of the per-column `zbuf`, so a step in front of a zombie hides its legs.
+### L2a Per-pixel depth buffer
+
+- `src/render/view.ts`: add `depth: Float32Array(W*H)` (about 230k floats at 640×360). The current wall and floor passes write it.
+- `sprites.ts` and `weather.ts` test depth per pixel instead of the per-column `zbuf`. Once L2b lands, a step in front of a zombie hides its legs.
+- Remove `zbuf` once nothing reads it.
+
+**Done when:** the game looks the same, and frame time doesn't get worse in a way you can notice.
+
+### L2b Height renderer
+
 - `src/render/raycaster.ts`: replace `renderWalls` and `renderFloorCeil` with one front-to-back column pass that keeps an open window `[yTop, yBot]`:
   1. At each cell boundary the ray crosses, draw the lower step face if the next floor is higher and the upper face if the next ceiling is lower. Shrink the window.
   2. Draw the floor and ceiling of the cell being left as vertical spans: `dist = (eyeZ - floorZ) * F / (y - horizon)`. Draw sky where the ceiling is open.
@@ -120,6 +132,48 @@ It stays hand-editable and readable in diffs:
 - Zombies see through fences. An edge flagged `reachThrough` lets them attack through it.
 
 **Done when:** a test level has each type of edge, and each one behaves correctly in play.
+
+## C Engine / content split
+
+**Why:** the theme of the game (setting, enemies, weapons, assets) may change. The engine core already never imports game code: `src/render/` and `src/world/` don't import `src/game/`, `src/ui/` or `src/audio/`. But theme content still sits in engine folders or is written as code. The goal is that a new theme is mostly a new content pack, not engine edits.
+
+**Not a goal:** a general-purpose engine with plugins or scripting. `src/game/` (a wave shooter where enemies chase you) is allowed to be game-specific. A very different genre would rewrite it and reuse the engine.
+
+### C1 Split (before L5; mostly moving files)
+
+- Two top-level areas:
+  - **engine:** rendering, map, view, texture bank, post-FX, input, loop, path-finding
+  - **content:** everything that defines this theme
+- Move theme files out of `src/render/`:
+  - `procedural.ts` (generated textures)
+  - `props.ts` (prop drawing and `PROP_INFO`)
+  - `placeholderGuns.ts` and `adsSight.ts` (weapon art)
+- One **content pack** entry point registers:
+  - textures, each with a category for the editor (wall, floor, ceiling, edge)
+  - props with their settings
+  - sprite sheets
+  - sounds
+  - levels
+- `main.ts` loads the pack instead of hard-coding the sheets `['zombie', 'shotgun', 'pistol', 'smg']` and `alley.json`.
+- The editor (L5) builds its texture, prop and entity pickers from the pack's catalog.
+- The engine may use only generic names; nothing in it refers to a theme name.
+
+**Done when:**
+- `src/render/` and `src/world/` contain no theme names (a grep finds none).
+- `main.ts` names no specific asset or level.
+- The game looks and plays the same.
+
+### C2 Game data as content (backlog; when the new theme is decided)
+
+- These definitions move from code into pack data:
+  - `WEAPON_DEFS` (`src/game/weapons.ts`)
+  - `ZOMBIE_KINDS` (`src/game/zombie.ts`)
+  - `DEFAULT_WAVES` (`src/game/waves.ts`)
+  - the sfx recipes (`src/audio/sfx.ts`)
+- Entity types in levels (`zombie_spawn`, `pickup`, `prop`, …) map to handlers the game registers, not to fixed branches in `Game.start`.
+- The player's movement constants (speeds, jump, eye height) become pack settings.
+
+**Done when:** a second, minimal content pack (other textures, one enemy, one weapon, one level) runs without engine changes.
 
 ## L5 Editor: `/tools/editor.html` + `tools/editor.ts`
 

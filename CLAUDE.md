@@ -27,7 +27,7 @@ A Wolf3D-style zombie survival shooter. It is a custom software DDA raycaster in
 
 ## Content
 
-- **Levels:** JSON in `src/world/levels/`. The format is the `LevelData` type in `src/world/map.ts`. `main.ts` currently always loads `alley.json`.
+- **Levels:** JSON in `src/world/levels/`. Formats (v2 with heights and edges, legacy v1) are in `src/world/levelFormat.ts`; `GameMap` (`src/world/map.ts`) loads either. Until roadmap L2, `GameMap.wall`/`wallH` are derived from heights for the old renderer. `main.ts` currently always loads `alley.json`.
 - **Textures:** procedural, in `src/render/procedural.ts`. Override one with `public/textures/<name>.png` and list the name in `public/textures/index.json`.
 - **Sound:** procedural, in `src/audio/sfx.ts`. Override through `public/sfx/` in the same way.
 - **Sprites:** sheets in `assets/` go through the `tools/sprites` pipeline and land in `public/sprites/`.
@@ -40,6 +40,7 @@ A Wolf3D-style zombie survival shooter. It is a custom software DDA raycaster in
 - Systems talk through `GameContext` (`src/game/types.ts`), so each one can be developed and tested on its own.
 - Zombies navigate a flow field (`src/game/pathing.ts`). Its `PathMap` interface lets tests pass plain objects instead of a `GameMap`.
 - UI is DOM (`src/ui/`), drawn over the canvas.
+- **Keep the engine theme-free.** The theme may change. `src/render/` and `src/world/` never import `src/game/`, `src/ui/` or `src/audio/`. New theme content (textures, props, enemies, weapons) goes in content code, not engine code (roadmap phase C).
 
 ## Roadmap
 

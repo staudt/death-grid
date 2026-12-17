@@ -62,5 +62,5 @@ The level-system decisions are **locked**; don't reopen them without a new reaso
 - Keep existing levels working; level format changes must stay backward compatible.
 - **Credits are limited:** work in small roadmap steps, and commit and push to `main` after each one (that also deploys Pages). Start a session by reading "Where we left off" in `docs/ROADMAP.md`, and update it before finishing.
 - Gameplay rules get headless tests with the real `GameMap` and the testbed level (see `src/game/player.test.ts`, `src/world/levelFormat.test.ts`).
-- Vitest sometimes fails every file at once with `Cannot read properties of undefined (reading 'config')`, usually right after test files change. Rerun once before investigating.
+- Vitest sometimes fails every file at once with `Cannot read properties of undefined (reading 'config')`. From Git Bash it can keep failing; run `npx vitest run` from PowerShell instead, where it passes.
 - No Python on this machine. For scripted edits, use Node (`node file.mjs`) or sed.

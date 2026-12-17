@@ -34,6 +34,7 @@ const SFX_NAMES: readonly SfxName[] = [
   'wave_clear',
   'impact_flesh',
   'impact_wall',
+  'glass_break',
   'headshot',
 ];
 const SFX_SET = new Set<string>(SFX_NAMES);
@@ -596,6 +597,27 @@ const SYNTH: Record<SfxName, Spec> = {
         const a = hp.set('hp', sr, 2000, 0.7).process(r.sym()) * Math.exp(-t / 0.008) * 0.7;
         const b = bp.set('bp', sr, 4500, 2).process(r.sym()) * Math.exp(-t / 0.015) * 0.4;
         return a + b;
+      });
+    },
+  },
+
+  glass_break: {
+    variants: 2,
+    make: (sr, r) => {
+      const crash = new Biquad();
+      const air = new Biquad();
+      // Tinkles: short ringing partials started at random times as the shards land.
+      const tink: { t: number; f: number; a: number }[] = [];
+      for (let i = 0; i < 26; i++) tink.push({ t: 0.02 + r.next() ** 1.6 * 0.7, f: 2800 + r.next() * 4800, a: 0.08 + r.next() * 0.14 });
+      return gen(sr, 0.9, (t) => {
+        const c = crash.set('hp', sr, 2400, 0.8).process(r.sym()) * Math.exp(-t / 0.06) * 0.9;
+        const n = air.set('bp', sr, 6000, 1.2).process(r.sym()) * Math.exp(-t / 0.25) * 0.25;
+        let k = 0;
+        for (let i = 0; i < tink.length; i++) {
+          const d = t - tink[i].t;
+          if (d > 0 && d < 0.12) k += Math.sin(TAU * tink[i].f * d) * Math.exp(-d / 0.02) * tink[i].a;
+        }
+        return Math.tanh((c + n + k) * 1.4);
       });
     },
   },

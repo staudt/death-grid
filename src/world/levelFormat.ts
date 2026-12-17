@@ -72,7 +72,10 @@ export interface EdgeBrushDef {
   blocksSight?: boolean;
   /** Texture has alpha holes (chainlink, grates). */
   cutout?: boolean;
+  /** Shooting it breaks it (glass). */
   breakable?: boolean;
+  /** Edge brush that replaces it when broken (e.g. an empty frame). Default: the edge is removed. */
+  breaksTo?: string;
   /** Zombies can attack through it. */
   reachThrough?: boolean;
 }

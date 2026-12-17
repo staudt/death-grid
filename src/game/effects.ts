@@ -149,6 +149,17 @@ const PARTICLE_SPECS: SpriteSpec[] = [
     },
   },
   {
+    name: 'glass',
+    w: 2,
+    h: 2,
+    ay: 1,
+    draw: (s) => {
+      s.px(0, 0, [220, 236, 244]);
+      s.px(1, 0, [150, 180, 196]);
+      s.px(0, 1, [120, 150, 168]);
+    },
+  },
+  {
     name: 'spark',
     w: 3,
     h: 3,
@@ -358,6 +369,23 @@ export class Effects implements EffectsApi {
       p.bounce = 0.3;
       p.frame = this.F.chip;
       p.wpp = 0.014;
+    }
+  }
+
+  shatter(x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, dirX: number, dirY: number) {
+    const r = this.rng;
+    for (let i = 0; i < 28; i++) {
+      const k = r.next();
+      const p = this.spawn(Kind.Chip, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, r.range(z0, z1));
+      const sp = r.range(0.3, 2.2);
+      p.vx = dirX * sp + r.range(-0.6, 0.6);
+      p.vy = dirY * sp + r.range(-0.6, 0.6);
+      p.vz = r.range(-0.3, 1.0);
+      p.life = p.maxLife = r.range(1.5, 3);
+      p.gravity = 8;
+      p.bounce = 0.25;
+      p.frame = this.F.glass;
+      p.wpp = r.range(0.01, 0.02);
     }
   }
 

@@ -46,6 +46,8 @@ export interface EdgeBrush {
   blocksSight: boolean;
   cutout: boolean;
   breakable: boolean;
+  /** Edge brush index that replaces this one when broken, or -1 to remove the edge. */
+  breaksTo: number;
   reachThrough: boolean;
 }
 
@@ -92,8 +94,8 @@ export class GameMap {
   readonly fogFar: number;
   readonly skyTex: number;
   readonly hasSky: boolean;
-  /** Details of the last raycast3d hit. */
-  readonly hit = { kind: 'none' as HitKind, cx: 0, cy: 0 };
+  /** Details of the last raycast3d hit. `edge` is the edge slot (see edgeSlot) when kind is 'edge', else -1. */
+  readonly hit = { kind: 'none' as HitKind, cx: 0, cy: 0, edge: -1 };
   readonly data: LevelDataV2;
   /** 1 = a ground-level walker can't stand in this cell (raised floor or too little headroom). */
   private readonly blocked: Uint8Array;
@@ -168,8 +170,14 @@ export class GameMap {
     }
 
     const brushIndex = new Map<string, number>();
-    for (const [name, eb] of Object.entries(data.edgeBrushes ?? {})) {
-      brushIndex.set(name, this.edgeBrushes.length);
+    const edgeDefs = Object.entries(data.edgeBrushes ?? {});
+    edgeDefs.forEach(([name], i) => brushIndex.set(name, i));
+    for (const [, eb] of edgeDefs) {
+      let breaksTo = -1;
+      if (eb.breaksTo !== undefined) {
+        breaksTo = brushIndex.get(eb.breaksTo) ?? -1;
+        if (breaksTo < 0) throw new Error(`Unknown edge brush "${eb.breaksTo}" in breaksTo`);
+      }
       const cutout = eb.cutout ?? false;
       this.edgeBrushes.push({
         tex: bank.id(eb.tex),
@@ -179,6 +187,7 @@ export class GameMap {
         blocksSight: eb.blocksSight ?? !cutout,
         cutout,
         breakable: eb.breakable ?? false,
+        breaksTo,
         reachThrough: eb.reachThrough ?? false,
       });
     }
@@ -246,6 +255,42 @@ export class GameMap {
     const cx = Math.floor(x);
     const cy = Math.floor(y);
     return this.inBounds(cx, cy) ? this.ceilZ[cy * this.w + cx] : Infinity;
+  }
+
+  /**
+   * Edge slot: one number for either edge array. North edges are y*(w+1)+x; west edges are offset
+   * by the length of edgeN.
+   */
+  edgeSlot(x: number, y: number, side: 'n' | 'w') {
+    const i = y * (this.w + 1) + x;
+    return side === 'n' ? i : this.edgeN.length + i;
+  }
+  /** Edge brush index in a slot (-1 = none). */
+  edgeAtSlot(slot: number) {
+    const n = this.edgeN.length;
+    return slot < n ? this.edgeN[slot] : this.edgeW[slot - n];
+  }
+  /** World end points [x0, y0, x1, y1] of the edge in a slot. */
+  edgeEnds(slot: number): [number, number, number, number] {
+    const n = this.edgeN.length;
+    const EW = this.w + 1;
+    const i = slot < n ? slot : slot - n;
+    const x = i % EW;
+    const y = (i - x) / EW;
+    return slot < n ? [x, y, x + 1, y] : [x, y, x, y + 1];
+  }
+  /**
+   * Break the edge in a slot if its brush is breakable: swap it to the brush's `breaksTo` (or remove
+   * it). Returns the brush index that broke, or -1 if nothing broke.
+   */
+  breakEdge(slot: number) {
+    const e = this.edgeAtSlot(slot);
+    if (e < 0 || !this.edgeBrushes[e].breakable) return -1;
+    const n = this.edgeN.length;
+    const to = this.edgeBrushes[e].breaksTo;
+    if (slot < n) this.edgeN[slot] = to;
+    else this.edgeW[slot - n] = to;
+    return e;
   }
 
   /** Does edge brush index e stop a body with feet at feetZ? Low edges (<= STEP_UP above the feet) are stepped over. */
@@ -369,6 +414,7 @@ export class GameMap {
     let my = Math.floor(y0);
     hit.cx = mx;
     hit.cy = my;
+    hit.edge = -1;
     if (!this.inBounds(mx, my)) {
       hit.kind = 'wall';
       return 0;
@@ -400,15 +446,19 @@ export class GameMap {
       // Cross into the next cell. The edge on a shared border belongs to the east / south cell.
       let t: number;
       let e: number;
+      let slot: number;
       if (sdx < sdy) {
         t = sdx;
         sdx += ddx;
-        e = this.edgeW[my * EW + (sx > 0 ? mx + 1 : mx)];
+        slot = my * EW + (sx > 0 ? mx + 1 : mx);
+        e = this.edgeW[slot];
+        slot += this.edgeN.length;
         mx += sx;
       } else {
         t = sdy;
         sdy += ddy;
-        e = this.edgeN[(sy > 0 ? my + 1 : my) * EW + mx];
+        slot = (sy > 0 ? my + 1 : my) * EW + mx;
+        e = this.edgeN[slot];
         my += sy;
       }
       const z = z0 + slope * t;
@@ -418,6 +468,7 @@ export class GameMap {
         const eb = this.edgeBrushes[e];
         if (eb.blocksSight && z >= eb.z0 && z <= eb.z1) {
           hit.kind = 'edge';
+          hit.edge = slot;
           return t;
         }
       }

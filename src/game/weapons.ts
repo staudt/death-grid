@@ -219,6 +219,8 @@ export interface TraceResult {
   /** World height at the hit. */
   z: number;
   actor?: Actor;
+  /** Edge slot that stopped the ray (GameMap.edgeSlot), or -1. */
+  edge: number;
 }
 
 /**
@@ -240,6 +242,7 @@ export function tracePellet(
 ): TraceResult {
   const tMax = Math.max(0, map.raycast3d(ox, oy, eyeZ, dx, dy, slope, range));
   const kind = map.hit.kind;
+  const edge = kind === 'edge' ? map.hit.edge : -1;
 
   let best: Actor | undefined;
   let bestT = tMax;
@@ -255,12 +258,12 @@ export function tracePellet(
     bestT = t;
     bestZ = z;
   }
-  if (best) return { kind: 'actor', t: bestT, z: bestZ, actor: best };
+  if (best) return { kind: 'actor', t: bestT, z: bestZ, actor: best, edge: -1 };
 
   const z = eyeZ + slope * tMax;
-  if (kind === 'none') return { kind: 'none', t: range, z };
-  if (kind === 'floor' || kind === 'ceil') return { kind, t: tMax, z };
-  return { kind: 'wall', t: tMax, z };
+  if (kind === 'none') return { kind: 'none', t: range, z, edge: -1 };
+  if (kind === 'floor' || kind === 'ceil') return { kind, t: tMax, z, edge: -1 };
+  return { kind: 'wall', t: tMax, z, edge };
 }
 
 /** Spare ammo shared between weapons, one pool per ammo type. */
@@ -805,6 +808,7 @@ export class Weapons {
     let anyHead = false;
     let fleshSfx = false;
     let wallSfx = false;
+    let broke = -1;
 
     for (let i = 0; i < def.pellets; i++) {
       const ang = p.angle + (rng.next() + rng.next() - 1) * spread;
@@ -834,6 +838,11 @@ export class Weapons {
           sfx.play('impact_flesh', { x: hx, y: hy });
           fleshSfx = true;
         }
+      } else if (r.edge >= 0 && (broke = map.breakEdge(r.edge)) >= 0) {
+        const eb = map.edgeBrushes[broke];
+        const [x0, y0, x1, y1] = map.edgeEnds(r.edge);
+        effects.shatter(x0, y0, x1, y1, eb.z0, eb.z1, dx, dy);
+        sfx.play('glass_break', { x: hx, y: hy });
       } else {
         effects.impact(hx, hy, clamp(r.z, 0.02, 0.98));
         if (!wallSfx) {

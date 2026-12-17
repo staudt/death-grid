@@ -56,6 +56,7 @@ export type SfxName =
   | 'wave_clear'
   | 'impact_flesh'
   | 'impact_wall'
+  | 'glass_break'
   | 'headshot';
 
 export interface SfxPlayOpts {
@@ -83,6 +84,8 @@ export interface EffectsApi {
   blood(x: number, y: number, z: number, dirX: number, dirY: number, amount: number): void;
   /** Dust/spark puff where a bullet hits a wall. */
   impact(x: number, y: number, z: number): void;
+  /** Glass shards from a pane on the segment (x0,y0)-(x1,y1) between heights z0..z1, thrown along (dirX, dirY). */
+  shatter(x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, dirX: number, dirY: number): void;
   /** Persistent blood pool decal on the floor (when a zombie dies). */
   bloodPool(x: number, y: number, size: number): void;
   /** Ejected shell casing from the player's position. */

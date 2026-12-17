@@ -72,7 +72,7 @@ describe('tracePellet', () => {
   /** Flat room: floor at 0, ceiling at 1, optional wall at distance d. */
   const room = (d = Infinity) => {
     const m = {
-      hit: { kind: 'none' as 'none' | 'wall' | 'floor' | 'ceil', cx: 0, cy: 0 },
+      hit: { kind: 'none' as 'none' | 'wall' | 'floor' | 'ceil', cx: 0, cy: 0, edge: -1 },
       raycast3d(_x: number, _y: number, z: number, _dx: number, _dy: number, s: number, max: number) {
         const f = s < 0 ? z / -s : Infinity;
         const c = s > 0 ? (1 - z) / s : Infinity;

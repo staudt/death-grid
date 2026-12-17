@@ -642,6 +642,61 @@ function chainlinkFence(name: string, seed: number): Texture {
   return cv.tex;
 }
 
+/**
+ * Window for a cutout edge (texture top = edge top): metal frame, a sill, a plaster wall below and
+ * clear glass (alpha 0) with a few opaque highlight streaks. `broken`: only jagged shards stay in the frame.
+ */
+function windowPane(name: string, seed: number, broken: boolean): Texture {
+  const cv = new Cv(name);
+  const rng = makeRng(seed);
+  const nz = fbm(seed + 1);
+  const FRAME: C[] = [[30, 34, 38], [52, 58, 62], [78, 86, 90], [112, 120, 122]];
+  const WALL: C[] = [[44, 40, 42], [62, 56, 56], [82, 74, 72], [100, 92, 88]];
+  const GLASS: C[] = [[90, 112, 128], [128, 152, 168], [176, 196, 210], [220, 232, 240]];
+  const SILL = 38;
+  // Glass area: x 3..60, y 4..SILL-1.
+  // Broken pane: triangular shards jut in from each frame side, one per 8px segment.
+  const tri = (along: number, depth: number, side: number) => {
+    const local = Math.abs((along & 7) - 3.5) / 4;
+    const peak = hash3(seed, along >> 3, side) ** 1.5 * 13;
+    return depth < peak * (1 - local);
+  };
+  const shard = (x: number, y: number) =>
+    tri(x, y - 4, 0) || tri(x + 3, SILL - 1 - y, 1) || tri(y, x - 3, 2) || tri(y + 5, 60 - x, 3);
+  for (let y = 0; y < 64; y++)
+    for (let x = 0; x < 64; x++) {
+      if (y >= SILL + 3) {
+        // plaster wall under the sill
+        let t = 0.45 + (nz(x, y) - 0.5) * 0.5;
+        if (y === SILL + 3) t -= 0.35; // shadow under the sill
+        cv.set(x, y, rampD(WALL, t, x, y));
+      } else if (y >= SILL) {
+        cv.set(x, y, rampD(FRAME, y === SILL ? 0.95 : 0.55 - (y - SILL) * 0.15, x, y));
+      } else if (y < 4 || x < 3 || x > 60) {
+        // frame: lit top/left, dark inner lip
+        let t = 0.55 + (nz(x, y) - 0.5) * 0.2;
+        if (y === 0 || x === 0) t += 0.3;
+        if (y === 3 || x === 2 || x === 63) t -= 0.3;
+        cv.set(x, y, rampD(FRAME, t, x, y));
+      } else if (broken && !shard(x, y)) {
+        cv.clear(x, y);
+      } else {
+        // Diagonal reflection streaks; everything else is see-through.
+        const d = (x + y * 0.6 + 64) % 26;
+        const streak = d < 2.2 || (d > 9 && d < 10);
+        if (broken) {
+          // Shards are opaque: dim glass with a lit rim on the broken edge.
+          const rim = !shard(x + 1, y) || !shard(x, y + 1) || !shard(x - 1, y) || !shard(x, y - 1);
+          cv.set(x, y, rampD(GLASS, rim ? 0.9 : streak ? 0.55 : 0.12 + nz(x, y) * 0.2, x, y));
+        } else if (streak) cv.set(x, y, rampD(GLASS, 0.75, x, y));
+        else cv.clear(x, y);
+      }
+    }
+  // grime spots on the wall
+  for (let k = 0; k < 30; k++) cv.shadeAt(rng.int(0, 63), rng.int(SILL + 4, 63), 0.8);
+  return cv.tex;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Floors / ceilings
 // ---------------------------------------------------------------------------------------------
@@ -1053,6 +1108,8 @@ const GENERATORS: Record<string, () => Texture> = {
   wood_crate: () => woodCrate('wood_crate', 13),
   chainlink_wall: () => chainlink('chainlink_wall', 14),
   chainlink_fence: () => chainlinkFence('chainlink_fence', 26),
+  window_glass: () => windowPane('window_glass', 27, false),
+  window_broken: () => windowPane('window_broken', 27, true),
   asphalt: () => asphalt('asphalt', 15, false),
   wet_asphalt: () => asphalt('wet_asphalt', 16, true),
   sidewalk: () => sidewalk('sidewalk', 17),

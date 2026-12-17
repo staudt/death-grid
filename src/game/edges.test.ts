@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { registerProceduralTextures } from '../render/procedural';
+import { TextureBank } from '../render/texture';
+import testbed from '../world/levels/testbed.json';
+import { GameMap, type LevelData } from '../world/map';
+import { tracePellet } from './weapons';
+
+function testbedMap() {
+  const bank = new TextureBank();
+  registerProceduralTextures(bank);
+  return new GameMap(testbed as unknown as LevelData, bank);
+}
+
+const WEST = Math.PI;
+
+describe('thin edges in play (testbed)', () => {
+  it('bullets pass through the chainlink fence', () => {
+    const map = testbedMap();
+    // Fence on the west edge of x=14, rows 1..4; shoot east from x=12.5 at chest height.
+    const r = tracePellet(map, [], 12.5, 2.5, 0.6, 1, 0, 0, 10);
+    expect(r.kind).toBe('wall');
+    expect(r.edge).toBe(-1);
+    expect(r.t).toBeGreaterThan(2); // the outer wall at x=15, not the fence at x=14
+  });
+
+  it('a shot breaks the window into its empty frame, which then lets shots through', () => {
+    const map = testbedMap();
+    // Window on the west edge of x=7, row 9; shoot west from x=9.5.
+    const slot = map.edgeSlot(7, 9, 'w');
+    const glass = map.edgeAtSlot(slot);
+    expect(map.edgeBrushes[glass].breakable).toBe(true);
+
+    const r = tracePellet(map, [], 9.5, 9.5, 0.6, Math.cos(WEST), Math.sin(WEST), 0, 10);
+    expect(r.edge).toBe(slot);
+    expect(r.t).toBeCloseTo(2.5, 5);
+    expect(map.edgeEnds(slot)).toEqual([7, 9, 7, 10]);
+
+    expect(map.breakEdge(slot)).toBe(glass);
+    const frame = map.edgeAtSlot(slot);
+    expect(frame).toBeGreaterThanOrEqual(0);
+    expect(map.edgeBrushes[frame].breakable).toBe(false);
+    expect(map.breakEdge(slot)).toBe(-1); // the frame doesn't break again
+
+    const after = tracePellet(map, [], 9.5, 9.5, 0.6, Math.cos(WEST), Math.sin(WEST), 0, 10);
+    expect(after.edge).toBe(-1);
+    expect(after.t).toBeGreaterThan(2.5);
+    // The frame is still solid: nobody walks through it.
+    expect(map.canStep(7, 9, 6, 9)).toBe(false);
+  });
+
+  it('breaksTo must name an edge brush', () => {
+    const bad = structuredClone(testbed) as unknown as LevelData & { edgeBrushes: Record<string, { breaksTo?: string }> };
+    bad.edgeBrushes.g.breaksTo = 'nope';
+    const bank = new TextureBank();
+    registerProceduralTextures(bank);
+    expect(() => new GameMap(bad, bank)).toThrow(/nope/);
+  });
+});

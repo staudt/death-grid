@@ -10,7 +10,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L2a Depth buffer | Done | Per-pixel depth buffer; sprites and rain test it. Looks the same |
 | L2b Height renderer | Done | Draw floor and ceiling heights, step faces and thin edges |
 | L3 Physics & AI | Done | Player, bullets, zombies and pathing understand heights and edges |
-| L4 Thin edges in full | **Next** | Edge doors, railings, windows, chainlink, breakable glass |
+| L4 Thin edges in full | **In progress** (step 1 of 4 done) | Edge doors, railings, windows, chainlink, breakable glass |
 | C1 Engine / content split | Planned | Theme content out of the engine; one content pack registers it. Before L5 |
 | L5 Editor | Planned | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
@@ -24,11 +24,11 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 ## Where we left off
 
-*Updated at the end of each session.* Last session: L1–L3 done, plus a fix for getting stuck at the edge of a low ceiling. Every phase is committed and pushed to `main`, which deploys https://staudt.github.io/death-grid/. The heights test level is at `/?level=testbed`.
+*Updated at the end of each session.* Last session: L1–L3 done, plus a fix for getting stuck at the edge of a low ceiling. L4 step 1 done: cutout `chainlink_fence` texture. Every phase is committed and pushed to `main`, which deploys https://staudt.github.io/death-grid/. The heights test level is at `/?level=testbed`.
 
-**State of edges before L4:**
-- Rendering: edges draw from `z0` to `z1`; `cutout` edges skip texels with alpha < 128.
-  - Caveat: the procedural `chainlink_wall` texture is **opaque** (wire painted over a dark wall), so the testbed fence looks solid. L4 needs a real cutout texture, e.g. a new procedural `chainlink_fence` with alpha-0 holes, in `src/render/procedural.ts`.
+**State of edges:**
+- Rendering: edges draw from `z0` to `z1`; `cutout` edges skip texels with alpha < 128. Edge textures hang from `z1` (`face()`'s `anchor`), so a texture's top row sits at the edge top; walls still anchor at whole units.
+  - `chainlink_fence` (procedural) has alpha-0 holes; the testbed fence uses it. `chainlink_wall` stays opaque (wire painted on a wall, used by alley's v1 cells). Snapshot view `tb-fence` looks through it.
 - Collision: solid edges block the player and zombies (`GameMap.collidesCircle`). Edges no higher than `STEP_UP` above the feet are stepped over.
 - Path-finding: `GameMap.canStep` routes zombies around solid edges.
 - Sight and bullets (`raycast3d`): an edge stops them only if `blocksSight`, which defaults to `!cutout`. So shots and sight already pass straight through cutout edges; the holes aren't checked per texel.
@@ -39,7 +39,7 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
   - particles hitting edges (`Effects` only tests cells via `GameMap.blocksPoint`)
 
 **Suggested L4 order** (small steps, each committed on its own):
-1. Cutout chainlink texture; switch the testbed fence to it.
+1. ~~Cutout chainlink texture; switch the testbed fence to it.~~ Done.
 2. Breakable glass edge: a new hit kind or `map.hit` edge index from `raycast3d`; on a hit, swap the edge to an empty frame or remove it, and spawn glass particles in `Effects`.
 3. `reachThrough`: zombies attack through such edges, so the reach and line-of-sight check ignores them.
 4. Edge doors: reuse the `Door` state machine for edges (open amount, sliding along the edge), drawn and collided as an edge.

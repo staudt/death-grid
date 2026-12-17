@@ -17,6 +17,7 @@ const shots: [string, number, number, number, number, string][] = [
   ['testbed', 7.5, 6.5, -2.4, 0, 'tb-stairs'],
   ['testbed', 7.5, 6.5, -0.6, -0.15, 'tb-pit'],
   ['testbed', 8.5, 8.5, 2.6, 0, 'tb-covered'],
+  ['testbed', 12.2, 4.8, -0.35, 0, 'tb-fence'],
 ];
 const bank = new TextureBank();
 registerProceduralTextures(bank);

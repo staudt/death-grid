@@ -108,7 +108,7 @@ function renderColumn(v: View, bank: TextureBank, x: number) {
       }
       if (edge >= 0) {
         const eb = map.edgeBrushes[edge];
-        face(v, bank.get(eb.tex), x, u, t, eb.z0, eb.z1, hx, hy, mul, eb.cutout);
+        face(v, bank.get(eb.tex), x, u, t, eb.z0, eb.z1, hx, hy, mul, eb.cutout, eb.z1);
       }
       const di = map.doorAt[ni];
       if (di >= 0) {
@@ -204,8 +204,11 @@ function flatSpan(v: View, tex: Texture, x: number, a: number, b: number, k: num
   }
 }
 
-/** A vertical wall slice from zLo to zHi at perpendicular distance dist. Cutout faces skip alpha < 128. */
-function face(v: View, tex: Texture, x: number, u: number, dist: number, zLo: number, zHi: number, hx: number, hy: number, mul: number, cutout: boolean) {
+/**
+ * A vertical wall slice from zLo to zHi at perpendicular distance dist. Cutout faces skip alpha < 128.
+ * The texture's top edge sits at world z = anchor (+ whole units).
+ */
+function face(v: View, tex: Texture, x: number, u: number, dist: number, zLo: number, zHi: number, hx: number, hy: number, mul: number, cutout: boolean, anchor = 0) {
   if (zHi <= zLo) return;
   if (dist < NEAR) dist = NEAR;
   const { W, buf, depth, horizon, eyeZ } = v;
@@ -226,9 +229,9 @@ function face(v: View, tex: Texture, x: number, u: number, dist: number, zLo: nu
   const th = tex.h;
   const tdata = tex.data;
   const tx = Math.min(tw - 1, (u * tw) | 0);
-  // World z at the first row, decreasing by 1/lineH per row.
+  // World z (relative to the anchor) at the first row, decreasing by 1/lineH per row.
   const inv = 1 / lineH;
-  let wz = eyeZ + (horizon - a) * inv;
+  let wz = eyeZ - anchor + (horizon - a) * inv;
   let idx = a * W + x;
   for (let y = a; y < b; y++, idx += W, wz -= inv) {
     if (depth[idx] !== FAR) continue;

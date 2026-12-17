@@ -91,6 +91,10 @@ class Cv {
     y = Math.floor(y) & this.tex.hm;
     this.d[y * this.w + x] = rgb(c8(c[0]), c8(c[1]), c8(c[2]));
   }
+  /** Make a pixel fully transparent (cutout hole). */
+  clear(x: number, y: number) {
+    this.d[(Math.floor(y) & this.tex.hm) * this.w + (Math.floor(x) & this.tex.wm)] = 0;
+  }
   get(x: number, y: number): C {
     const v = this.d[(Math.floor(y) & this.tex.hm) * this.w + (Math.floor(x) & this.tex.wm)];
     return [v & 255, (v >> 8) & 255, (v >> 16) & 255];
@@ -592,6 +596,52 @@ function chainlink(name: string, seed: number): Texture {
   return cv.tex;
 }
 
+/**
+ * Free-standing chainlink fence for cutout edges: wire diamonds over alpha-0 holes, a top rail
+ * and one post at the left of each tile. Edge textures hang from the edge top, so the rail sits there.
+ */
+function chainlinkFence(name: string, seed: number): Texture {
+  const cv = new Cv(name);
+  const rng = makeRng(seed);
+  const nz = fbm(seed + 1);
+  const WIRE: C[] = [[70, 76, 90], [106, 114, 130], [146, 154, 170], [198, 206, 220]];
+  for (let y = 0; y < 64; y++)
+    for (let x = 0; x < 64; x++) {
+      const a = (x + y) & 7;
+      const b = (x - y) & 7;
+      if (a !== 0 && b !== 0) {
+        cv.clear(x, y);
+        continue;
+      }
+      let t = 0.45 + (nz(x, y) - 0.5) * 0.35 - (y / 64) * 0.15;
+      if (a === 0 && b === 0) t += 0.35; // knot
+      else if (b === 0) t -= 0.12;
+      // rust streaks lower down
+      const c = rampD(WIRE, t, x, y);
+      cv.set(x, y, nz(x * 2, y) > 0.68 && y > 24 ? mix(c, [96, 58, 34], 0.45) : c);
+    }
+  // rain glints on the wire
+  for (let k = 0; k < 10; k++) {
+    const x = rng.int(0, 63);
+    const y = rng.int(0, 63);
+    if (((x + y) & 7) === 0 || ((x - y) & 7) === 0) cv.set(x, y, WIRE[3]);
+  }
+  // top rail
+  cv.hline(0, 0, 64, WIRE[3]);
+  cv.hline(0, 1, 64, WIRE[2]);
+  cv.hline(0, 2, 64, WIRE[1]);
+  cv.hline(0, 3, 64, WIRE[0]);
+  // post
+  for (let y = 0; y < 64; y++) {
+    const k = 1 - (y / 64) * 0.25;
+    cv.set(0, y, mul(WIRE[3], k));
+    cv.set(1, y, mul(WIRE[2], k));
+    cv.set(2, y, mul(WIRE[0], k));
+  }
+  cv.rect(0, 0, 3, 2, WIRE[3]); // post cap
+  return cv.tex;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Floors / ceilings
 // ---------------------------------------------------------------------------------------------
@@ -1002,6 +1052,7 @@ const GENERATORS: Record<string, () => Texture> = {
   hazard_stripe: () => hazardStripe('hazard_stripe', 12),
   wood_crate: () => woodCrate('wood_crate', 13),
   chainlink_wall: () => chainlink('chainlink_wall', 14),
+  chainlink_fence: () => chainlinkFence('chainlink_fence', 26),
   asphalt: () => asphalt('asphalt', 15, false),
   wet_asphalt: () => asphalt('wet_asphalt', 16, true),
   sidewalk: () => sidewalk('sidewalk', 17),

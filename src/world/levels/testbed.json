@@ -49,7 +49,7 @@
   },
   "edgeBrushes": {
     "r": { "tex": "metal_shutter", "z0": 0, "z1": 0.4 },
-    "f": { "tex": "chainlink_wall", "z0": 0, "z1": 1.3, "cutout": true }
+    "f": { "tex": "chainlink_fence", "z0": 0, "z1": 1.3, "cutout": true }
   },
   "edges": [
     { "x": 9, "y": 6, "side": "n", "brush": "r" },

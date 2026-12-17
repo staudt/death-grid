@@ -39,6 +39,17 @@ function makeMap(rows: string[]) {
       const d = doorAt[y * w + x];
       return d >= 0 && doors[d].open < 0.85;
     },
+    floorAt: () => 0,
+    collidesCircle(x: number, y: number, r: number) {
+      for (let cy = Math.floor(y - r); cy <= Math.floor(y + r); cy++)
+        for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
+          if (!map.isSolid(cx, cy)) continue;
+          const px = Math.min(Math.max(x, cx), cx + 1);
+          const py = Math.min(Math.max(y, cy), cy + 1);
+          if ((x - px) ** 2 + (y - py) ** 2 < r * r) return true;
+        }
+      return false;
+    },
     lineOfSight(x0: number, y0: number, x1: number, y1: number) {
       const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.05);
       for (let i = 1; i < n; i++) {
@@ -191,7 +202,7 @@ function mockCtx(rows: string[], px: number, py: number) {
   const map = makeMap(rows);
   const ctx = {
     map: map as unknown as GameMap,
-    player: { x: px, y: py, health: 100 },
+    player: { x: px, y: py, health: 100, eyeZ: () => 0.6 },
     time: 0,
     rng: makeRng(7),
     atlases: new Map([['zombie', mockAtlas()]]),

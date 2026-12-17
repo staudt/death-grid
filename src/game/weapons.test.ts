@@ -69,8 +69,22 @@ describe('damageFalloff', () => {
 });
 
 describe('tracePellet', () => {
-  const open = { raycast: (_x: number, _y: number, _dx: number, _dy: number, max: number) => max };
-  const wallAt = (d: number) => ({ raycast: (_x: number, _y: number, _dx: number, _dy: number, max: number) => Math.min(d, max) });
+  /** Flat room: floor at 0, ceiling at 1, optional wall at distance d. */
+  const room = (d = Infinity) => {
+    const m = {
+      hit: { kind: 'none' as 'none' | 'wall' | 'floor' | 'ceil', cx: 0, cy: 0 },
+      raycast3d(_x: number, _y: number, z: number, _dx: number, _dy: number, s: number, max: number) {
+        const f = s < 0 ? z / -s : Infinity;
+        const c = s > 0 ? (1 - z) / s : Infinity;
+        const t = Math.min(f, c, d, max);
+        m.hit.kind = t >= max ? 'none' : t === d ? 'wall' : t === f ? 'floor' : 'ceil';
+        return t;
+      },
+    };
+    return m;
+  };
+  const open = room();
+  const wallAt = (d: number) => room(d);
   const actor = (x: number, y: number, extra: Partial<Actor> = {}): Actor => ({ x, y, radius: 0.3, height: 0.95, alive: true, hurt: () => false, ...extra });
 
   it('hits the nearest actor', () => {

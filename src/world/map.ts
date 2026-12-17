@@ -234,12 +234,97 @@ export class GameMap {
     return d >= 0 && this.doors[d].open < 0.5;
   }
 
-  /** Is there an unobstructed line between two points (cell-walk DDA)? */
-  lineOfSight(x0: number, y0: number, x1: number, y1: number) {
+  /** Can a standing walker be in this cell at all, at its own floor height? */
+  isOpen(x: number, y: number) {
+    if (!this.inBounds(x, y)) return false;
+    const i = y * this.w + x;
+    return this.ceilZ[i] - this.floorZ[i] >= STAND_HEIGHT;
+  }
+
+  /** Ceiling height over a world position (Infinity under sky or outside the map). */
+  ceilAt(x: number, y: number) {
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    return this.inBounds(cx, cy) ? this.ceilZ[cy * this.w + cx] : Infinity;
+  }
+
+  /** Does edge brush index e stop a body with feet at feetZ? Low edges (<= STEP_UP above the feet) are stepped over. */
+  private edgeBlocks(e: number, feetZ: number, height: number) {
+    if (e < 0) return false;
+    const eb = this.edgeBrushes[e];
+    return eb.solid && eb.z1 > feetZ + STEP_UP && eb.z0 < feetZ + height;
+  }
+
+  /** Does a body (circle of radius r, feet at feetZ, given height) overlap anything solid: cells or edges? */
+  collidesCircle(x: number, y: number, r: number, feetZ: number, height: number) {
+    const x0 = Math.floor(x - r);
+    const x1 = Math.floor(x + r);
+    const y0 = Math.floor(y - r);
+    const y1 = Math.floor(y + r);
+    const r2 = r * r;
+    for (let cy = y0; cy <= y1; cy++)
+      for (let cx = x0; cx <= x1; cx++) {
+        if (!this.isSolidAt(cx, cy, feetZ, height)) continue;
+        const px = x < cx ? cx : x > cx + 1 ? cx + 1 : x;
+        const py = y < cy ? cy : y > cy + 1 ? cy + 1 : y;
+        if ((x - px) ** 2 + (y - py) ** 2 < r2) return true;
+      }
+    const EW = this.w + 1;
+    for (let ey = Math.max(0, y0); ey <= Math.min(this.h, y1 + 1); ey++)
+      for (let ex = Math.max(0, x0); ex <= Math.min(this.w, x1 + 1); ex++) {
+        const i = ey * EW + ex;
+        // North edge: segment (ex, ey)-(ex+1, ey).
+        if (this.edgeBlocks(this.edgeN[i], feetZ, height)) {
+          const px = x < ex ? ex : x > ex + 1 ? ex + 1 : x;
+          if ((x - px) ** 2 + (y - ey) ** 2 < r2) return true;
+        }
+        // West edge: segment (ex, ey)-(ex, ey+1).
+        if (this.edgeBlocks(this.edgeW[i], feetZ, height)) {
+          const py = y < ey ? ey : y > ey + 1 ? ey + 1 : y;
+          if ((x - ex) ** 2 + (y - py) ** 2 < r2) return true;
+        }
+      }
+    return false;
+  }
+
+  /**
+   * Can a walker go from cell (ax, ay) to the orthogonally adjacent cell (bx, by)?
+   * No solid edge in between, a rise of at most STEP_UP, enough headroom. Drops are always fine.
+   */
+  canStep(ax: number, ay: number, bx: number, by: number, height = STAND_HEIGHT) {
+    if (!this.inBounds(ax, ay) || !this.inBounds(bx, by)) return false;
+    const fz = this.floorZ[ay * this.w + ax];
+    const EW = this.w + 1;
+    const e = ax !== bx ? this.edgeW[ay * EW + Math.max(ax, bx)] : this.edgeN[Math.max(ay, by) * EW + ax];
+    if (this.edgeBlocks(e, fz, height)) return false;
+    const bi = by * this.w + bx;
+    if (this.floorZ[bi] > fz + STEP_UP) return false;
+    return this.ceilZ[bi] - Math.max(this.floorZ[bi], fz) >= height;
+  }
+
+  /** Is a point inside solid space (below the floor, above the ceiling, outside the map, or in a closed door)? */
+  blocksPoint(x: number, y: number, z: number) {
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    if (!this.inBounds(cx, cy)) return true;
+    const i = cy * this.w + cx;
+    if (z < this.floorZ[i] || z > this.ceilZ[i]) return true;
+    const d = this.doorAt[i];
+    return d >= 0 && this.doors[d].open < 0.5;
+  }
+
+  /**
+   * Is there an unobstructed line between two points? With heights (z0, z1) it is a 3D test through
+   * floors, ceilings and edges; without, a 2D cell walk at ground level.
+   */
+  lineOfSight(x0: number, y0: number, x1: number, y1: number, z0?: number, z1?: number) {
     const dx = x1 - x0;
     const dy = y1 - y0;
     const dist = Math.hypot(dx, dy);
     if (dist < 1e-6) return true;
+    if (z0 !== undefined && z1 !== undefined) {
+      return this.raycast3d(x0, y0, z0, dx / dist, dy / dist, (z1 - z0) / dist, dist) >= dist - 1e-4;
+    }
     return this.raycast(x0, y0, dx / dist, dy / dist, dist) >= dist - 1e-4;
   }
 

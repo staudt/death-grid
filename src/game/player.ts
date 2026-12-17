@@ -1,6 +1,6 @@
 import { clamp, damp, wrapAngle } from '../core/math';
 import type { Input } from '../input/input';
-import type { GameMap } from '../world/map';
+import { CROUCH_HEIGHT, STAND_HEIGHT, STEP_UP, type GameMap } from '../world/map';
 
 export const PLAYER_RADIUS = 0.22;
 const WALK = 3.0;
@@ -9,7 +9,7 @@ const CROUCH = 1.6;
 const ACCEL = 14;
 const AIR_ACCEL = 3;
 const FRICTION = 10;
-// Jump apex = JUMP_V^2 / (2*GRAVITY) ≈ 0.32 units (eye stays below the 1.0 ceiling).
+// Jump apex = JUMP_V^2 / (2*GRAVITY) ≈ 0.32 units.
 const GRAVITY = 5.2;
 const JUMP_V = 1.82;
 const EYE_STAND = 0.6;
@@ -25,9 +25,11 @@ export class Player {
   angle = 0;
   /** Fraction of screen height; + = look up. */
   pitch = 0;
-  /** Jump height above the floor. */
-  jumpZ = 0;
-  jumpV = 0;
+  /** Feet height (world z) and vertical speed. */
+  z = 0;
+  vz = 0;
+  /** Floor height under the player, updated each step. */
+  groundZ = 0;
   eyeBase = EYE_STAND;
   bobPhase = 0;
   bobAmount = 0;
@@ -45,12 +47,12 @@ export class Player {
   speedFrac = 0;
 
   get grounded() {
-    return this.jumpZ <= 0;
+    return this.z <= this.groundZ + 1e-4 && this.vz <= 0;
   }
 
-  /** Eye height including crouch, jump and bob. */
+  /** Eye height (world z) including crouch, jump, step easing and bob. */
   eyeZ() {
-    return this.eyeBase + this.jumpZ + this.land + Math.sin(this.bobPhase * 2) * 0.018 * this.bobAmount;
+    return this.z + this.eyeBase + this.land + Math.sin(this.bobPhase * 2) * 0.018 * this.bobAmount;
   }
 
   look(dx: number, dy: number, sens: number) {
@@ -62,7 +64,8 @@ export class Player {
     this.prevX = this.x;
     this.prevY = this.y;
 
-    this.crouching = input.isDown('crouch');
+    // Forced to crouch where the ceiling is too low to stand.
+    this.crouching = input.isDown('crouch') || map.ceilAt(this.x, this.y) - this.z < STAND_HEIGHT;
     this.eyeBase = damp(this.eyeBase, this.crouching ? EYE_CROUCH : EYE_STAND, 14, dt);
 
     let fw = 0;
@@ -96,18 +99,32 @@ export class Player {
       this.vy = damp(this.vy, 0, FRICTION, dt);
     }
 
+    const wasGrounded = this.grounded;
     this.moveAndSlide(this.vx * dt, this.vy * dt, map);
 
-    // Jump (visual eye-height only: the raycaster renders it correctly via eye z).
-    if (input.pressed('jump') && this.grounded && !this.crouching) this.jumpV = JUMP_V;
-    if (!this.grounded || this.jumpV > 0) {
-      this.jumpZ += this.jumpV * dt;
-      this.jumpV -= GRAVITY * dt;
-      if (this.jumpZ <= 0) {
+    // Steps: snap the feet to small rises and drops, and let the camera ease after them.
+    this.groundZ = map.floorAt(this.x, this.y);
+    const rise = this.groundZ - this.z;
+    if (rise > 0 || (wasGrounded && rise >= -STEP_UP)) {
+      this.land -= rise;
+      this.z = this.groundZ;
+      this.vz = Math.max(0, this.vz);
+    }
+
+    if (input.pressed('jump') && this.grounded && !this.crouching) this.vz = JUMP_V;
+    if (!this.grounded || this.vz > 0) {
+      this.z += this.vz * dt;
+      this.vz -= GRAVITY * dt;
+      const head = map.ceilAt(this.x, this.y) - (this.crouching ? CROUCH_HEIGHT : STAND_HEIGHT);
+      if (this.z > head) {
+        this.z = head;
+        this.vz = Math.min(0, this.vz);
+      }
+      if (this.z <= this.groundZ) {
         // Landing: kick the camera down proportional to fall speed.
-        this.landV = Math.min(0, this.jumpV) * 0.55;
-        this.jumpZ = 0;
-        this.jumpV = 0;
+        this.landV = Math.min(0, this.vz) * 0.55;
+        this.z = this.groundZ;
+        this.vz = 0;
       }
     }
     // Critically-damped-ish spring back to 0
@@ -136,18 +153,6 @@ export class Player {
       const rr = r + o.r;
       if ((x - o.x) ** 2 + (y - o.y) ** 2 < rr * rr) return true;
     }
-    const x0 = Math.floor(x - r);
-    const x1 = Math.floor(x + r);
-    const y0 = Math.floor(y - r);
-    const y1 = Math.floor(y + r);
-    for (let cy = y0; cy <= y1; cy++)
-      for (let cx = x0; cx <= x1; cx++) {
-        if (!map.isSolid(cx, cy)) continue;
-        // closest point on cell to circle center
-        const px = clamp(x, cx, cx + 1);
-        const py = clamp(y, cy, cy + 1);
-        if ((x - px) ** 2 + (y - py) ** 2 < r * r) return true;
-      }
-    return false;
+    return map.collidesCircle(x, y, r, this.z, this.crouching ? CROUCH_HEIGHT : STAND_HEIGHT);
   }
 }

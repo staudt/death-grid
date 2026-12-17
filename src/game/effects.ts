@@ -442,23 +442,25 @@ export class Effects implements EffectsApi {
         }
         // walls: per-axis so particles slide/bounce instead of tunnelling
         const nx = p.x + p.vx * dt;
-        if (map.isSolid(Math.floor(nx), Math.floor(p.y))) {
+        if (map.blocksPoint(nx, p.y, p.z)) {
           if (this.wallHit(p)) continue;
           p.vx *= -0.4;
         } else p.x = nx;
         const ny = p.y + p.vy * dt;
-        if (map.isSolid(Math.floor(p.x), Math.floor(ny))) {
+        if (map.blocksPoint(p.x, ny, p.z)) {
           if (this.wallHit(p)) continue;
           p.vy *= -0.4;
         } else p.y = ny;
 
         p.z += p.vz * dt;
-        if (p.z > 0.98) {
-          p.z = 0.98;
+        const ceil = Math.min(map.ceilAt(p.x, p.y) - 0.02, map.floorAt(p.x, p.y) + 8);
+        if (p.z > ceil) {
+          p.z = ceil;
           p.vz = -Math.abs(p.vz) * 0.3;
         }
-        if (p.z <= 0) {
-          p.z = 0;
+        const floor = map.floorAt(p.x, p.y);
+        if (p.z <= floor) {
+          p.z = floor;
           if (this.floorHit(p)) continue;
         }
         if (p.kind === Kind.Shell && !p.resting) {

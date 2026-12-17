@@ -24,6 +24,8 @@ export interface Actor {
   y: number;
   /** Collision/hit radius in world units. */
   radius: number;
+  /** Feet height (world z); 0 when omitted. */
+  z?: number;
   /** Height in world units (zombie ≈ 0.95). */
   height: number;
   alive: boolean;

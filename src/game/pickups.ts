@@ -47,7 +47,7 @@ export class Pickups {
     }
   }
 
-  collectSprites(out: WorldSprite[], atlas: LoadedAtlas | undefined, heights: Record<string, { height: number }>) {
+  collectSprites(out: WorldSprite[], atlas: LoadedAtlas | undefined, heights: Record<string, { height: number }>, floorAt: (x: number, y: number) => number = () => 0) {
     if (!atlas) return;
     for (const it of this.items) {
       const anim = atlas.anims[it.kind];
@@ -58,7 +58,7 @@ export class Pickups {
       out.push({
         x: it.x,
         y: it.y,
-        z: 0.04 + Math.sin(it.phase) * 0.03,
+        z: floorAt(it.x, it.y) + 0.04 + Math.sin(it.phase) * 0.03,
         height: (h * atlas.refHeight) / atlas.frames[frame].h,
         atlas,
         frame,

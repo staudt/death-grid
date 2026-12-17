@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createTexture, TextureBank } from '../render/texture';
 import { decodeHeight, encodeHeight, migrateV1, validateLevel, type LevelDataV1, type LevelDataV2 } from './levelFormat';
 import alleyJson from './levels/alley.json';
+import { FlowField } from '../game/pathing';
 import { CROUCH_HEIGHT, GameMap, STAND_HEIGHT } from './map';
 
 const alley = alleyJson as unknown as LevelDataV1;
@@ -159,5 +160,34 @@ describe('levels', () => {
   it('testbed is valid', async () => {
     const tb = (await import('./levels/testbed.json')).default as unknown as LevelDataV2;
     expect(validateLevel(tb)).toEqual([]);
+  });
+});
+
+describe('movement over heights and edges', () => {
+  it('canStep: small rises, drops, railings', () => {
+    const map = roomMap();
+    expect(map.canStep(1, 1, 2, 1)).toBe(true); // 0 -> 0.25
+    expect(map.canStep(2, 1, 3, 1)).toBe(true); // 0.25 -> 0.5
+    expect(map.canStep(1, 2, 2, 1)).toBe(true);
+    expect(map.canStep(2, 2, 3, 1)).toBe(false); // not adjacent orthogonally is the caller's job; 0 -> 0.5 is too high
+    expect(map.canStep(3, 1, 3, 2)).toBe(true); // drop
+    expect(map.canStep(2, 2, 2, 3)).toBe(false); // railing on the north edge of (2,3)
+    expect(map.canStep(2, 3, 3, 3)).toBe(false); // chainlink on the west edge of (3,3)
+  });
+
+  it('collidesCircle: edges block bodies unless low enough to step over', () => {
+    const map = roomMap();
+    expect(map.collidesCircle(2.5, 3.1, 0.22, 0, STAND_HEIGHT)).toBe(true);
+    expect(map.collidesCircle(2.5, 3.4, 0.22, 0, STAND_HEIGHT)).toBe(false);
+    expect(map.collidesCircle(2.5, 3.1, 0.22, 0.2, STAND_HEIGHT)).toBe(false); // railing top 0.4 <= feet + step
+    expect(map.collidesCircle(2.9, 3.5, 0.22, 0, STAND_HEIGHT)).toBe(true); // fence
+  });
+
+  it('flow field routes around a railing', () => {
+    const map = roomMap();
+    const ff = new FlowField();
+    ff.update(map, 2.5, 3.5);
+    expect(ff.dist[map.idx(2, 2)]).toBeCloseTo(3); // (2,2) -> (1,2) -> (1,3) -> (2,3)
+    expect(ff.dist[map.idx(1, 3)]).toBeCloseTo(1);
   });
 });

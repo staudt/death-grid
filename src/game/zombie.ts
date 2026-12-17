@@ -107,6 +107,8 @@ let deathCounter = 0;
 export class Zombie implements Actor {
   x: number;
   y: number;
+  /** Feet height: follows the floor under the zombie. */
+  z = 0;
   readonly radius: number;
   readonly height: number;
   private flipX = false;
@@ -328,7 +330,7 @@ export class Zombie implements Actor {
     this.losT -= dt;
     if (this.losT <= 0) {
       this.losT = 0.12;
-      this.los = dist < DIRECT_DIST + 1 && map.lineOfSight(this.x, this.y, p.x, p.y);
+      this.los = dist < DIRECT_DIST + 1 && map.lineOfSight(this.x, this.y, p.x, p.y, this.z + this.height * 0.9, p.eyeZ());
     }
 
     if (playerAlive && dist < REACH && this.cooldown <= 0 && this.los) {
@@ -440,7 +442,7 @@ export class Zombie implements Actor {
     const r = this.def.wallRadius;
     const ox = this.x;
     const oy = this.y;
-    if (hitsGrid(this.x, this.y, r, map)) {
+    if (hitsGrid(this.x, this.y, r, map, this.z, this.height)) {
       // Stuck inside a solid (e.g. door closed on us): drift toward our cell center.
       const cx = Math.floor(this.x) + 0.5;
       const cy = Math.floor(this.y) + 0.5;
@@ -449,9 +451,10 @@ export class Zombie implements Actor {
       return [this.x - ox, this.y - oy];
     }
     const nx = this.x + dx;
-    if (!hitsGrid(nx, this.y, r, map)) this.x = nx;
+    if (!hitsGrid(nx, this.y, r, map, this.z, this.height)) this.x = nx;
     const ny = this.y + dy;
-    if (!hitsGrid(this.x, ny, r, map)) this.y = ny;
+    if (!hitsGrid(this.x, ny, r, map, this.z, this.height)) this.y = ny;
+    this.z = map.floorAt(this.x, this.y);
     return [this.x - ox, this.y - oy];
   }
 
@@ -497,12 +500,12 @@ export class Zombie implements Actor {
     const def = this.def;
     const base = def.tint;
     const b = this.brightness;
-    let z = 0;
+    let z = this.z;
     let fade = 1;
     if (this.state === 'spawning') {
       const t = clamp(this.stateT / SPAWN_TIME, 0, 1);
       const e = t * t * (3 - 2 * t);
-      z = -(1 - e) * this.height * 0.9; // rises out of the ground (clipped at the floor line)
+      z = this.z - (1 - e) * this.height * 0.9; // rises out of the ground (clipped at the floor line)
       fade = 0.15 + 0.85 * e;
     }
     const tint: [number, number, number] = base
@@ -522,17 +525,6 @@ export class Zombie implements Actor {
   }
 }
 
-function hitsGrid(x: number, y: number, r: number, map: GameMap) {
-  const x0 = Math.floor(x - r);
-  const x1 = Math.floor(x + r);
-  const y0 = Math.floor(y - r);
-  const y1 = Math.floor(y + r);
-  for (let cy = y0; cy <= y1; cy++)
-    for (let cx = x0; cx <= x1; cx++) {
-      if (!map.isSolid(cx, cy)) continue;
-      const px = clamp(x, cx, cx + 1);
-      const py = clamp(y, cy, cy + 1);
-      if ((x - px) ** 2 + (y - py) ** 2 < r * r) return true;
-    }
-  return false;
+function hitsGrid(x: number, y: number, r: number, map: GameMap, feetZ: number, height: number) {
+  return map.collidesCircle(x, y, r, feetZ, height);
 }

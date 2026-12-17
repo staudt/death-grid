@@ -223,11 +223,12 @@ export interface TraceResult {
 
 /**
  * Trace one bullet. (dx, dy) is a unit direction; `slope` is world z gained per unit of horizontal
- * distance. Walls/floor/ceiling stop the ray; the nearest alive actor in front of them whose
- * hit height is within [0, height] is returned.
+ * distance; eyeZ is the absolute start height. Floors, ceilings, cell sides, edges and doors stop the
+ * ray (GameMap.raycast3d); the nearest alive actor in front of them whose hit height above its feet
+ * is within [0, height] is returned. Actor hits report z relative to the actor's feet.
  */
 export function tracePellet(
-  map: Pick<GameMap, 'raycast'>,
+  map: Pick<GameMap, 'raycast3d' | 'hit'>,
   actors: readonly Actor[],
   ox: number,
   oy: number,
@@ -237,10 +238,8 @@ export function tracePellet(
   slope: number,
   range: number,
 ): TraceResult {
-  const wallT = map.raycast(ox, oy, dx, dy, range);
-  const floorT = slope < 0 ? eyeZ / -slope : Infinity;
-  const ceilT = slope > 0 ? (1 - eyeZ) / slope : Infinity;
-  let tMax = Math.min(wallT, floorT, ceilT, range);
+  const tMax = Math.max(0, map.raycast3d(ox, oy, eyeZ, dx, dy, slope, range));
+  const kind = map.hit.kind;
 
   let best: Actor | undefined;
   let bestT = tMax;
@@ -250,7 +249,7 @@ export function tracePellet(
     if (!a.alive) continue;
     const t = rayCircle(ox, oy, dx, dy, a.x, a.y, a.radius);
     if (t === null || t >= bestT) continue;
-    const z = eyeZ + slope * t;
+    const z = eyeZ + slope * t - (a.z ?? 0);
     if (z < 0 || z > a.height) continue;
     best = a;
     bestT = t;
@@ -258,11 +257,10 @@ export function tracePellet(
   }
   if (best) return { kind: 'actor', t: bestT, z: bestZ, actor: best };
 
-  if (tMax >= range) return { kind: 'none', t: range, z: eyeZ + slope * range };
-  tMax = Math.max(0, tMax);
-  if (tMax === wallT) return { kind: 'wall', t: tMax, z: eyeZ + slope * tMax };
-  if (tMax === floorT) return { kind: 'floor', t: tMax, z: 0 };
-  return { kind: 'ceil', t: tMax, z: 1 };
+  const z = eyeZ + slope * tMax;
+  if (kind === 'none') return { kind: 'none', t: range, z };
+  if (kind === 'floor' || kind === 'ceil') return { kind, t: tMax, z };
+  return { kind: 'wall', t: tMax, z };
 }
 
 /** Spare ammo shared between weapons, one pool per ammo type. */

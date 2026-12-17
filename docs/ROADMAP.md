@@ -9,8 +9,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L1 Format & runtime map | Done | Level format v2 with cell heights and edges; v1 levels still load |
 | L2a Depth buffer | Done | Per-pixel depth buffer; sprites and rain test it. Looks the same |
 | L2b Height renderer | Done | Draw floor and ceiling heights, step faces and thin edges |
-| L3 Physics & AI | **Next** | Player, bullets, zombies and pathing understand heights and edges |
-| L4 Thin edges in full | Planned | Edge doors, railings, windows, chainlink, breakable glass |
+| L3 Physics & AI | Done | Player, bullets, zombies and pathing understand heights and edges |
+| L4 Thin edges in full | **Next** | Edge doors, railings, windows, chainlink, breakable glass |
 | C1 Engine / content split | Planned | Theme content out of the engine; one content pack registers it. Before L5 |
 | L5 Editor | Planned | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |

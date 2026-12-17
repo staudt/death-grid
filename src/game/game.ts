@@ -147,6 +147,7 @@ export class Game {
     for (const e of this.map.entities) {
       if (e.type === 'player_start') {
         this.player.x = this.player.prevX = e.x;
+        this.player.z = this.player.groundZ = this.map.floorAt(e.x, e.y);
         this.player.y = this.player.prevY = e.y;
         this.player.angle = e.angle ?? 0;
       } else if (e.type === 'zombie_spawn') this.spawnPoints.push({ x: e.x, y: e.y });
@@ -402,10 +403,10 @@ export class Game {
     const propAtlas = this.assets.atlases.get('props');
     if (propAtlas) {
       for (const pr of this.props) {
-        const s = propSprite(propAtlas, pr.name, pr.x, pr.y, this.time);
+        const s = propSprite(propAtlas, pr.name, pr.x, pr.y, this.time, this.map.floorAt(pr.x, pr.y));
         sprites.push(s);
       }
-      this.pickups.collectSprites(sprites, propAtlas, PROP_INFO);
+      this.pickups.collectSprites(sprites, propAtlas, PROP_INFO, (x, y) => this.map.floorAt(x, y));
     }
     this.zombies.collectSprites(sprites, cam.x, cam.y);
     this.effects.collectSprites(sprites);

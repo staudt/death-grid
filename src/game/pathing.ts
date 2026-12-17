@@ -12,6 +12,13 @@ export interface PathMap {
   /** Door index per cell or -1 (optional: maps without doors can omit it). */
   doorAt?: ArrayLike<number>;
   doors?: ArrayLike<{ locked: boolean }>;
+  /**
+   * Optional: can a walker move from cell (ax, ay) to the orthogonally adjacent (bx, by)? Lets heights
+   * and edge walls shape the field (rises over a step, railings, fences; drops stay allowed).
+   */
+  canStep?(ax: number, ay: number, bx: number, by: number): boolean;
+  /** Optional, used with canStep: can a walker stand in the cell at all (at any height)? Replaces isWall. */
+  isOpen?(x: number, y: number): boolean;
 }
 
 const UNREACHED = 1e9;
@@ -43,7 +50,7 @@ export class FlowField {
 
   /** Is a cell walkable for the purpose of pathing (unlocked doors count, they get opened)? */
   static passable(map: PathMap, x: number, y: number) {
-    if (map.isWall(x, y)) return false;
+    if (map.canStep && map.isOpen ? !map.isOpen(x, y) : map.isWall(x, y)) return false;
     if (map.doorAt && map.doors) {
       const d = map.doorAt[y * map.w + x];
       if (d >= 0 && map.doors[d].locked) return false;
@@ -88,6 +95,7 @@ export class FlowField {
       this.inQ = new Uint8Array(n);
     }
     const { dist, pass, queue, inQ, sx, sy } = this;
+    const step = map.canStep ? map.canStep.bind(map) : null;
     dist.fill(UNREACHED);
     sx.fill(0);
     sy.fill(0);
@@ -120,6 +128,12 @@ export class FlowField {
         if (!pass[j]) continue;
         // No corner cutting: a diagonal step needs both orthogonal cells open.
         if (k >= 4 && (!pass[y * w + nx] || !pass[ny * w + x])) continue;
+        // Agents walk from (nx, ny) toward (x, y): orthogonally, or through both corners on a diagonal.
+        if (step) {
+          if (k < 4) {
+            if (!step(nx, ny, x, y)) continue;
+          } else if (!step(nx, ny, x, ny) || !step(x, ny, x, y) || !step(nx, ny, nx, y) || !step(nx, y, x, y)) continue;
+        }
         const nd = d + NC[k];
         if (nd < dist[j]) {
           dist[j] = nd;

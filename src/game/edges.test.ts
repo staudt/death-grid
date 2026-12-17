@@ -48,6 +48,22 @@ describe('thin edges in play (testbed)', () => {
     expect(map.canStep(7, 9, 6, 9)).toBe(false);
   });
 
+  it('zombies reach through the broken window but not through the fence or intact glass', () => {
+    const map = testbedMap();
+    // Fence: west edge of x=14, rows 1..4.
+    expect(map.reachBlocked(13.6, 2.5, 14.4, 2.5, 0.5)).toBe(true);
+    expect(map.reachBlocked(13.6, 2.5, 13.9, 2.5, 0.5)).toBe(false); // doesn't cross it
+    expect(map.reachBlocked(13.6, 2.5, 14.4, 2.5, 1.5)).toBe(false); // above it
+    // Window: west edge of x=7, row 9.
+    expect(map.reachBlocked(7.4, 9.5, 6.6, 9.5, 0.5)).toBe(true);
+    map.breakEdge(map.edgeSlot(7, 9, 'w'));
+    expect(map.reachBlocked(7.4, 9.5, 6.6, 9.5, 0.5)).toBe(false);
+    expect(map.reachBlocked(6.6, 9.5, 7.4, 9.5, 0.5)).toBe(false);
+    // Low railing (north edge of row 6, x 9..12) stops a reach at its height only.
+    expect(map.reachBlocked(10.5, 6.3, 10.5, 5.7, 0.3)).toBe(true);
+    expect(map.reachBlocked(10.5, 6.3, 10.5, 5.7, 0.5)).toBe(false);
+  });
+
   it('breaksTo must name an edge brush', () => {
     const bad = structuredClone(testbed) as unknown as LevelData & { edgeBrushes: Record<string, { breaksTo?: string }> };
     bad.edgeBrushes.g.breaksTo = 'nope';

@@ -10,7 +10,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L2a Depth buffer | Done | Per-pixel depth buffer; sprites and rain test it. Looks the same |
 | L2b Height renderer | Done | Draw floor and ceiling heights, step faces and thin edges |
 | L3 Physics & AI | Done | Player, bullets, zombies and pathing understand heights and edges |
-| L4 Thin edges in full | **In progress** (steps 1–2 of 4 done) | Edge doors, railings, windows, chainlink, breakable glass |
+| L4 Thin edges in full | **In progress** (steps 1–3 of 4 done) | Edge doors, railings, windows, chainlink, breakable glass |
 | C1 Engine / content split | Planned | Theme content out of the engine; one content pack registers it. Before L5 |
 | L5 Editor | Planned | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
@@ -24,7 +24,7 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 ## Where we left off
 
-*Updated at the end of each session.* Last session: L1–L3 done, plus a fix for getting stuck at the edge of a low ceiling. L4 steps 1–2 done: cutout `chainlink_fence` texture, breakable glass windows. Every phase is committed and pushed to `main`, which deploys https://staudt.github.io/death-grid/. The heights test level is at `/?level=testbed`.
+*Updated at the end of each session.* Last session: L1–L3 done, plus a fix for getting stuck at the edge of a low ceiling. L4 steps 1–3 done: cutout `chainlink_fence` texture, breakable glass windows, `reachThrough`. Every phase is committed and pushed to `main`, which deploys https://staudt.github.io/death-grid/. The heights test level is at `/?level=testbed`.
 
 **State of edges:**
 - Rendering: edges draw from `z0` to `z1`; `cutout` edges skip texels with alpha < 128. Edge textures hang from `z1` (`face()`'s `anchor`), so a texture's top row sits at the edge top; walls still anchor at whole units.
@@ -34,18 +34,18 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
   - Edge textures are 1 unit tall and hang from `z1`, so the window art assumes `z0..z1` = 0..1 (frame on top, sill at 0.4, wall below).
   - Limits: the whole edge is one target (a shot at the wall under the sill breaks the glass too), and the broken frame lets shots through everywhere (`blocksSight` is per edge, not per texel). Sight is blocked by intact glass.
   - `npm run snap` views can break edges first: `tb-window` and `tb-window-broken`.
+- Reach: zombies attack only with line of sight **and** `!GameMap.reachBlocked(...)` at 0.6 of their height (`Zombie.canReach`). Solid edges block reach unless `reachThrough`; edges whose z range misses the reach height don't. So zombies see through the fence but can't claw through it, and reach over the low railing. The testbed's broken window frame is `reachThrough`.
 - Collision: solid edges block the player and zombies (`GameMap.collidesCircle`). Edges no higher than `STEP_UP` above the feet are stepped over.
 - Path-finding: `GameMap.canStep` routes zombies around solid edges.
 - Sight and bullets (`raycast3d`): an edge stops them only if `blocksSight`, which defaults to `!cutout`. So shots and sight already pass straight through cutout edges; the holes aren't checked per texel.
 - Not built yet:
   - edge doors
-  - `reachThrough` attacks
   - particles hitting edges (`Effects` only tests cells via `GameMap.blocksPoint`)
 
 **Suggested L4 order** (small steps, each committed on its own):
 1. ~~Cutout chainlink texture; switch the testbed fence to it.~~ Done.
 2. ~~Breakable glass edge.~~ Done.
-3. `reachThrough`: zombies attack through such edges, so the reach and line-of-sight check ignores them.
+3. ~~`reachThrough`.~~ Done.
 4. Edge doors: reuse the `Door` state machine for edges (open amount, sliding along the edge), drawn and collided as an edge.
 
 **Known gaps outside L4:**

@@ -50,6 +50,9 @@ function makeMap(rows: string[]) {
         }
       return false;
     },
+    reachBlocked() {
+      return false;
+    },
     lineOfSight(x0: number, y0: number, x1: number, y1: number) {
       const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.05);
       for (let i = 1; i < n; i++) {

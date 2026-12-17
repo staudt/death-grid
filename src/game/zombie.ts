@@ -136,6 +136,8 @@ export class Zombie implements Actor {
   private groanT: number;
   private hurtSfxT = 0;
   private los = false;
+  /** Line of sight and no solid edge (except reachThrough ones) in the way of an attack. */
+  private canReach = false;
   private losT: number;
   private moveSpeed = 0;
   private deathT = 0;
@@ -331,9 +333,11 @@ export class Zombie implements Actor {
     if (this.losT <= 0) {
       this.losT = 0.12;
       this.los = dist < DIRECT_DIST + 1 && map.lineOfSight(this.x, this.y, p.x, p.y, this.z + this.height * 0.9, p.eyeZ());
+      // Seeing through a fence isn't reaching through it: only reachThrough edges allow that.
+      this.canReach = this.los && !map.reachBlocked(this.x, this.y, p.x, p.y, this.z + this.height * 0.6);
     }
 
-    if (playerAlive && dist < REACH && this.cooldown <= 0 && this.los) {
+    if (playerAlive && dist < REACH && this.cooldown <= 0 && this.canReach) {
       this.enter('attack');
       this.cooldown = this.def.cooldown;
       this.vx = this.vy = 0;
@@ -345,10 +349,10 @@ export class Zombie implements Actor {
     let wx = 0;
     let wy = 0;
     let want = true;
-    if (!playerAlive || dist < REACH * 0.85) {
+    if (!playerAlive || (dist < REACH * 0.85 && this.canReach)) {
       // Close enough: hold position (cooling down) and keep facing.
       want = false;
-    } else if (dist < DIRECT_DIST && this.los) {
+    } else if (dist < DIRECT_DIST && this.canReach) {
       wx = dx / dist;
       wy = dy / dist;
     } else {

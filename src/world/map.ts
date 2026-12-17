@@ -293,6 +293,48 @@ export class GameMap {
     return e;
   }
 
+  /**
+   * Is a straight reach from (x0, y0) to (x1, y1) at height z stopped by a solid edge? Edges flagged
+   * `reachThrough` (and edges whose z range misses z) don't stop it. Cells are not checked.
+   */
+  reachBlocked(x0: number, y0: number, x1: number, y1: number, z: number) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1e-6) return false;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const EW = this.w + 1;
+    let mx = Math.floor(x0);
+    let my = Math.floor(y0);
+    const ddx = ux === 0 ? 1e30 : Math.abs(1 / ux);
+    const ddy = uy === 0 ? 1e30 : Math.abs(1 / uy);
+    const sx = ux < 0 ? -1 : 1;
+    const sy = uy < 0 ? -1 : 1;
+    let sdx = (ux < 0 ? x0 - mx : mx + 1 - x0) * ddx;
+    let sdy = (uy < 0 ? y0 - my : my + 1 - y0) * ddy;
+    for (;;) {
+      let e: number;
+      if (sdx < sdy) {
+        if (sdx > dist) return false;
+        sdx += ddx;
+        const ex = sx > 0 ? mx + 1 : mx;
+        e = my >= 0 && my < this.h && ex >= 0 && ex <= this.w ? this.edgeW[my * EW + ex] : -1;
+        mx += sx;
+      } else {
+        if (sdy > dist) return false;
+        sdy += ddy;
+        const ey = sy > 0 ? my + 1 : my;
+        e = mx >= 0 && mx < this.w && ey >= 0 && ey <= this.h ? this.edgeN[ey * EW + mx] : -1;
+        my += sy;
+      }
+      if (e >= 0) {
+        const eb = this.edgeBrushes[e];
+        if (eb.solid && !eb.reachThrough && z >= eb.z0 && z <= eb.z1) return true;
+      }
+    }
+  }
+
   /** Does edge brush index e stop a body with feet at feetZ? Low edges (<= STEP_UP above the feet) are stepped over. */
   private edgeBlocks(e: number, feetZ: number, height: number) {
     if (e < 0) return false;

@@ -96,7 +96,7 @@ const tmpL = new Float32Array(3);
 
 /** Draw world sprites back-to-front, clipped per column against the wall depth buffer. */
 export function renderSprites(v: View, sprites: WorldSprite[]) {
-  const { W, H, buf, zbuf, posX, posY, dirX, dirY, planeX, planeY, horizon, F, eyeZ } = v;
+  const { W, H, buf, depth, posX, posY, dirX, dirY, planeX, planeY, horizon, F, eyeZ } = v;
   const invDet = 1 / (planeX * dirY - dirX * planeY);
   const [fr, fgc, fb] = v.map.fogColor;
 
@@ -149,7 +149,6 @@ export function renderSprites(v: View, sprites: WorldSprite[]) {
     const pw = at.pw;
 
     for (; x0 < x1; x0++) {
-      if (tY >= zbuf[x0]) continue;
       let sxp = ((x0 + 0.5 - left) * inv) | 0;
       if (sxp >= fr0.w) sxp = fr0.w - 1;
       if (s.flipX) sxp = fr0.w - 1 - sxp;
@@ -159,7 +158,7 @@ export function renderSprites(v: View, sprites: WorldSprite[]) {
         let syp = ((y + 0.5 - topY) * inv) | 0;
         if (syp >= fr0.h) syp = fr0.h - 1;
         const c = pix[(fr0.y + syp) * pw + col];
-        if (c >>> 24 < 128) continue;
+        if (c >>> 24 < 128 || tY >= depth[idx]) continue;
         buf[idx] = shade(c, lr, lg, lb, fog, fr, fgc, fb);
       }
     }

@@ -32,7 +32,7 @@ export class Rain {
   }
 
   render(v: View) {
-    const { W, H, buf, zbuf, posX, posY, dirX, dirY, horizon, F, eyeZ, map, halfFovTan } = v;
+    const { W, H, buf, depth: zb, posX, posY, dirX, dirY, horizon, F, eyeZ, map, halfFovTan } = v;
     for (const d of this.drops) {
       const rx = d.x - posX;
       const ry = d.y - posY;
@@ -40,7 +40,7 @@ export class Rain {
       if (depth < 0.3) continue;
       const lateral = -dirY * rx + dirX * ry;
       const sx = Math.round((W / 2) * (1 + lateral / (depth * halfFovTan)));
-      if (sx < 0 || sx >= W || depth >= zbuf[sx]) continue;
+      if (sx < 0 || sx >= W) continue;
       const cx = Math.floor(d.x);
       const cy = Math.floor(d.y);
       if (!map.inBounds(cx, cy) || map.ceil[cy * map.w + cx] !== 0 || map.wall[cy * map.w + cx] !== 0) continue;
@@ -50,6 +50,7 @@ export class Rain {
       const a = Math.max(0.15, 0.55 - depth * 0.06);
       for (let y = y0; y < y1; y++) {
         const i = y * W + sx;
+        if (depth >= zb[i]) continue;
         const c = buf[i];
         const r = (c & 255) * (1 - a) + 150 * a;
         const g = ((c >> 8) & 255) * (1 - a) + 165 * a;

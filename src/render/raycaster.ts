@@ -13,12 +13,13 @@ const tmpL = new Float32Array(3);
  *  - textured floors / ceilings / sky panorama
  */
 export function renderWorld(v: View, bank: TextureBank) {
+  v.depth.fill(1e9); // sky and fully fogged pixels stay "infinitely" far
   renderWalls(v, bank);
   renderFloorCeil(v, bank);
 }
 
 function renderWalls(v: View, bank: TextureBank) {
-  const { W, H, buf, zbuf, coverTop, coverBot, map, posX, posY, horizon, F, eyeZ } = v;
+  const { W, H, buf, depth, coverTop, coverBot, map, posX, posY, horizon, F, eyeZ } = v;
   const mw = map.w;
   const walls = map.wall;
   const wallH = map.wallH;
@@ -47,7 +48,6 @@ function renderWalls(v: View, bank: TextureBank) {
     let hits = 0;
     let top = horizon;
     let nearBot = horizon;
-    zbuf[x] = maxDist;
     let side = 0;
     let t = 0;
 
@@ -111,7 +111,6 @@ function renderWalls(v: View, bank: TextureBank) {
       if (hits > 0 && drawStart >= clip) continue;
 
       if (hits === 0) {
-        zbuf[x] = dist;
         nearBot = Math.max(0, Math.min(H, Math.ceil(yBot)));
       }
 
@@ -139,6 +138,7 @@ function renderWalls(v: View, bank: TextureBank) {
           let ty = ((1 - fz) * th) | 0;
           if (ty >= th) ty = th - 1;
           buf[idx] = shade(tdata[ty * tw + tx], lr, lg, lb, fog, fr, fg, fb);
+          depth[idx] = dist;
           idx += W;
           wz -= invLine;
         }
@@ -162,7 +162,7 @@ function renderWalls(v: View, bank: TextureBank) {
 }
 
 function renderFloorCeil(v: View, bank: TextureBank) {
-  const { W, H, buf, coverTop, coverBot, map, posX, posY, horizon, F, eyeZ } = v;
+  const { W, H, buf, depth, coverTop, coverBot, map, posX, posY, horizon, F, eyeZ } = v;
   const mw = map.w;
   const mh = map.h;
   const floorIds = map.floor;
@@ -254,6 +254,7 @@ function renderFloorCeil(v: View, bank: TextureBank) {
         }
       }
       buf[idx] = shade(tex.data[ty * tex.w + tx], lr * exposure, lg * exposure, lb * exposure, fog, fr, fg, fb);
+      depth[idx] = rowDist;
     }
   }
 }

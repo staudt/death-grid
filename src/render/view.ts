@@ -21,8 +21,8 @@ export class View {
   W: number;
   H: number;
   buf: Uint32Array;
-  /** Perpendicular depth of the nearest wall per column (sprites clip against it). */
-  zbuf: Float32Array;
+  /** Perpendicular depth per pixel (walls, floors, ceilings; 1e9 = sky). Sprites and rain test it. */
+  depth: Float32Array;
   /** Top of all wall coverage per column (inclusive) and bottom of the nearest wall (exclusive). */
   coverTop: Int32Array;
   coverBot: Int32Array;
@@ -50,7 +50,7 @@ export class View {
     this.W = W;
     this.H = H;
     this.buf = new Uint32Array(W * H);
-    this.zbuf = new Float32Array(W);
+    this.depth = new Float32Array(W * H);
     this.coverTop = new Int32Array(W);
     this.coverBot = new Int32Array(W);
   }
@@ -60,7 +60,7 @@ export class View {
     this.W = W;
     this.H = H;
     this.buf = new Uint32Array(W * H);
-    this.zbuf = new Float32Array(W);
+    this.depth = new Float32Array(W * H);
     this.coverTop = new Int32Array(W);
     this.coverBot = new Int32Array(W);
   }

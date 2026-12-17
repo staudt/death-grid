@@ -64,8 +64,9 @@ export class Player {
     this.prevX = this.x;
     this.prevY = this.y;
 
-    // Forced to crouch where the ceiling is too low to stand.
-    this.crouching = input.isDown('crouch') || map.ceilAt(this.x, this.y) - this.z < STAND_HEIGHT;
+    // Stay crouched while standing up would hit a low ceiling anywhere under the body (not just at
+    // its center), so you can always walk out from under it without holding crouch.
+    this.crouching = input.isDown('crouch') || map.collidesCircle(this.x, this.y, PLAYER_RADIUS, this.z, STAND_HEIGHT);
     this.eyeBase = damp(this.eyeBase, this.crouching ? EYE_CROUCH : EYE_STAND, 14, dt);
 
     let fw = 0;

@@ -58,4 +58,12 @@ describe('player over heights (testbed)', () => {
     expect(p.z).toBeCloseTo(-1);
     expect(p.grounded).toBe(true);
   });
+
+  it('stays crouched until clear of a low ceiling, so it can walk out without holding crouch', () => {
+    // Ceiling 0.75 (too low to stand) over (4..6, 8); normal covered area south of it.
+    const { map, p } = setup(5.5, 8.5, Math.PI / 2);
+    walk(p, map, 1.5);
+    expect(p.y).toBeGreaterThan(9.5);
+    expect(p.crouching).toBe(false);
+  });
 });

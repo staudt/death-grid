@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dead Grid UI preview</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      #app { position: fixed; inset: 0; background: #0a0c12 url('/assets/concept/Rainy%20Pixel%20Alley_%20Safe%20Room%20Siege.png') 50% 100% / 118% auto no-repeat; }
+      #dev { position: fixed; left: 8px; top: 160px; z-index: 99; display: flex; flex-direction: column; gap: 3px; width: 128px; font: 11px monospace; opacity: 0.85; }
+      #dev button { font: inherit; padding: 3px 4px; cursor: pointer; background: #222; color: #ddd; border: 1px solid #555; text-align: left; }
+      #dev button:hover { background: #444; }
+      #dev hr { width: 100%; border: 0; border-top: 1px solid #444; margin: 2px 0; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./ui-preview.ts"></script>
+  </body>
+</html>

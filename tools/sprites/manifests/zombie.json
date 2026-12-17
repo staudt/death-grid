@@ -1,0 +1,16 @@
+{
+  "source": "assets/concept/Pixel-Art Zombie Sprite Sheet.png",
+  "name": "zombie",
+  "mode": "grid",
+  "anchor": "feet",
+  "anchorX": "torso",
+  "directions": 8,
+  "scale": 1,
+  "grid": { "cols": 8, "rows": 8, "inset": 6, "minComponentArea": 12 },
+  "anims": {
+    "idle": { "rows": [0], "dirCols": [0, 1, 2, 3, 4, 5, 6, 7], "fps": 4, "loop": true },
+    "walk": { "rows": [1, 2, 3, 4], "dirCols": [0, 1, 2, 3, 4, 5, 6, 7], "fps": 6, "loop": true },
+    "attack": { "rows": [5, 6], "dirCols": [0, 1, 2, 3, 4, 5, 6, 7], "fps": 6, "loop": false },
+    "death": { "cells": [[[0, 7], [1, 7], [2, 7], [3, 7], [4, 7]]], "fps": 6, "loop": false }
+  }
+}

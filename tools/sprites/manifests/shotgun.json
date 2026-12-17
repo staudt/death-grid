@@ -1,0 +1,22 @@
+{
+  "source": "assets/concept/Pixel Art Shotgun Animation Sprite Sheet.png",
+  "name": "shotgun",
+  "mode": "bands",
+  "anchor": "viewmodel",
+  "directions": 1,
+  "scale": 1,
+  "mergeGap": 20,
+  "alignRadius": 30,
+  "bands": [
+    [{ "anim": "idle", "count": 4, "fps": 4, "loop": true }],
+    [{ "anim": "fire", "count": 8, "fps": 14, "loop": false }],
+    [{ "anim": "pump", "count": 8, "fps": 12, "loop": false }],
+    [{ "anim": "reload_start", "count": 4, "fps": 8, "loop": false }],
+    [{ "anim": "reload_insert", "count": 4, "fps": 8, "loop": true }],
+    [{ "anim": "reload_end", "count": 4, "fps": 8, "loop": false }],
+    [
+      { "anim": "switch_in", "count": 4, "fps": 12, "loop": false, "align": false },
+      { "anim": "switch_out", "count": 4, "fps": 12, "loop": false, "align": false }
+    ]
+  ]
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Weapon viewmodel preview</title>
+    <style>
+      body { background: #0b0b0e; color: #ccd; font: 13px monospace; margin: 0; }
+      #bar, #info { position: absolute; left: 6px; z-index: 2; }
+      #bar { top: 4px; }
+      #info { top: 40px; color: #8a9; text-shadow: 0 0 3px #000; }
+      canvas { display: block; margin: 0; width: 1280px; height: 720px; image-rendering: pixelated; background: #000; }
+      button { font: inherit; margin: 4px 4px 4px 0; padding: 4px 8px; }
+      button.on { background: #6a4; }
+      #info { white-space: pre; }
+    </style>
+  </head>
+  <body>
+    <div id="bar"></div>
+    <canvas id="c" width="1280" height="720"></canvas>
+    <div id="info"></div>
+    <script type="module" src="./weapon-preview.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AmmoPool,
+  WEAPON_DEFS,
+  WeaponCore,
+  damageFalloff,
+  rayCircle,
+  reloadPose,
+  tracePellet,
+  type WeaponCmd,
+  type WeaponDef,
+  type WeaponEvent,
+} from './weapons';
+import type { Actor } from './types';
+
+const def = (id: string): WeaponDef => WEAPON_DEFS.find((d) => d.id === id)!;
+const IDLE: WeaponCmd = { fire: false, fireHeld: false, reload: false };
+const FIRE: WeaponCmd = { fire: true, fireHeld: true, reload: false };
+
+/** Run a core for `secs` in fixed steps; the cmd is applied on the first step only (edge input). */
+function run(core: WeaponCore, secs: number, first: WeaponCmd = IDLE, held = IDLE) {
+  const ev: WeaponEvent[] = [];
+  const dt = 1 / 120;
+  let cmd = first;
+  for (let t = 0; t < secs - 1e-9; t += dt) {
+    core.update(dt, cmd, ev);
+    cmd = held;
+  }
+  return ev;
+}
+
+function shotgun(mag = 6, shells = 24) {
+  const pool = new AmmoPool({ SHELLS: 48, '9MM': 180 });
+  pool.set('SHELLS', shells);
+  return { core: new WeaponCore(def('shotgun'), pool, mag), pool };
+}
+
+describe('rayCircle', () => {
+  it('hits a circle straight ahead at the near surface', () => {
+    expect(rayCircle(0, 0, 1, 0, 5, 0, 1)).toBeCloseTo(4);
+  });
+  it('misses a circle off to the side', () => {
+    expect(rayCircle(0, 0, 1, 0, 5, 2, 1)).toBeNull();
+  });
+  it('misses a circle behind the origin', () => {
+    expect(rayCircle(0, 0, 1, 0, -5, 0, 1)).toBeNull();
+  });
+  it('grazes at the tangent', () => {
+    expect(rayCircle(0, 0, 1, 0, 5, 1, 1)).toBeCloseTo(5);
+  });
+  it('returns 0 when the origin is inside', () => {
+    expect(rayCircle(5, 0.2, 1, 0, 5, 0, 1)).toBe(0);
+  });
+  it('works on a diagonal', () => {
+    const s = Math.SQRT1_2;
+    expect(rayCircle(0, 0, s, s, 3, 3, 0.5)).toBeCloseTo(Math.hypot(3, 3) - 0.5);
+  });
+});
+
+describe('damageFalloff', () => {
+  it('is full up close and bottoms out at range', () => {
+    expect(damageFalloff(1, 30, 0.1, 0.2)).toBe(1);
+    expect(damageFalloff(30, 30, 0.1, 0.2)).toBeCloseTo(0.2);
+    expect(damageFalloff(100, 30, 0.1, 0.2)).toBeCloseTo(0.2);
+  });
+  it('is monotonic in between', () => {
+    expect(damageFalloff(10, 30, 0.1, 0.2)).toBeGreaterThan(damageFalloff(20, 30, 0.1, 0.2));
+  });
+});
+
+describe('tracePellet', () => {
+  const open = { raycast: (_x: number, _y: number, _dx: number, _dy: number, max: number) => max };
+  const wallAt = (d: number) => ({ raycast: (_x: number, _y: number, _dx: number, _dy: number, max: number) => Math.min(d, max) });
+  const actor = (x: number, y: number, extra: Partial<Actor> = {}): Actor => ({ x, y, radius: 0.3, height: 0.95, alive: true, hurt: () => false, ...extra });
+
+  it('hits the nearest actor', () => {
+    const near = actor(3, 0);
+    const far = actor(6, 0);
+    const r = tracePellet(open, [far, near], 0, 0, 0.5, 1, 0, 0, 30);
+    expect(r.kind).toBe('actor');
+    expect(r.actor).toBe(near);
+    expect(r.t).toBeCloseTo(2.7);
+  });
+  it('ignores dead actors and actors behind a wall', () => {
+    expect(tracePellet(open, [actor(3, 0, { alive: false })], 0, 0, 0.5, 1, 0, 0, 30).kind).toBe('none');
+    expect(tracePellet(wallAt(2), [actor(3, 0)], 0, 0, 0.5, 1, 0, 0, 30).kind).toBe('wall');
+  });
+  it('passes over an actor when aiming too high', () => {
+    // eye 0.5, slope 0.2/unit: at t=2.7 z = 1.04 > height 0.95
+    expect(tracePellet(open, [actor(3, 0)], 0, 0, 0.5, 1, 0, 0.2, 30).kind).not.toBe('actor');
+  });
+  it('reports the height of the hit', () => {
+    const r = tracePellet(open, [actor(3, 0)], 0, 0, 0.5, 1, 0, 0.1, 30);
+    expect(r.kind).toBe('actor');
+    expect(r.z).toBeCloseTo(0.5 + 0.1 * 2.7);
+  });
+  it('hits the floor when aimed down before reaching anything', () => {
+    const r = tracePellet(open, [], 0, 0, 0.5, 1, 0, -0.25, 30);
+    expect(r.kind).toBe('floor');
+    expect(r.t).toBeCloseTo(2);
+  });
+  it('returns none past range', () => {
+    expect(tracePellet(open, [], 0, 0, 0.5, 1, 0, 0, 30).kind).toBe('none');
+  });
+});
+
+describe('ammo pool', () => {
+  it('adds up to the cap and reports what fit', () => {
+    const p = new AmmoPool({ SHELLS: 48 });
+    expect(p.add('SHELLS', 40)).toBe(40);
+    expect(p.add('SHELLS', 20)).toBe(8);
+    expect(p.amount('SHELLS')).toBe(48);
+    expect(p.add('SHELLS', 1)).toBe(0);
+  });
+  it('takes at most what it has', () => {
+    const p = new AmmoPool({ '9MM': 100 });
+    p.set('9MM', 5);
+    expect(p.take('9MM', 8)).toBe(5);
+    expect(p.amount('9MM')).toBe(0);
+  });
+  it('unknown ammo types have no capacity', () => {
+    expect(new AmmoPool({}).add('NUKES', 3)).toBe(0);
+  });
+});
+
+describe('shotgun state machine', () => {
+  it('fire -> pump -> idle with ~0.85s total, consuming one shell from the mag', () => {
+    const { core } = shotgun();
+    const ev = run(core, 1 / 60, FIRE);
+    expect(ev).toEqual(['fire']);
+    expect(core.mag).toBe(5);
+    expect(core.phase).toBe('fire');
+    const ev2 = run(core, 0.4);
+    expect(ev2).toEqual(['pump']);
+    expect(core.phase).toBe('pump');
+    run(core, 0.5);
+    expect(core.phase).toBe('idle');
+  });
+
+  it('cannot fire again until the pump finishes, but buffers an early press', () => {
+    const { core } = shotgun();
+    run(core, 0.05, FIRE);
+    expect(core.mag).toBe(5);
+    run(core, 0.65); // t = 0.7: still pumping (cycle ends at 0.85)
+    const ev = run(core, 0.05, FIRE); // early press gets buffered (0.2s)
+    expect(core.mag).toBe(5);
+    expect(ev).not.toContain('fire');
+    const ev2 = run(core, 0.3);
+    expect(ev2).toContain('fire');
+    expect(core.mag).toBe(4);
+  });
+
+  it('reload adds shells one at a time and stops at a full mag', () => {
+    const { core, pool } = shotgun(3, 24);
+    const ev = run(core, 1 / 60, { fire: false, fireHeld: false, reload: true });
+    expect(ev).toEqual(['reloadStart']);
+    expect(core.phase).toBe('reloadStart');
+    const inserts: number[] = [];
+    const dt = 1 / 120;
+    const all: WeaponEvent[] = [];
+    for (let t = 0; t < 5; t += dt) {
+      const e: WeaponEvent[] = [];
+      core.update(dt, IDLE, e);
+      for (const x of e) {
+        all.push(x);
+        if (x === 'insert') inserts.push(core.mag);
+      }
+      if (core.phase === 'idle') break;
+    }
+    expect(inserts).toEqual([4, 5, 6]);
+    expect(core.mag).toBe(6);
+    expect(pool.amount('SHELLS')).toBe(21);
+    expect(all[all.length - 1]).toBe('reloadDone');
+    expect(core.phase).toBe('idle');
+  });
+
+  it('stops early when the reserve runs out', () => {
+    const { core, pool } = shotgun(4, 2);
+    run(core, 5, { fire: false, fireHeld: false, reload: true });
+    expect(core.mag).toBe(6);
+    expect(pool.amount('SHELLS')).toBe(0);
+    const { core: c2, pool: p2 } = shotgun(4, 1);
+    run(c2, 5, { fire: false, fireHeld: false, reload: true });
+    expect(c2.mag).toBe(5);
+    expect(p2.amount('SHELLS')).toBe(0);
+    expect(c2.phase).toBe('idle');
+  });
+
+  it('firing interrupts the reload after at least one shell, ending it then shooting', () => {
+    const { core } = shotgun(3, 24);
+    run(core, 1.0, { fire: false, fireHeld: false, reload: true }); // start (0.28) + first insert cycle
+    expect(core.mag).toBeGreaterThanOrEqual(4);
+    const before = core.mag;
+    const ev = run(core, 1.2, FIRE);
+    expect(core.phase === 'reloadEnd' || ev.includes('reloadDone') || ev.includes('fire')).toBe(true);
+    expect(ev).toContain('fire');
+    expect(core.mag).toBe(before - 1);
+  });
+
+  it('does not interrupt a reload with an empty gun (auto-reload on empty fire)', () => {
+    const { core } = shotgun(0, 24);
+    const ev = run(core, 0.1, FIRE);
+    expect(ev).toContain('reloadStart');
+    expect(ev).not.toContain('fire');
+    expect(core.phase).not.toBe('reloadEnd');
+    run(core, 1.5);
+    expect(core.mag).toBeGreaterThanOrEqual(1);
+  });
+
+  it('clicks dry once per pull when completely empty', () => {
+    const { core } = shotgun(0, 0);
+    expect(run(core, 0.1, FIRE, { fire: false, fireHeld: true, reload: false })).toEqual(['dry']);
+  });
+});
+
+describe('magazine weapons', () => {
+  it('pistol is semi-auto: holding the trigger fires once', () => {
+    const pool = new AmmoPool({ '9MM': 180 });
+    const core = new WeaponCore(def('pistol'), pool);
+    run(core, 1, FIRE, { fire: false, fireHeld: true, reload: false });
+    expect(core.mag).toBe(11);
+  });
+
+  it('smg is full auto at its fire interval', () => {
+    const pool = new AmmoPool({ '9MM': 180 });
+    pool.set('9MM', 90);
+    const core = new WeaponCore(def('smg'), pool);
+    run(core, 0.5, FIRE, FIRE);
+    // 0.075s interval -> shots at t=0, .075, ... = 7 shots in 0.5s
+    expect(30 - core.mag).toBeGreaterThanOrEqual(6);
+    expect(30 - core.mag).toBeLessThanOrEqual(7);
+  });
+
+  it('smg bloom grows while firing and recovers', () => {
+    const pool = new AmmoPool({ '9MM': 180 });
+    pool.set('9MM', 90);
+    const core = new WeaponCore(def('smg'), pool);
+    run(core, 0.6, FIRE, { fire: false, fireHeld: true, reload: false });
+    const peak = core.bloom;
+    expect(peak).toBeGreaterThan(0.3);
+    run(core, 2);
+    expect(core.bloom).toBe(0);
+  });
+
+  it('mag reload moves ammo from the pool and keeps the totals consistent', () => {
+    const pool = new AmmoPool({ '9MM': 180 });
+    pool.set('9MM', 50);
+    const core = new WeaponCore(def('smg'), pool, 7);
+    const ev = run(core, 3, { fire: false, fireHeld: false, reload: true });
+    expect(ev).toEqual(['reloadStart', 'reloadDone']);
+    expect(core.mag).toBe(30);
+    expect(pool.amount('9MM')).toBe(27);
+    expect(core.mag + pool.amount('9MM')).toBe(57);
+  });
+
+  it('reload with a short reserve only moves what exists', () => {
+    const pool = new AmmoPool({ '9MM': 180 });
+    pool.set('9MM', 10);
+    const core = new WeaponCore(def('smg'), pool, 0);
+    run(core, 3, { fire: false, fireHeld: false, reload: true });
+    expect(core.mag).toBe(10);
+    expect(pool.amount('9MM')).toBe(0);
+  });
+
+  it('pistol has infinite reserve and never drains the pool', () => {
+    const pool = new AmmoPool({ '9MM': 180 });
+    pool.set('9MM', 20);
+    const core = new WeaponCore(def('pistol'), pool, 0);
+    expect(core.reserve).toBe(-1);
+    run(core, 3, { fire: false, fireHeld: false, reload: true });
+    expect(core.mag).toBe(12);
+    expect(pool.amount('9MM')).toBe(20);
+  });
+
+  it('firing an empty mag auto-reloads when there is reserve', () => {
+    const pool = new AmmoPool({ '9MM': 180 });
+    pool.set('9MM', 60);
+    const core = new WeaponCore(def('smg'), pool, 1);
+    const ev = run(core, 3, FIRE, { fire: false, fireHeld: false, reload: false });
+    expect(ev).toContain('fire');
+    // trigger released after the first step; mag is now 0, press again to trigger the auto-reload
+    const ev2 = run(core, 3, FIRE);
+    expect(ev2).toContain('reloadStart');
+    expect(ev2).toContain('reloadDone');
+    expect(core.mag).toBe(30);
+  });
+});
+
+describe('reloadPose', () => {
+  it('is raised for the whole shell reload and eases down during reload_end', () => {
+    const { core } = shotgun(4, 24);
+    expect(reloadPose(core)).toBe(0);
+    run(core, 1 / 60, { fire: false, fireHeld: false, reload: true });
+    expect(core.phase).toBe('reloadStart');
+    expect(reloadPose(core)).toBe(1);
+    run(core, 0.5);
+    expect(core.phase).toBe('reloadInsert');
+    expect(reloadPose(core)).toBe(1);
+    while (core.phase !== 'reloadEnd') run(core, 1 / 120);
+    run(core, 0.15);
+    expect(reloadPose(core)).toBeGreaterThan(0.3);
+    expect(reloadPose(core)).toBeLessThan(0.7);
+    run(core, 0.5);
+    expect(core.phase).toBe('idle');
+    expect(reloadPose(core)).toBe(0);
+  });
+});

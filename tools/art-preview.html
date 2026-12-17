@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dead Grid art preview</title>
+    <style>
+      body { background: #15161b; color: #ccd; font: 12px/1.3 ui-monospace, Consolas, monospace; margin: 12px; }
+      h1 { font-size: 15px; margin: 0 0 8px; }
+      h2 { font-size: 13px; margin: 18px 0 6px; color: #9bd; border-bottom: 1px solid #333; }
+      .grid { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+      .cell { display: flex; flex-direction: column; gap: 2px; }
+      .cell .pair { display: flex; gap: 4px; align-items: flex-end; }
+      canvas {
+        image-rendering: pixelated;
+        border: 1px solid #333;
+        background-color: #4a4a52;
+        background-image: linear-gradient(45deg, #5a5a62 25%, transparent 25%, transparent 75%, #5a5a62 75%),
+          linear-gradient(45deg, #5a5a62 25%, transparent 25%, transparent 75%, #5a5a62 75%);
+        background-size: 12px 12px;
+        background-position: 0 0, 6px 6px;
+      }
+      .opaque canvas { background: none; }
+      .label { color: #8a8fa0; }
+    </style>
+  </head>
+  <body>
+    <h1>Dead Grid art preview <small class="label">(textures 2x + 2x2 tiling check, sprite frames 3x)</small></h1>
+    <div id="root"></div>
+    <script type="module" src="./art-preview.ts"></script>
+  </body>
+</html>

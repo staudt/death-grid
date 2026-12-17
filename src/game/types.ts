@@ -1,0 +1,134 @@
+import type { Rng } from '../core/rng';
+import type { PostParams } from '../render/postfx';
+import type { LoadedAtlas, WorldSprite } from '../render/sprites';
+import type { GameMap } from '../world/map';
+import type { Player } from './player';
+
+/**
+ * Shared contracts between gameplay systems. Systems never import each other directly;
+ * they talk through GameContext so they can be developed (and replaced) independently.
+ */
+
+export interface HitInfo {
+  /** Hit height above floor (0..~1) — > 0.75 on a zombie counts as a headshot. */
+  z: number;
+  /** Knockback impulse along (dirX, dirY). */
+  force: number;
+  dirX: number;
+  dirY: number;
+}
+
+/** Anything bullets can hit (zombies, explosive barrels...). */
+export interface Actor {
+  x: number;
+  y: number;
+  /** Collision/hit radius in world units. */
+  radius: number;
+  /** Height in world units (zombie ≈ 0.95). */
+  height: number;
+  alive: boolean;
+  /** Returns true if this hit killed it. */
+  hurt(dmg: number, hit: HitInfo): boolean;
+}
+
+export type SfxName =
+  | 'shotgun_fire'
+  | 'shotgun_pump'
+  | 'shell_insert'
+  | 'pistol_fire'
+  | 'smg_fire'
+  | 'dry_fire'
+  | 'weapon_switch'
+  | 'zombie_groan'
+  | 'zombie_attack'
+  | 'zombie_hurt'
+  | 'zombie_death'
+  | 'player_hurt'
+  | 'player_death'
+  | 'pickup_health'
+  | 'pickup_ammo'
+  | 'pickup_armor'
+  | 'door_open'
+  | 'footstep'
+  | 'wave_start'
+  | 'wave_clear'
+  | 'impact_flesh'
+  | 'impact_wall'
+  | 'headshot';
+
+export interface SfxPlayOpts {
+  /** World position for distance attenuation + stereo panning. Omit for UI/player sounds. */
+  x?: number;
+  y?: number;
+  volume?: number;
+  /** Playback-rate multiplier (random variation applied on top). */
+  pitch?: number;
+}
+
+export interface SfxApi {
+  play(name: SfxName, opts?: SfxPlayOpts): void;
+  /** Listener pose, updated every frame. */
+  setListener(x: number, y: number, angle: number): void;
+  /** Rain / wind loop on/off, 0..1. */
+  setAmbience(level: number): void;
+  setVolume(v: number): void;
+  /** Must be called from a user gesture (browser autoplay policy). */
+  unlock(): void;
+}
+
+export interface EffectsApi {
+  /** Blood burst at a hit point, sprayed along (dirX, dirY). */
+  blood(x: number, y: number, z: number, dirX: number, dirY: number, amount: number): void;
+  /** Dust/spark puff where a bullet hits a wall. */
+  impact(x: number, y: number, z: number): void;
+  /** Persistent blood pool decal on the floor (when a zombie dies). */
+  bloodPool(x: number, y: number, size: number): void;
+  /** Ejected shell casing from the player's position. */
+  shell(x: number, y: number, angle: number): void;
+  update(dt: number): void;
+  collectSprites(out: WorldSprite[]): void;
+}
+
+export interface HudEvents {
+  hitMarker(kill: boolean, headshot: boolean): void;
+  /** World angle (radians) the damage came from, for the directional indicator. */
+  damageFrom(angle: number): void;
+  /** Centered announcement (e.g. "WAVE 3"). */
+  announce(text: string, sub?: string, secs?: number): void;
+  /** Small pickup feed line (e.g. "+12 SHELLS"). */
+  feed(text: string): void;
+}
+
+export interface TransientLight {
+  x: number;
+  y: number;
+  radius: number;
+  r: number;
+  g: number;
+  b: number;
+  /** Seconds left; intensity fades with ttl / maxTtl. */
+  ttl: number;
+  maxTtl: number;
+}
+
+export interface GameContext {
+  map: GameMap;
+  player: Player;
+  time: number;
+  rng: Rng;
+  atlases: Map<string, LoadedAtlas>;
+  actors: Actor[];
+  effects: EffectsApi;
+  sfx: SfxApi;
+  hud: HudEvents;
+  post: PostParams;
+  addLight(l: TransientLight): void;
+  /** Camera shake impulse (0..1). */
+  shake(amount: number): void;
+  /** Kick the view (recoil): pitch in screen fractions, yaw in radians. */
+  kick(pitch: number, yaw: number): void;
+  /** Called when the player is damaged; handles armor, feedback, death. */
+  damagePlayer(dmg: number, fromX: number, fromY: number): void;
+  /** Called by zombies on death (scoring / wave director). */
+  onKill(actor: Actor, headshot: boolean): void;
+}

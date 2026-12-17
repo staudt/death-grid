@@ -1,0 +1,463 @@
+import { clamp, damp, lerp } from '../core/math';
+import { makeRng } from '../core/rng';
+import type { Input } from '../input/input';
+import { Presenter, type PostParams } from '../render/postfx';
+import { PROP_INFO, propSprite } from '../render/props';
+import { renderWorld } from '../render/raycaster';
+import { renderSprites, type LoadedAtlas, type WorldSprite } from '../render/sprites';
+import type { TextureBank } from '../render/texture';
+import { View, type Camera } from '../render/view';
+import { Rain } from '../render/weather';
+import type { Hud, HudState } from '../ui/hud';
+import { GameMap, type DynamicLight, type LevelData } from '../world/map';
+import { Effects } from './effects';
+import { Pickups, type PickupKind } from './pickups';
+import { Player } from './player';
+import type { Settings } from './settings';
+import type { Actor, GameContext, SfxApi, TransientLight } from './types';
+import { WaveDirector } from './waves';
+import { Weapons } from './weapons';
+import { ZombieManager } from './zombies';
+
+export interface Assets {
+  bank: TextureBank;
+  atlases: Map<string, LoadedAtlas>;
+}
+
+export type GameState = 'title' | 'playing' | 'paused' | 'dead' | 'victory';
+
+export interface RunStats {
+  wave: number;
+  kills: number;
+  score: number;
+  time: number;
+}
+
+interface Prop {
+  name: string;
+  x: number;
+  y: number;
+}
+
+const tmpLight = new Float32Array(3);
+
+/**
+ * Integration hub: owns the level, the player and every gameplay system, and runs the
+ * render pipeline (world → sprites → rain → viewmodel → post-FX).
+ */
+export class Game {
+  readonly view: View;
+  readonly presenter: Presenter;
+  readonly cam: Camera = { x: 0, y: 0, angle: 0, pitch: 0, z: 0.6, fov: 1.5 };
+  readonly post: PostParams = { damage: 0, heal: 0, flash: 0, aberration: 0, bloom: 0.6, scanlines: 0, time: 0 };
+  state: GameState = 'title';
+
+  // Per-run state (rebuilt by start())
+  map!: GameMap;
+  player!: Player;
+  ctx!: GameContext;
+  zombies!: ZombieManager;
+  weapons!: Weapons;
+  effects!: Effects;
+  pickups!: Pickups;
+  waves!: WaveDirector;
+  rain: Rain | null = null;
+  props: Prop[] = [];
+  time = 0;
+  stats: RunStats = { wave: 0, kills: 0, score: 0, time: 0 };
+
+  private readonly sprites: WorldSprite[] = [];
+  private readonly dynLights: DynamicLight[] = [];
+  private transient: TransientLight[] = [];
+  private staticLights: { x: number; y: number; radius: number; r: number; g: number; b: number; flicker: number; phase: number }[] = [];
+  private recoilPitch = 0;
+  private recoilYaw = 0;
+  private trauma = 0;
+  private lastStepPhase = 0;
+  private spawnPoints: { x: number; y: number }[] = [];
+  private streak = 0;
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    readonly input: Input,
+    readonly assets: Assets,
+    readonly level: LevelData,
+    readonly settings: Settings,
+    readonly sfx: SfxApi,
+    readonly hud: Hud,
+    private readonly cb: { onDeath(s: RunStats): void; onVictory(s: RunStats): void },
+  ) {
+    this.presenter = new Presenter(canvas);
+    this.view = new View(640, 360);
+    this.start();
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.floor(window.innerWidth * dpr);
+    const ch = Math.floor(window.innerHeight * dpr);
+    this.canvas.width = cw;
+    this.canvas.height = ch;
+    this.canvas.style.width = `${window.innerWidth}px`;
+    this.canvas.style.height = `${window.innerHeight}px`;
+    const H = this.settings.renderHeight;
+    this.view.resize(Math.round((H * cw) / ch), H);
+  }
+
+  /** (Re)build a fresh run from the level data. */
+  start() {
+    const level = this.level;
+    const propAtlas = this.assets.atlases.get('props');
+    // Prop lights (fire barrels, street lamps) join the level's lights; fire flickers.
+    const lights = [...level.lights];
+    for (const e of level.entities) {
+      const info = e.type === 'prop' ? PROP_INFO[e.name as string] : undefined;
+      if (info?.light) {
+        const l = info.light;
+        lights.push({ x: e.x, y: e.y, radius: l.radius, color: [l.r, l.g, l.b], intensity: 1, flicker: e.name === 'barrel_fire' ? 0.6 : undefined });
+      }
+    }
+    this.map = new GameMap({ ...level, lights }, this.assets.bank);
+    this.player = new Player();
+    this.time = 0;
+    this.stats = { wave: 1, kills: 0, score: 0, time: 0 };
+    this.transient = [];
+    this.trauma = this.recoilPitch = this.recoilYaw = 0;
+    this.streak = 0;
+    Object.assign(this.post, { damage: 0, heal: 0, flash: 0, aberration: 0 });
+
+    this.staticLights = this.map.flickerLights.map((l) => ({
+      x: l.x,
+      y: l.y,
+      radius: l.radius,
+      r: l.color[0] * l.intensity,
+      g: l.color[1] * l.intensity,
+      b: l.color[2] * l.intensity,
+      flicker: l.flicker ?? 0,
+      phase: l.phase,
+    }));
+
+    const rng = makeRng((Math.random() * 1e9) | 0);
+    this.effects = new Effects(this.map, rng);
+    this.pickups = new Pickups();
+    this.props = [];
+    this.spawnPoints = [];
+    for (const e of this.map.entities) {
+      if (e.type === 'player_start') {
+        this.player.x = this.player.prevX = e.x;
+        this.player.y = this.player.prevY = e.y;
+        this.player.angle = e.angle ?? 0;
+      } else if (e.type === 'zombie_spawn') this.spawnPoints.push({ x: e.x, y: e.y });
+      else if (e.type === 'prop' && propAtlas && PROP_INFO[e.name as string]) {
+        this.props.push({ name: e.name as string, x: e.x, y: e.y });
+        const info = PROP_INFO[e.name as string];
+        if (info.solid) this.player.obstacles.push({ x: e.x, y: e.y, r: info.radius });
+      } else if (e.type === 'pickup') this.pickups.spawn(e.x, e.y, e.name as PickupKind);
+    }
+
+    const actors: Actor[] = [];
+    this.ctx = {
+      map: this.map,
+      player: this.player,
+      time: 0,
+      rng,
+      atlases: this.assets.atlases,
+      actors,
+      effects: this.effects,
+      sfx: this.sfx,
+      hud: this.hud,
+      post: this.post,
+      addLight: (l) => this.transient.push(l),
+      shake: (a) => (this.trauma = Math.min(1, this.trauma + a)),
+      kick: (pitch, yaw) => {
+        this.recoilPitch += pitch;
+        this.recoilYaw += yaw;
+        // A little of the kick stays (muzzle climb), the rest recovers.
+        this.player.pitch = clamp(this.player.pitch + pitch * 0.15, -0.45, 0.45);
+      },
+      damagePlayer: (dmg, fx, fy) => this.damagePlayer(dmg, fx, fy),
+      onKill: (a, headshot) => this.onKill(a, headshot),
+    };
+    this.zombies = new ZombieManager(this.ctx);
+    this.weapons = new Weapons(this.ctx);
+    this.weapons.reset();
+    this.waves = new WaveDirector(this.ctx, this.zombies, this.spawnPoints, undefined, {
+      onIntermission: (w) => {
+        this.stats.wave = w;
+        this.dropSupplies(w);
+      },
+      onVictory: () => {
+        setTimeout(() => {
+          this.state = 'victory';
+          this.cb.onVictory(this.stats);
+        }, 3000);
+      },
+    });
+    this.rain = level.weather === 'rain' ? new Rain() : null;
+    this.hud.setMap(this.map);
+  }
+
+  /* ------------------------------------------------------------------ simulation */
+
+  update(dt: number) {
+    if (this.state !== 'playing') {
+      this.input.endTick();
+      return;
+    }
+    this.time += dt;
+    this.stats.time += dt;
+    const ctx = this.ctx;
+    ctx.time = this.time;
+    const p = this.player;
+
+    p.update(dt, this.input, this.map, this.weapons.aim > 0.5 ? 0.7 : 1);
+    if (this.input.pressed('use')) this.tryUse();
+    this.map.updateDoors(dt);
+    this.weapons.update(dt, this.input);
+    this.zombies.update(dt);
+    this.effects.update(dt);
+    this.waves.update(dt);
+    this.pickups.update(dt, p, { apply: (k) => this.applyPickup(k) });
+    if (this.rain) this.rain.update(dt, p.x, p.y);
+
+    // Footsteps synced to the head bob
+    if (p.grounded && p.bobAmount > 0.3) {
+      const step = Math.floor(p.bobPhase / Math.PI);
+      if (step !== this.lastStepPhase) this.sfx.play('footstep', { volume: p.sprinting ? 0.45 : 0.3 });
+      this.lastStepPhase = step;
+    }
+
+    for (const l of this.transient) l.ttl -= dt;
+    this.transient = this.transient.filter((l) => l.ttl > 0);
+    this.input.endTick();
+  }
+
+  private tryUse() {
+    const d = this.doorInFront();
+    if (!d) return;
+    if (d.locked && !(d.key && this.player.keys.has(d.key))) {
+      this.hud.feed(`NEED ${d.key?.toUpperCase() ?? ''} KEY`);
+      this.sfx.play('dry_fire');
+      return;
+    }
+    d.dir = d.open >= 1 || d.dir > 0 ? -1 : 1;
+    this.sfx.play('door_open', { x: d.cx + 0.5, y: d.cy + 0.5 });
+  }
+
+  private doorInFront() {
+    const p = this.player;
+    for (const reach of [0.6, 1.1]) {
+      const tx = Math.floor(p.x + Math.cos(p.angle) * reach);
+      const ty = Math.floor(p.y + Math.sin(p.angle) * reach);
+      if (!this.map.inBounds(tx, ty)) continue;
+      const di = this.map.doorAt[ty * this.map.w + tx];
+      if (di >= 0) return this.map.doors[di];
+    }
+    return null;
+  }
+
+  private damagePlayer(dmg: number, fx: number, fy: number) {
+    const p = this.player;
+    if (this.state !== 'playing' || p.health <= 0) return;
+    const absorbed = Math.min(p.armor, dmg * 0.6);
+    p.armor -= absorbed;
+    p.health = Math.max(0, p.health - (dmg - absorbed));
+    this.post.damage = Math.min(1, this.post.damage + dmg / 25);
+    this.post.aberration = Math.min(1, this.post.aberration + 0.6);
+    this.hud.damageFrom(Math.atan2(fy - p.y, fx - p.x));
+    this.sfx.play('player_hurt');
+    this.trauma = Math.min(1, this.trauma + 0.35);
+    this.streak = 0;
+    if (p.health <= 0) {
+      this.sfx.play('player_death');
+      this.hud.announce('YOU DIED', `Wave ${this.waves.wave}`, 3);
+      this.state = 'dead';
+      setTimeout(() => this.cb.onDeath(this.stats), 1800);
+    }
+  }
+
+  private onKill(a: Actor, headshot: boolean) {
+    this.stats.kills++;
+    this.streak++;
+    this.stats.score += 100 + (headshot ? 50 : 0) + Math.min(this.streak, 10) * 10;
+    // Occasional drops keep the fight going between resupplies.
+    const r = this.ctx.rng.next();
+    if (r < 0.1) this.pickups.spawn(a.x, a.y, 'ammo_shells', 0.4);
+    else if (r < 0.14) this.pickups.spawn(a.x, a.y, 'medkit', 0.4);
+    else if (r < 0.18 && this.weapons.hud().weapons.some((w) => w.name.toLowerCase().includes('smg') && w.owned))
+      this.pickups.spawn(a.x, a.y, 'ammo_9mm', 0.4);
+  }
+
+  private applyPickup(kind: PickupKind): boolean {
+    const p = this.player;
+    switch (kind) {
+      case 'medkit':
+        if (p.health >= 100) return false;
+        p.health = Math.min(100, p.health + 30);
+        this.post.heal = 1;
+        this.sfx.play('pickup_health');
+        this.hud.feed('+30 HEALTH');
+        return true;
+      case 'armor_vest':
+        if (p.armor >= 100) return false;
+        p.armor = Math.min(100, p.armor + 50);
+        this.sfx.play('pickup_armor');
+        this.hud.feed('+50 ARMOR');
+        return true;
+      case 'ammo_shells':
+        if (!this.weapons.addAmmo('SHELLS', 8)) return false;
+        this.sfx.play('pickup_ammo');
+        this.hud.feed('+8 SHELLS');
+        return true;
+      case 'ammo_9mm': {
+        const hasSmg = this.weapons.hud().weapons.some((w) => w.name.toLowerCase().includes('smg') && w.owned);
+        if (!hasSmg) {
+          this.weapons.give('smg');
+          this.hud.feed('SMG');
+        } else {
+          if (!this.weapons.addAmmo('9MM', 30)) return false;
+          this.hud.feed('+30 9MM');
+        }
+        this.sfx.play('pickup_ammo');
+        return true;
+      }
+      default: {
+        const color = kind.replace('keycard_', '');
+        p.keys.add(color);
+        this.sfx.play('pickup_armor');
+        this.hud.feed(`${color.toUpperCase()} KEY`);
+        return true;
+      }
+    }
+  }
+
+  /** Between waves: supplies drop around the safe room. Wave 2 brings the SMG. */
+  private dropSupplies(wave: number) {
+    const p = this.player;
+    const kinds: PickupKind[] = ['ammo_shells', 'ammo_shells', 'medkit'];
+    if (wave === 2) kinds.push('ammo_9mm');
+    if (wave >= 3) kinds.push('armor_vest', 'ammo_9mm');
+    const rng = this.ctx.rng;
+    for (const k of kinds) {
+      for (let tries = 0; tries < 40; tries++) {
+        const x = Math.floor(p.x + rng.range(-5, 5)) + 0.5;
+        const y = Math.floor(p.y + rng.range(-5, 5)) + 0.5;
+        if (this.map.isSolid(Math.floor(x), Math.floor(y))) continue;
+        if (Math.hypot(x - p.x, y - p.y) < 1.5) continue;
+        this.pickups.spawn(x, y, k);
+        break;
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ rendering */
+
+  render(alpha: number, frameDt: number) {
+    const p = this.player;
+    const playing = this.state === 'playing';
+    if (playing) {
+      const [mdx, mdy] = this.input.consumeMouse();
+      const sens = this.settings.sensitivity * 0.0022 * (1 - this.weapons.aim * 0.35);
+      p.look(mdx, mdy, sens);
+      this.weapons.addSway(mdx, mdy);
+    } else this.input.consumeMouse();
+
+    // Recoil recovery + trauma shake
+    this.recoilPitch = damp(this.recoilPitch, 0, 9, frameDt);
+    this.recoilYaw = damp(this.recoilYaw, 0, 9, frameDt);
+    this.trauma = Math.max(0, this.trauma - frameDt * 1.6);
+    const sh = this.trauma * this.trauma;
+    const t = this.time * 40;
+    const shakeYaw = sh * 0.025 * (Math.sin(t * 1.1) + Math.sin(t * 2.3) * 0.5);
+    const shakePitch = sh * 0.03 * (Math.sin(t * 1.7 + 1) + Math.sin(t * 2.9) * 0.5);
+
+    const cam = this.cam;
+    cam.x = lerp(p.prevX, p.x, alpha);
+    cam.y = lerp(p.prevY, p.y, alpha);
+    cam.angle = p.angle + this.recoilYaw + shakeYaw;
+    cam.pitch = clamp(p.pitch + this.recoilPitch + shakePitch, -0.6, 0.6);
+    cam.z = p.health > 0 ? p.eyeZ() : Math.max(0.12, p.eyeZ() - 0.3);
+    const fov = (this.settings.fov * Math.PI) / 180;
+    cam.fov = fov * (1 - this.weapons.aim * 0.25) * (p.sprinting ? 1.05 : 1);
+
+    // Dynamic lights: flickering level lights + transient (muzzle flashes)
+    this.dynLights.length = 0;
+    for (const l of this.staticLights) {
+      const f = 0.8 + Math.sin(this.time * 11 + l.phase) * 0.1 * l.flicker + Math.sin(this.time * 27 + l.phase * 3) * 0.08 * l.flicker;
+      this.dynLights.push({ x: l.x, y: l.y, radius: l.radius, r: l.r * f, g: l.g * f, b: l.b * f });
+    }
+    for (const l of this.transient) {
+      const k = clamp(l.ttl / l.maxTtl, 0, 1);
+      this.dynLights.push({ x: l.x, y: l.y, radius: l.radius, r: l.r * k, g: l.g * k, b: l.b * k });
+    }
+
+    const v = this.view;
+    v.begin(cam, this.map, this.dynLights);
+    renderWorld(v, this.assets.bank);
+
+    const sprites = this.sprites;
+    sprites.length = 0;
+    const propAtlas = this.assets.atlases.get('props');
+    if (propAtlas) {
+      for (const pr of this.props) {
+        const s = propSprite(propAtlas, pr.name, pr.x, pr.y, this.time);
+        sprites.push(s);
+      }
+      this.pickups.collectSprites(sprites, propAtlas, PROP_INFO);
+    }
+    this.zombies.collectSprites(sprites, cam.x, cam.y);
+    this.effects.collectSprites(sprites);
+    renderSprites(v, sprites);
+    if (this.rain) this.rain.render(v);
+
+    // Viewmodel lit by the world at the player's position
+    v.lightAt(cam.x, cam.y, tmpLight);
+    this.weapons.setLight([Math.min(1.6, tmpLight[0] + 0.15), Math.min(1.6, tmpLight[1] + 0.15), Math.min(1.6, tmpLight[2] + 0.15)]);
+    if (p.health > 0) this.weapons.render(v, p, frameDt);
+
+    // Audio listener + ambience (rain louder outdoors)
+    this.sfx.setListener(cam.x, cam.y, p.angle);
+    const ci = Math.floor(cam.y) * this.map.w + Math.floor(cam.x);
+    this.sfx.setAmbience(this.rain ? (this.map.ceil[ci] === 0 ? 1 : 0.45) : 0);
+
+    // Post FX
+    this.post.time += frameDt;
+    this.post.damage = damp(this.post.damage, p.health > 0 && p.health < 25 ? 0.25 : 0, 3, frameDt);
+    this.post.heal = damp(this.post.heal, 0, 3, frameDt);
+    this.post.flash = damp(this.post.flash, 0, 12, frameDt);
+    this.post.aberration = damp(this.post.aberration, 0, 4, frameDt);
+    this.post.bloom = this.settings.bloom ? 0.6 : 0;
+    this.post.scanlines = this.settings.scanlines ? 1 : 0;
+    this.presenter.present(v.buf, v.W, v.H, this.post);
+
+    this.updateHud(frameDt);
+  }
+
+  private updateHud(dt: number) {
+    const p = this.player;
+    const w = this.weapons.hud();
+    const door = this.doorInFront();
+    const state: HudState = {
+      health: Math.ceil(p.health),
+      armor: Math.ceil(p.armor),
+      ammoMag: w.ammoMag,
+      ammoReserve: w.ammoReserve,
+      ammoType: w.ammoType,
+      weapons: w.weapons,
+      objective: this.waves.objective(this.level.objective ?? 'Survive'),
+      keys: [...p.keys],
+      score: this.stats.score,
+      kills: this.stats.kills,
+      reloading: w.reloading,
+      lowAmmo: w.lowAmmo,
+      player: { x: p.x, y: p.y, angle: p.angle },
+      enemies: this.zombies.zombies.filter((z) => z.alive).map((z) => ({ x: z.x, y: z.y })),
+      interactHint: door && door.open < 1 ? (door.locked ? `[E] Locked (${door.key ?? '?'} key)` : '[E] Open door') : undefined,
+    };
+    this.hud.setSpread(4 + this.weapons.spread * 260);
+    this.hud.setCrosshairOpacity(1 - Math.min(1, this.weapons.aim * 2));
+    this.hud.update(state, dt);
+  }
+}

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SFX Preview</title>
+    <style>
+      body {
+        background: #111;
+        color: #ddd;
+        font-family: system-ui, sans-serif;
+        margin: 16px;
+      }
+      h2 {
+        font-size: 14px;
+        margin: 18px 0 6px;
+        color: #aaa;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      button {
+        background: #2a2a2a;
+        color: #eee;
+        border: 1px solid #444;
+        padding: 6px 10px;
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #353535;
+      }
+      button.pos {
+        border-color: #6a4;
+      }
+      #hint {
+        font-size: 12px;
+        color: #888;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="hint">Click anything to start audio (browsers require a gesture first).</p>
+    <h2>One-shots</h2>
+    <div class="grid" id="sounds"></div>
+    <h2>Positional (listener at origin facing +x)</h2>
+    <div class="grid" id="positional"></div>
+    <h2>Ambience</h2>
+    <div class="grid" id="ambience"></div>
+    <script type="module" src="./sfx-preview.ts"></script>
+  </body>
+</html>

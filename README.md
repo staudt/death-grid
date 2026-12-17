@@ -1,0 +1,63 @@
+# Dead Grid
+
+A Wolf3D-style 2.5D zombie survival shooter with a modern feel. It is a custom software DDA raycaster in TypeScript. There is no 3D engine.
+
+## Run
+
+```sh
+npm install
+npm run dev        # http://localhost:5173
+npm test
+npm run build      # BASE_PATH=/<repo>/ npm run build for GitHub Pages
+```
+
+Vite 8 needs Node 20.19+ or 22.12+.
+
+## Controls
+
+| Action | Keys |
+|---|---|
+| Move | WASD |
+| Look | Mouse |
+| Fire | LMB |
+| Aim | RMB |
+| Reload | R |
+| Sprint | Shift |
+| Crouch | Ctrl or C |
+| Jump | Space |
+| Use / open door | E |
+| Switch weapon | 1–6 or mouse wheel |
+| Pause | Esc |
+
+## Art pipeline
+
+1. Put sprite sheets in `assets/`.
+2. Describe each sheet in `tools/sprites/manifests/<name>.json`.
+3. Run `npm run sprites`. It chroma-keys the sheet, detects frames, aligns anchors, and writes `public/sprites/<name>.png/json`.
+4. Check the result. Debug sheets are written to `tools/sprites/out/`, and you can play the animations at `/tools/sprites/preview.html`.
+
+See **[docs/ART_SPEC.md](docs/ART_SPEC.md)** for how to generate sheets with ChatGPT so they extract cleanly.
+
+To override any procedural texture, put `public/textures/<name>.png` in place and list the name in `public/textures/index.json`. Sounds work the same way through `public/sfx/`.
+
+## Roadmap
+
+Planned work, such as cell heights, thin walls and the level editor, is in **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+
+## Dev pages
+
+- `/tools/sprites/preview.html`: extracted sprite animations
+- `/tools/art-preview.html`: procedural textures, props and particles
+- `/tools/ui-preview.html`: HUD and menus
+- `/tools/weapon-preview.html`: viewmodels
+- `/tools/sfx-preview.html`: sound effects
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src/render/` | Raycaster, sprites, post-FX (WebGL2), procedural textures and props, rain |
+| `src/game/` | Game hub, player, weapons, zombies (flow-field AI), waves, pickups, effects |
+| `src/world/` | Map runtime and level JSON |
+| `src/ui/` | HUD and menus (DOM) |
+| `src/audio/` | WebAudio SFX (procedural, with file overrides) |

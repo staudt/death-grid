@@ -1,0 +1,74 @@
+{
+  "version": 2,
+  "name": "Testbed",
+  "mode": "explore",
+  "objective": "Renderer test: heights and edges",
+  "rows": [
+    "################",
+    "#..............#",
+    "#.ssss.........#",
+    "#.ssss.B..pppp.#",
+    "#.ssss....pppp.#",
+    "#.ssss.........#",
+    "#......P.......#",
+    "#..............#",
+    "#cccccc....Z...#",
+    "#cccccc........#",
+    "#cccccc......Z.#",
+    "################"
+  ],
+  "zBase": -1,
+  "floorZ": [
+    "",
+    "",
+    "..8888..........",
+    "..7777....0000..",
+    "..6666....0000..",
+    "..5555.........."
+  ],
+  "ceilZ": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ".aaa777........."
+  ],
+  "brushes": {
+    "#": { "side": "brick_red", "floorZ": 2 },
+    ".": {},
+    "s": { "side": "concrete_stripe", "floor": "sidewalk" },
+    "B": { "side": "brick_dark", "floorZ": 1.25 },
+    "p": { "side": "brick_dark", "floor": "floor_tile" },
+    "c": { "floor": "floor_tile", "ceil": "ceiling", "side": "concrete_stripe" },
+    "P": { "entity": { "type": "player_start", "angle": -1.5708 } },
+    "Z": { "entity": { "type": "zombie_spawn" } }
+  },
+  "edgeBrushes": {
+    "r": { "tex": "metal_shutter", "z0": 0, "z1": 0.4 },
+    "f": { "tex": "chainlink_wall", "z0": 0, "z1": 1.3, "cutout": true }
+  },
+  "edges": [
+    { "x": 9, "y": 6, "side": "n", "brush": "r" },
+    { "x": 10, "y": 6, "side": "n", "brush": "r" },
+    { "x": 11, "y": 6, "side": "n", "brush": "r" },
+    { "x": 12, "y": 6, "side": "n", "brush": "r" },
+    { "x": 14, "y": 1, "side": "w", "brush": "f" },
+    { "x": 14, "y": 2, "side": "w", "brush": "f" },
+    { "x": 14, "y": 3, "side": "w", "brush": "f" },
+    { "x": 14, "y": 4, "side": "w", "brush": "f" }
+  ],
+  "defaultFloor": "wet_asphalt",
+  "defaultCeil": null,
+  "ambient": [0.6, 0.62, 0.75],
+  "fog": { "color": [16, 18, 30], "far": 24 },
+  "sky": "sky_night",
+  "lights": [
+    { "x": 4, "y": 9.5, "radius": 4, "color": [1.0, 0.9, 0.75], "intensity": 0.9 },
+    { "x": 12, "y": 4, "radius": 5, "color": [0.4, 0.6, 1.0], "intensity": 0.8 }
+  ],
+  "entities": []
+}

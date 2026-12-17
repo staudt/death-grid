@@ -15,7 +15,7 @@ export interface Camera {
 
 /**
  * Per-frame view state shared by the world, sprite and viewmodel passes.
- * Holds the low-res framebuffer and the column depth buffer.
+ * Holds the low-res framebuffer and the per-pixel depth buffer.
  */
 export class View {
   W: number;
@@ -23,9 +23,6 @@ export class View {
   buf: Uint32Array;
   /** Perpendicular depth per pixel (walls, floors, ceilings; 1e9 = sky). Sprites and rain test it. */
   depth: Float32Array;
-  /** Top of all wall coverage per column (inclusive) and bottom of the nearest wall (exclusive). */
-  coverTop: Int32Array;
-  coverBot: Int32Array;
 
   // Camera-derived, recomputed by begin()
   posX = 0;
@@ -51,8 +48,6 @@ export class View {
     this.H = H;
     this.buf = new Uint32Array(W * H);
     this.depth = new Float32Array(W * H);
-    this.coverTop = new Int32Array(W);
-    this.coverBot = new Int32Array(W);
   }
 
   resize(W: number, H: number) {
@@ -61,8 +56,6 @@ export class View {
     this.H = H;
     this.buf = new Uint32Array(W * H);
     this.depth = new Float32Array(W * H);
-    this.coverTop = new Int32Array(W);
-    this.coverBot = new Int32Array(W);
   }
 
   begin(cam: Camera, map: GameMap, dyn: DynamicLight[]) {

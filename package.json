@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "sprites": "tsx tools/sprites/extract.ts"
+    "sprites": "tsx tools/sprites/extract.ts",
+    "snap": "tsx tools/snap.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

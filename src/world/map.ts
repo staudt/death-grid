@@ -70,11 +70,10 @@ export class GameMap {
   readonly sideLo: Uint16Array;
   readonly sideHi: Uint16Array;
   /**
-   * Renderer view of raised cells until the height renderer lands (roadmap L2): texture id of any
-   * cell with a raised floor, drawn as a block from 0 to wallH. 0 = not drawn.
+   * Side texture id of raised or closed cells, 0 for open ground. Used by the minimap and rain;
+   * the renderer itself reads floorZ/ceilZ and the side textures.
    */
   readonly wall: Uint16Array;
-  readonly wallH: Float32Array;
   readonly floor: Uint16Array;
   /** Ceiling texture id (0 = sky). */
   readonly ceil: Uint16Array;
@@ -93,7 +92,6 @@ export class GameMap {
   readonly fogFar: number;
   readonly skyTex: number;
   readonly hasSky: boolean;
-  readonly maxWallH: number;
   /** Details of the last raycast3d hit. */
   readonly hit = { kind: 'none' as HitKind, cx: 0, cy: 0 };
   readonly data: LevelDataV2;
@@ -112,7 +110,6 @@ export class GameMap {
     this.sideLo = new Uint16Array(n);
     this.sideHi = new Uint16Array(n);
     this.wall = new Uint16Array(n);
-    this.wallH = new Float32Array(n).fill(1);
     this.floor = new Uint16Array(n);
     this.ceil = new Uint16Array(n);
     this.doorAt = new Int16Array(n).fill(-1);
@@ -127,7 +124,6 @@ export class GameMap {
     const defCeil = data.defaultCeil ? bank.id(data.defaultCeil) : 0;
     const zBase = data.zBase ?? 0;
     let anySky = false;
-    let maxH = 1;
 
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
@@ -146,8 +142,6 @@ export class GameMap {
         const closed = fz >= cz;
         if (fz > 0 || closed) {
           this.wall[i] = this.sideLo[i] || this.floor[i];
-          this.wallH[i] = closed ? Math.max(fz, DEFAULT_CEIL_Z) : fz;
-          maxH = Math.max(maxH, this.wallH[i]);
         }
         if (fz > STEP_UP || cz - Math.max(fz, 0) < STAND_HEIGHT) this.blocked[i] = 1;
         if (!this.wall[i] && this.ceil[i] === 0) anySky = true;
@@ -195,7 +189,6 @@ export class GameMap {
     }
 
     this.hasSky = anySky && this.skyTex !== 0;
-    this.maxWallH = maxH;
     for (const e of data.entities) this.entities.push(e.z !== undefined ? e : { ...e, z: this.floorAt(e.x, e.y) });
     for (const l of data.lights) if (l.flicker) this.flickerLights.push({ ...l, phase: Math.random() * 100 });
     this.light = this.bakeLight(data);

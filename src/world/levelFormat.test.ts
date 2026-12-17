@@ -39,10 +39,9 @@ describe('v1 migration', () => {
         const i = map.idx(x, y);
         const t = alley.legend[alley.rows[y][x]] ?? {};
         expect(map.wall[i]).toBe(t.wall ? bank.id(t.wall) : 0);
-        expect(map.wallH[i]).toBeCloseTo(t.wall ? (t.wallHeight ?? 1) : 1);
         expect(map.isWall(x, y)).toBe(!!t.wall);
       }
-    expect(map.maxWallH).toBeCloseTo(2.6);
+    expect(map.floorZ[map.idx(0, 0)]).toBeCloseTo(2.6);
     expect(map.doors).toHaveLength(1);
     expect(map.doors[0].planeY).toBe(true);
     expect(map.entities.find((e) => e.type === 'player_start')).toMatchObject({ x: 16.5, y: 12.5, z: 0 });
@@ -153,5 +152,12 @@ describe('raycast3d', () => {
     const map = roomMap();
     expect(map.raycast3d(1.5, 2.5, 0.6, 1, 0, 0, 1)).toBe(1);
     expect(map.hit.kind).toBe('none');
+  });
+});
+
+describe('levels', () => {
+  it('testbed is valid', async () => {
+    const tb = (await import('./levels/testbed.json')).default as unknown as LevelDataV2;
+    expect(validateLevel(tb)).toEqual([]);
   });
 });

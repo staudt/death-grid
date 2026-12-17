@@ -12,7 +12,10 @@ import { TextureBank } from './render/texture';
 import { Hud } from './ui/hud';
 import { Menus } from './ui/menus';
 import type { LevelData } from './world/map';
-import alley from './world/levels/alley.json';
+// All levels in src/world/levels; pick one with ?level=<name> (default: alley).
+const LEVELS = import.meta.glob<LevelData>('./world/levels/*.json', { eager: true, import: 'default' });
+const levelName = new URLSearchParams(location.search).get('level') ?? 'alley';
+const level = LEVELS[`./world/levels/${levelName}.json`] ?? LEVELS['./world/levels/alley.json'];
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -72,7 +75,7 @@ async function boot() {
     },
   });
 
-  game = new Game(canvas, input, assets, alley as unknown as LevelData, settings, sfx, hud, {
+  game = new Game(canvas, input, assets, level, settings, sfx, hud, {
     onDeath: (stats) => {
       input.exitLock();
       hud.setVisible(false);

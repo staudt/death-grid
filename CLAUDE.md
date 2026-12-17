@@ -8,6 +8,8 @@ A Wolf3D-style zombie survival shooter. It is a custom software DDA raycaster in
 - `npm test`: vitest (`src/**/*.test.ts`, `tools/**/*.test.ts`)
 - `npm run typecheck`, `npm run build`
 - `npm run sprites`: extract sprite sheets (see `docs/ART_SPEC.md`)
+- `npm run snap`: render fixed views of the levels to PNG in `tools/snap-out/` without a browser (prints ms per frame). Cheap way to check rendering changes; add views in `tools/snap.ts`.
+- `/?level=<name>` loads `src/world/levels/<name>.json` (default `alley`; `testbed` shows heights and edges).
 - Needs Node 20.19+ or 22.12+.
 - CI (`.github/workflows/pages.yml`) runs test and build on push to `main` and deploys to GitHub Pages with `BASE_PATH=/<repo>/`.
 
@@ -27,7 +29,7 @@ A Wolf3D-style zombie survival shooter. It is a custom software DDA raycaster in
 
 ## Content
 
-- **Levels:** JSON in `src/world/levels/`. Formats (v2 with heights and edges, legacy v1) are in `src/world/levelFormat.ts`; `GameMap` (`src/world/map.ts`) loads either. Until roadmap L2, `GameMap.wall`/`wallH` are derived from heights for the old renderer. `main.ts` currently always loads `alley.json`.
+- **Levels:** JSON in `src/world/levels/`. Formats (v2 with heights and edges, legacy v1) are in `src/world/levelFormat.ts`; `GameMap` (`src/world/map.ts`) loads either. `main.ts` currently always loads `alley.json`.
 - **Textures:** procedural, in `src/render/procedural.ts`. Override one with `public/textures/<name>.png` and list the name in `public/textures/index.json`.
 - **Sound:** procedural, in `src/audio/sfx.ts`. Override through `public/sfx/` in the same way.
 - **Sprites:** sheets in `assets/` go through the `tools/sprites` pipeline and land in `public/sprites/`.

@@ -22,6 +22,33 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
+## Where we left off
+
+*Updated at the end of each session.* Last session: L1–L3 done, plus a fix for getting stuck at the edge of a low ceiling. Every phase is committed and pushed to `main`, which deploys https://staudt.github.io/death-grid/. The heights test level is at `/?level=testbed`.
+
+**State of edges before L4:**
+- Rendering: edges draw from `z0` to `z1`; `cutout` edges skip texels with alpha < 128.
+  - Caveat: the procedural `chainlink_wall` texture is **opaque** (wire painted over a dark wall), so the testbed fence looks solid. L4 needs a real cutout texture, e.g. a new procedural `chainlink_fence` with alpha-0 holes, in `src/render/procedural.ts`.
+- Collision: solid edges block the player and zombies (`GameMap.collidesCircle`). Edges no higher than `STEP_UP` above the feet are stepped over.
+- Path-finding: `GameMap.canStep` routes zombies around solid edges.
+- Sight and bullets (`raycast3d`): an edge stops them only if `blocksSight`, which defaults to `!cutout`. So shots and sight already pass straight through cutout edges; the holes aren't checked per texel.
+- Not built yet:
+  - edge doors
+  - glass and `breakable`
+  - `reachThrough` attacks
+  - particles hitting edges (`Effects` only tests cells via `GameMap.blocksPoint`)
+
+**Suggested L4 order** (small steps, each committed on its own):
+1. Cutout chainlink texture; switch the testbed fence to it.
+2. Breakable glass edge: a new hit kind or `map.hit` edge index from `raycast3d`; on a hit, swap the edge to an empty frame or remove it, and spawn glass particles in `Effects`.
+3. `reachThrough`: zombies attack through such edges, so the reach and line-of-sight check ignores them.
+4. Edge doors: reuse the `Door` state machine for edges (open amount, sliding along the edge), drawn and collided as an edge.
+
+**Known gaps outside L4:**
+- `GameMap.isWall`, `blocksSight` and the 2D `raycast` are ground-level only. They are used by light baking, door axis detection and wave spawn picking (`waves.ts`). Light baking ignores heights and edges until F4.
+- Props stay drawn and collided as circles at the floor height.
+- The level picker is only the `?level=` URL parameter; menus always say the level is "alley".
+
 ## Level system: locked decisions
 
 These were decided on purpose. Don't reopen them without a new reason.

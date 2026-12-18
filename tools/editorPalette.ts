@@ -1,4 +1,4 @@
-import type { BrushDef, EdgeBrushDef, LevelDataV2 } from '../src/world/levelFormat';
+import { wallThickness, type BrushDef, type EdgeBrushDef, type LevelDataV2 } from '../src/world/levelFormat';
 
 type Edit = (apply: (level: LevelDataV2) => void) => void;
 
@@ -41,6 +41,25 @@ export function createPalette(host: HTMLElement, current: () => LevelDataV2, edi
     }
     if (edge()) {
       const b = def as EdgeBrushDef;
+      if (!b.door && !b.breakable && !b.cutout && b.solid !== false) {
+        const label = document.createElement('label');
+        label.className = 'row';
+        const depth = document.createElement('input');
+        depth.type = 'number';
+        depth.min = '0';
+        depth.max = '0.5';
+        depth.step = '0.01';
+        depth.value = String(wallThickness(b));
+        depth.onchange = () => {
+          const value = depth.valueAsNumber;
+          if (depth.validity.valid && Number.isFinite(value)) {
+            edit((level) => { level.edgeBrushes![target.value].thickness = value; });
+          }
+          fields();
+        };
+        label.append('Thickness', depth);
+        options.append(label);
+      }
       for (const field of ['z0', 'z1'] as const) {
         const label = document.createElement('label');
         label.className = 'row';

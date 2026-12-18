@@ -23,6 +23,8 @@ Select a brush or click **Paint** and drag across the grid. Choose Brush, Rectan
 
 Choose **Edge** for walls that sit between cells. Pick a material, hover over a border, then click or drag along a straight line. Green previews placement or replacement. **Erase** previews removal in red. Escape cancels an unfinished stroke. Undo restores the whole run.
 
+Solid edge walls at least 0.75 units tall default to 0.12 units thick, centered on the border. In **Catalog** select **Edges**, pick the level brush and adjust **Thickness** from 0 (flat) to 0.5. This affects all placements of that brush. Sheet materials such as fences, glass and sliding doors stay flat.
+
 **Higher floor** seats each segment on the higher side, useful for railings around pits. **Lower floor** starts on the lower side. **World zero** fixes the base at 0. The exported heights are absolute, so repaint an edge to realign it after changing the terrain.
 
 Use the inspector to change a floor or ceiling in quarter-unit steps. With the grid focused, use +/- or Alt+wheel. Hold Shift for the ceiling. **Cover** adds a ceiling and **Sky** opens it. Undo with Ctrl+Z and redo with Ctrl+Shift+Z (Cmd on macOS).

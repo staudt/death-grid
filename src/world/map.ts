@@ -1,7 +1,9 @@
+import { EdgeSlab } from './edgeSlab';
 import type { TextureBank } from '../render/texture';
 import {
   DEFAULT_CEIL_Z,
   decodeHeight,
+  wallThickness,
   toV2,
   type EntityDef,
   type KeyColor,
@@ -40,6 +42,7 @@ export interface Door {
 
 /** A thin wall on a cell edge, resolved for runtime use. */
 export interface EdgeBrush {
+  thickness: number;
   door?: Door;
   tex: number;
   z0: number;
@@ -88,6 +91,8 @@ export class GameMap {
   readonly edgeN: Int16Array;
   readonly edgeW: Int16Array;
   readonly edgeBrushes: EdgeBrush[] = [];
+  /** Only the two cells touched by a thick wall need to test its volume. */
+  readonly slabs: EdgeSlab[][] = [];
   /** Baked static light at cell vertices: (w+1)*(h+1)*3 floats. */
   private baked?: Float32Array;
 
@@ -186,6 +191,7 @@ export class GameMap {
       }
       const cutout = eb.cutout ?? false;
       this.edgeBrushes.push({
+        thickness: wallThickness(eb),
         tex: bank.id(eb.tex),
         z0: eb.z0 ?? 0,
         z1: eb.z1 ?? 1,
@@ -214,6 +220,8 @@ export class GameMap {
       }
       (e.side === 'n' ? this.edgeN : this.edgeW)[e.y * (this.w + 1) + e.x] = bi;
     }
+
+    for (const { x, y, side } of data.edges ?? []) this.indexSlab(this.edgeSlot(x, y, side));
 
     this.hasSky = anySky && this.skyTex !== 0;
     for (const e of data.entities) this.entities.push(e.z !== undefined ? e : { ...e, z: this.floorAt(e.x, e.y) });
@@ -297,6 +305,18 @@ export class GameMap {
     const y = (i - x) / EW;
     return slot < n ? [x, y, x + 1, y] : [x, y, x, y + 1];
   }
+  private indexSlab(slot: number) {
+    const brush = this.edgeBrushes[this.edgeAtSlot(slot)];
+    if (!brush?.thickness) return;
+    const [x, y] = this.edgeEnds(slot);
+    const horizontal = slot < this.edgeN.length;
+    const slab = new EdgeSlab(slot, brush, x, y, horizontal);
+    const ax = horizontal ? x : x - 1;
+    const ay = horizontal ? y - 1 : y;
+    if (this.inBounds(x, y)) (this.slabs[this.idx(x, y)] ??= []).push(slab);
+    if (this.inBounds(ax, ay)) (this.slabs[this.idx(ax, ay)] ??= []).push(slab);
+  }
+
   /**
    * Break the edge in a slot if its brush is breakable: swap it to the brush's `breaksTo` (or remove
    * it). Returns the brush index that broke, or -1 if nothing broke.
@@ -308,6 +328,7 @@ export class GameMap {
     const to = this.edgeBrushes[e].breaksTo;
     if (slot < n) this.edgeN[slot] = to;
     else this.edgeW[slot - n] = to;
+    this.indexSlab(slot);
     return e;
   }
 
@@ -345,6 +366,12 @@ export class GameMap {
     let sdy = (uy < 0 ? y0 - my : my + 1 - y0) * ddy;
     for (;;) {
       const t = Math.min(sdx, sdy);
+      const slabs = this.inBounds(mx, my) && this.slabs[this.idx(mx, my)];
+      if (slabs) {
+        for (const slab of slabs) {
+          if (!slab.brush.reachThrough && slab.hitDistance(x0, y0, z, ux, uy, 0) <= dist) return true;
+        }
+      }
       let e: number;
       if (sdx < sdy) {
         if (sdx > dist) return false;
@@ -396,13 +423,15 @@ export class GameMap {
         if (this.edgeBlocks(this.edgeN[i], feetZ, height)) {
           const start = ex + (this.edgeBrushes[this.edgeN[i]].door?.open ?? 0);
           const px = Math.max(start, Math.min(x, ex + 1));
-          if ((x - px) ** 2 + (y - ey) ** 2 < r2) return true;
+          const dy = Math.max(0, Math.abs(y - ey) - this.edgeBrushes[this.edgeN[i]].thickness / 2);
+          if ((x - px) ** 2 + dy ** 2 < r2) return true;
         }
         // West edge: segment (ex, ey)-(ex, ey+1).
         if (this.edgeBlocks(this.edgeW[i], feetZ, height)) {
           const start = ey + (this.edgeBrushes[this.edgeW[i]].door?.open ?? 0);
           const py = Math.max(start, Math.min(y, ey + 1));
-          if ((x - ex) ** 2 + (y - py) ** 2 < r2) return true;
+          const dx = Math.max(0, Math.abs(x - ex) - this.edgeBrushes[this.edgeW[i]].thickness / 2);
+          if (dx ** 2 + (y - py) ** 2 < r2) return true;
         }
       }
     return false;
@@ -507,6 +536,26 @@ export class GameMap {
       const i = my * W + mx;
       const tEnd = Math.min(sdx, sdy, maxDist);
       const zEnd = z0 + slope * tEnd;
+      const slabs = this.slabs[i];
+      if (slabs) {
+        let nearest = maxDist;
+        let slot = -1;
+        for (const slab of slabs) {
+          if (!slab.brush.blocksSight) continue;
+          const t = slab.hitDistance(x0, y0, z0, dx, dy, slope);
+          if (t < nearest && t <= tEnd && t >= t0 - 1e-8) {
+            const z = z0 + slope * t;
+            if (z < this.floorZ[i] || z > this.ceilZ[i]) continue;
+            nearest = t;
+            slot = slab.slot;
+          }
+        }
+        if (slot !== -1) {
+          hit.kind = 'edge';
+          hit.edge = slot;
+          return nearest;
+        }
+      }
       if (zEnd < this.floorZ[i]) {
         hit.kind = 'floor';
         return slope < 0 ? Math.max(t0, (this.floorZ[i] - z0) / slope) : t0;

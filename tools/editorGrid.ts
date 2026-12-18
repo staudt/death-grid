@@ -65,7 +65,8 @@ export function drawGrid(canvas: HTMLCanvasElement, map: GameMap, view: GridView
   for (let i = 0; i < map.h; i += step) ctx.fillText(String(i), -15, (i + 0.5) * s);
   for (const e of map.data.edges ?? []) {
     ctx.strokeStyle = map.data.edgeBrushes?.[e.brush].door ? '#ffbb61' : '#80d3ff';
-    ctx.lineWidth = Math.max(3, s * 0.09);
+    const brush = map.edgeBrushes[map.edgeAtSlot(map.edgeSlot(e.x, e.y, e.side))];
+    ctx.lineWidth = Math.max(3, s * (brush.thickness || 0.09));
     ctx.beginPath();
     ctx.moveTo(e.x * s, e.y * s);
     ctx.lineTo((e.x + Number(e.side === 'n')) * s, (e.y + Number(e.side === 'w')) * s);

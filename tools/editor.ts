@@ -233,6 +233,7 @@ function inspect() {
     if (!edge) continue;
     heading(details, side + ' edge');
     material(edge.door ? 'Door' : 'Texture', edge.tex);
+    if (edge.thickness) add('Thickness', String(edge.thickness));
     add('Bottom / top', height(edge.z0) + ' / ' + height(edge.z1));
     add('Blocks', [edge.solid && 'movement', edge.blocksSight && 'sight & shots'].filter(Boolean).join(', ') || 'Nothing');
     if (edge.breakable) add('Breakable', 'Yes');

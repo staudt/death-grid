@@ -62,6 +62,8 @@ export interface BrushDef {
 
 /** A thin wall on a cell edge. */
 export interface EdgeBrushDef {
+  /** Opaque wall depth in world units, centered on the edge. Zero keeps a flat panel. */
+  thickness?: number;
   /** Slide toward +x (north edge) or +y (west edge). Each placement has its own state. */
   door?: Omit<DoorDef, 'tex'>;
   tex: string;
@@ -80,6 +82,12 @@ export interface EdgeBrushDef {
   breaksTo?: string;
   /** Zombies can attack through it. */
   reachThrough?: boolean;
+}
+
+export function wallThickness(b: EdgeBrushDef) {
+  if (b.door || b.cutout || b.breakable || b.solid === false) return 0;
+  const height = (b.z1 ?? 1) - (b.z0 ?? 0);
+  return Math.min(0.5, Math.max(0, b.thickness ?? (height >= 0.75 ? 0.12 : 0)));
 }
 
 export interface EdgeDef {

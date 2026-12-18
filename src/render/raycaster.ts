@@ -67,6 +67,9 @@ function renderColumn(v: View, bank: TextureBank, x: number) {
       const ci = my * mw + mx;
       const tNext = sdx < sdy ? sdx : sdy;
       flats(v, bank, x, ci, mx, my, rdx, rdy, tPrev, tNext < maxDist ? tNext : maxDist);
+      if (top < bot && map.slabs[ci]) {
+        wallVolumes(v, bank, x, ci, mx, my, rdx, rdy, tPrev, Math.min(tNext, maxDist));
+      }
       if (top >= bot || tNext >= maxDist) break;
 
       // Cross into the next cell. The edge on a shared border belongs to the east / south cell.
@@ -106,7 +109,7 @@ function renderColumn(v: View, bank: TextureBank, x: number) {
       if (czB < czA && czA !== Infinity) {
         face(v, bank.get(map.sideHi[ni] || map.sideLo[ni] || map.ceil[ni]), x, u, t, czB > fzA ? czB : fzA, czA, hx, hy, mul, false);
       }
-      if (edge >= 0) {
+      if (edge >= 0 && !map.edgeBrushes[edge].thickness) {
         const eb = map.edgeBrushes[edge];
         const du = eb.door ? map.panelOffset(eb.door, posX + t * rdx, posY + t * rdy) : u;
         if (du >= 0 && eb.door?.open !== 1) {
@@ -130,6 +133,41 @@ function renderColumn(v: View, bank: TextureBank, x: number) {
     }
   }
   fillRest(v, x);
+}
+
+/** Clip against the whole slab, including rays running parallel to its grid line.
+ * At corners two slabs can overlap, so let depth choose the nearer surface. */
+function wallVolumes(v: View, bank: TextureBank, x: number, ci: number, mx: number, my: number,
+  dx: number, dy: number, start: number, end: number) {
+  const slabs = v.map.slabs[ci];
+  const first = top;
+  const last = bot;
+  for (let i = 0; i < slabs.length; i++) {
+    const slab = slabs[i];
+    if (!slab.clip(v.posX, v.posY, dx, dy)) continue;
+    const near = Math.max(start, slab.enter);
+    const far = Math.min(end, slab.exit);
+    if (near >= far) continue;
+    const { tex, z0, z1 } = slab.brush;
+    const texture = bank.get(tex);
+    if (slab.enter >= start - 1e-8) {
+      const hx = v.posX + dx * near;
+      const hy = v.posY + dy * near;
+      const endCap = slab.hitX === slab.horizontal;
+      let u = slab.hitX ? hy - slab.north : hx - slab.left;
+      if (slab.hitX ? dx > 0 : dy < 0) u = 1 - u;
+      const shade = (slab.hitX ? 1 : 0.82) * (endCap ? 0.72 : 1);
+      face(v, texture, x, Math.max(0, u), near, z0, z1, hx, hy, shade, false, z1, true);
+      top = first;
+      bot = last;
+    }
+    const above = v.eyeZ > z1;
+    if (!above && v.eyeZ >= z0) continue;
+    const k = (above ? v.eyeZ - z1 : z0 - v.eyeZ) * v.F;
+    const a = Math.max(top, Math.ceil(v.horizon + (above ? k / far : -k / near)));
+    const b = Math.min(bot, Math.ceil(v.horizon + (above ? k / near : -k / far)));
+    if (a < b) flatSpan(v, texture, x, a, b, k, above, mx, my, dx, dy, true);
+  }
 }
 
 /** Floor and ceiling of one cell between ray distances tP and tN. */
@@ -161,7 +199,7 @@ function flats(v: View, bank: TextureBank, x: number, ci: number, mx: number, my
 }
 
 /** Rows [a, b) of a horizontal plane in cell (mx, my); k = |plane z - eye z| * F. */
-function flatSpan(v: View, tex: Texture, x: number, a: number, b: number, k: number, isFloor: boolean, mx: number, my: number, rdx: number, rdy: number) {
+function flatSpan(v: View, tex: Texture, x: number, a: number, b: number, k: number, isFloor: boolean, mx: number, my: number, rdx: number, rdy: number, volume = false) {
   const { W, buf, depth, horizon, posX, posY, map, dyn, exposure } = v;
   const L = map.light;
   const LW = (map.w + 1) * 3;
@@ -176,8 +214,9 @@ function flatSpan(v: View, tex: Texture, x: number, a: number, b: number, k: num
   const tdata = tex.data;
   let idx = a * W + x;
   for (let y = a; y < b; y++, idx += W) {
-    if (depth[idx] !== FAR) continue;
+    if (!volume && depth[idx] !== FAR) continue;
     const dist = isFloor ? k / (y - horizon) : k / (horizon - y);
+    if (volume && dist >= depth[idx]) continue;
     const wx = posX + dist * rdx;
     const wy = posY + dist * rdy;
     const tx = (wx * tw) & tex.wm;
@@ -211,7 +250,7 @@ function flatSpan(v: View, tex: Texture, x: number, a: number, b: number, k: num
  * A vertical wall slice from zLo to zHi at perpendicular distance dist. Cutout faces skip alpha < 128.
  * The texture's top edge sits at world z = anchor (+ whole units).
  */
-function face(v: View, tex: Texture, x: number, u: number, dist: number, zLo: number, zHi: number, hx: number, hy: number, mul: number, cutout: boolean, anchor = 0) {
+function face(v: View, tex: Texture, x: number, u: number, dist: number, zLo: number, zHi: number, hx: number, hy: number, mul: number, cutout: boolean, anchor = 0, volume = false) {
   if (zHi <= zLo) return;
   if (dist < NEAR) dist = NEAR;
   const { W, buf, depth, horizon, eyeZ } = v;
@@ -237,7 +276,7 @@ function face(v: View, tex: Texture, x: number, u: number, dist: number, zLo: nu
   let wz = eyeZ - anchor + (horizon - a) * inv;
   let idx = a * W + x;
   for (let y = a; y < b; y++, idx += W, wz -= inv) {
-    if (depth[idx] !== FAR) continue;
+    if (volume ? depth[idx] <= dist : depth[idx] !== FAR) continue;
     let ty = ((1 - (wz - Math.floor(wz))) * th) | 0;
     if (ty >= th) ty = th - 1;
     const c = tdata[ty * tw + tx];

@@ -1,0 +1,40 @@
+# Repository Guidelines
+
+Read "Where we left off" in [the roadmap](docs/ROADMAP.md) before starting. Update the handoff and status table as work advances.
+
+## Project Structure
+
+Dead Grid is a TypeScript survival shooter built with Vite. Start at `src/main.ts` for asset loading and level selection. Gameplay lives in `src/game/`, map logic and level JSON in `src/world/`, and the software raycaster in `src/render/`. WebGL2 handles presentation and post-processing.
+
+Keep source sprite sheets in `assets/`. The extractor in `tools/sprites/` writes runtime sprites to `public/sprites/`. See `docs/ART_SPEC.md` for sheet layouts. Texture and sound overrides live in `public/textures/` and `public/sfx/`.
+
+## Local Development
+
+Use Node.js 22.12 or newer in the 22.x series to match CI. Run `npm ci` from the repository root.
+
+- `npm run dev` starts Vite at `http://localhost:5173`. Open `/?level=testbed` to inspect heights and edges.
+- `npm run typecheck` checks TypeScript without emitting files.
+- `npm run build` type-checks and bundles into `dist/`. Use `npm run preview` to serve that build.
+- `npm run sprites` regenerates sprites after sheet changes.
+
+## Coding Style
+
+Use strict TypeScript, two-space indentation, single quotes, and semicolons. Use camelCase for functions, variables, and module names such as `levelFormat.ts`, PascalCase for types and classes, and uppercase underscores for shared constants. No formatter or linter is configured.
+
+Avoid allocations, closures, and destructuring in per-pixel loops. Keep texture dimensions powers of two because the renderer wraps coordinates with bit masks.
+
+Follow [engine conventions](docs/ARCHITECTURE.md) and the roadmap's locked level decisions. Keep rendering and world modules independent of gameplay, UI and audio. Use `/?level=<name>` to load maps and `tools/*.html` to preview assets.
+
+## Testing
+
+Run `npm test` for the Vitest suite. Place `*.test.ts` beside the code under `src/` or `tools/`. For gameplay rules, follow `src/game/player.test.ts` and exercise the real `GameMap` with the testbed level. Preserve v1 level compatibility.
+
+If Vitest fails across all suites reading `config` in Git Bash, retry `npx vitest run` in PowerShell. Prefer Node for scripted edits on Windows.
+
+Check visual changes in-game or run `npm run snap` and inspect the PNGs in `tools/snap-out/`. Compare the default alley level for regressions.
+
+## Commits and Pull Requests
+
+Use short, sentence-case commit subjects describing one change. Include the roadmap step when relevant, as in `Breakable glass edges (roadmap L4 step 2)`.
+
+In pull requests, summarize the behavior change, link relevant issues, list checks run, and include screenshots for visible changes. Run `npm test` and `npm run build` before merging. Commit and push each completed roadmap step separately. Pushing to `main` runs CI and deploys GitHub Pages.

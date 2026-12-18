@@ -2,7 +2,7 @@ import { clamp, damp, lerp } from '../core/math';
 import { makeRng } from '../core/rng';
 import type { Input } from '../input/input';
 import { Presenter, type PostParams } from '../render/postfx';
-import { type PropInfo, propSprite } from '../content/props';
+import { type PropInfo, propLights, propSprite } from '../content/props';
 import { renderWorld } from '../render/raycaster';
 import { renderSprites, type LoadedAtlas, type WorldSprite } from '../render/sprites';
 import type { TextureBank } from '../render/texture';
@@ -112,14 +112,7 @@ export class Game {
     const level = this.level;
     const propAtlas = this.assets.atlases.get('props');
     // Prop lights (fire barrels, street lamps) join the level's lights; fire flickers.
-    const lights = [...level.lights];
-    for (const e of level.entities) {
-      const info = e.type === 'prop' ? this.assets.props[e.name as string] : undefined;
-      if (info?.light) {
-        const l = info.light;
-        lights.push({ x: e.x, y: e.y, radius: l.radius, color: [l.r, l.g, l.b], intensity: 1, flicker: e.name === 'barrel_fire' ? 0.6 : undefined });
-      }
-    }
+    const lights = [...level.lights, ...propLights(level.entities, this.assets.props)];
     this.map = new GameMap({ ...level, lights }, this.assets.bank);
     this.player = new Player();
     this.time = 0;

@@ -67,6 +67,7 @@ export function applyBorders(level: LevelDataV2, map: GameMap, run: Border[], pr
   const edges = level.edges ?? [];
   const keys = new Map<number, string>();
   const placed = (e: Border) => {
+    if (name?.startsWith('local:')) return { ...e, brush: name.slice(6) };
     const z = borderBase(map, e, base);
     if (!keys.has(z)) keys.set(z, resolveBrush(level, presets, name!, z));
     return { ...e, brush: keys.get(z)! };

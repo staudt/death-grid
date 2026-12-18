@@ -6,6 +6,10 @@ import { GameMap } from '../src/world/map';
 import { drawGrid, type GridView } from './editorGrid';
 
 import { applyBorders, borderBase, borderRun, nearestBorder, type Base, type Border } from './editorEdges';
+import { createPalette } from './editorPalette';
+import { createPreview } from './editorPreview';
+import { setupFiles } from './editorFiles';
+import { detachEntities, nearestObject, place, problems, region, removeObject, type ObjectRef } from './editorWorld';
 import { Draft, cover, paint, setHeight, type Layer } from './editorModel';
 
 function el<T extends HTMLElement = HTMLElement>(id: string) {
@@ -24,20 +28,56 @@ let draft: Draft;
 const brush = el<HTMLSelectElement>('brush');
 const edgeBrush = el<HTMLSelectElement>('edgeBrush');
 const edgeBase = el<HTMLSelectElement>('edgeBase');
-for (const name of Object.keys(pack.edgePresets)) edgeBrush.add(new Option(name, name));
-let mode: 'select' | 'paint' | 'edge' = 'select';
+const shape = el<HTMLSelectElement>('shape');
+const objectType = el<HTMLSelectElement>('objectType');
+const live = createPreview(el<HTMLCanvasElement>('scene'), bank, draw);
+const palette = createPalette(el('palette'), () => draft.current, edit, (key, edge) => {
+  showCatalog(false);
+  setMode(edge ? 'edge' : 'paint');
+  if (edge) {
+    edgeBrush.value = 'local:' + key;
+    edgeBase.disabled = true;
+  } else brush.value = key;
+});
+const disk = setupFiles(picker, drafts, load, (level) => problems(new GameMap(level, bank, { deferLighting: true })), refresh);
+for (const [name, value] of [['Player start', 'player_start'], ['Enemy spawn', 'zombie_spawn'], ['Point light', 'light']]) {
+  objectType.add(new Option(name, value));
+}
+for (const name of Object.keys(pack.props)) {
+  const type = /^(medkit|ammo_|armor_|keycard_)/.test(name) ? 'pickup' : 'prop';
+  objectType.add(new Option(type + ' / ' + name, type + ':' + name));
+}
+let moving: { ref?: ObjectRef; x: number; y: number; startX: number; startY: number } | undefined;
+let mode: 'select' | 'paint' | 'edge' | 'objects' = 'select';
 let erasing = false;
 let anchor: Border | undefined;
 let preview: Border[] = [];
 
 function refresh(loading = false) {
-  map = new GameMap(draft.current, bank);
+  map = new GameMap(draft.current, bank, { deferLighting: true });
   el<HTMLButtonElement>('undo').disabled = !draft.canUndo;
   el<HTMLButtonElement>('redo').disabled = !draft.canRedo;
   el('play').textContent = draft.changed ? 'Play original' : 'Play level';
   el('play').title = 'Play the level from disk without draft edits';
-  const problems = pack.validateLevel(draft.current);
-  el('notice').textContent = problems.length ? problems[0] : draft.changed ? 'Unsaved draft - export JSON to keep changes.' : '';
+  live.update(map, loading);
+  el('play').hidden = !disk.has(picker.value);
+  const errors = problems(map);
+  el('issues').replaceChildren();
+  heading(el('issues'), errors.length ? 'Level issues' : 'All checks passed');
+  line(el('issues'), 'Level', draft.current.name);
+  line(el('issues'), 'Mode', draft.current.mode);
+  line(el('issues'), 'Objects', String(map.entities.length));
+  line(el('issues'), 'Lights', String(map.data.lights.length));
+  for (const error of errors) heading(el('issues'), error, 'p');
+  el('check').textContent = errors.length ? 'Checks ' + errors.length : 'Checks';
+  el('notice').textContent = errors[0] ?? (draft.changed ? 'Unsaved draft' : '');
+  const last = edgeBrush.value;
+  edgeBrush.replaceChildren();
+  for (const name of Object.keys(pack.edgePresets)) edgeBrush.add(new Option(name, name));
+  for (const key of Object.keys(draft.current.edgeBrushes ?? {})) edgeBrush.add(new Option('Level / ' + key, 'local:' + key));
+  if ([...edgeBrush.options].some((o) => o.value === last)) edgeBrush.value = last;
+  edgeBase.disabled = erasing || edgeBrush.value.startsWith('local:');
+  if (!el('catalog').hidden) palette.update();
   const chosen = brush.value;
   brush.replaceChildren();
   for (const [key, b] of Object.entries(draft.current.brushes)) {
@@ -122,8 +162,9 @@ function heading(parent: HTMLElement, text: string, tag = 'h2') {
   parent.append(title);
 }
 
-function line(parent: HTMLElement, label: string, value: string, image?: string) {
-  const row = document.createElement('div');
+function line(parent: HTMLElement, label: string, value: string, image?: string, action?: () => void) {
+  const row = document.createElement(action ? 'button' : 'div');
+  if (action) row.onclick = action;
   row.className = 'row';
   if (image) row.append(thumbnail(image));
   const text = document.createElement('div');
@@ -138,7 +179,7 @@ function catalog() {
   results.replaceChildren();
   const matches = (name: string) => name.includes(filter.value.trim().toLowerCase());
   for (const [name, texture] of Object.entries(pack.textures)) {
-    if (matches(name)) line(results, texture.category, name, name);
+    if (matches(name)) line(results, texture.category, name, name, () => palette.texture(name));
   }
   for (const type of pack.entities) if (matches(type)) line(results, 'entity', type);
   for (const name of Object.keys(pack.props)) if (matches(name)) line(results, 'prop', name);
@@ -146,6 +187,9 @@ function catalog() {
 }
 
 function showCatalog(open: boolean) {
+  el('issues').hidden = true;
+  el('check').setAttribute('aria-pressed', 'false');
+  if (open) palette.update();
   details.hidden = open;
   el('catalog').hidden = !open;
   el('inspect').setAttribute('aria-pressed', String(!open));
@@ -194,17 +238,78 @@ function inspect() {
     if (edge.breakable) add('Breakable', 'Yes');
     if (edge.reachThrough) add('Melee reach', 'Through');
   }
-  const inside = (p: { x: number; y: number }) => Math.floor(p.x) === x && Math.floor(p.y) === y;
-  const entities = map.entities.filter(inside);
-  const lights = map.data.lights.filter(inside);
-  if (entities.length || lights.length) heading(details, 'Contents');
-  for (const e of entities) add(e.type, String(e.name ?? 'z ' + height(e.z ?? 0)));
-  for (const l of lights) add('Light radius', String(l.radius));
+  const insideCell = (p: { x: number; y: number }) => Math.floor(p.x) === x && Math.floor(p.y) === y;
+  if (mode === 'objects') {
+    const group = details.querySelector('h2')!;
+    const contents = document.createElement('div');
+    group.before(contents);
+    objectControls(contents, insideCell);
+  } else objectControls(details, insideCell);
   details.scrollTop = 0;
+}
+
+function objectControls(host: HTMLElement, inside: (p: { x: number; y: number }) => boolean) {
+  function numeric(label: string, value: number, change: (level: LevelDataV2, n: number) => void) {
+    const row = document.createElement('label');
+    row.className = 'row';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.step = 'any';
+    input.value = String(+value.toFixed(3));
+    input.onchange = () => {
+      if (Number.isFinite(input.valueAsNumber)) edit((level) => change(level, input.valueAsNumber));
+    };
+    row.append(label, input);
+    host.append(row);
+  }
+  function remove(ref: ObjectRef) {
+    const button = document.createElement('button');
+    button.textContent = 'Remove';
+    button.onclick = () => edit((level) => removeObject(level, ref));
+    host.lastElementChild!.append(button);
+  }
+  map.entities.forEach((e, index) => {
+    if (!inside(e)) return;
+    line(host, e.type, String(e.name ?? ''));
+    if (e.type !== 'player_start') remove({ index, light: false });
+    else numeric('Facing (degrees)', (e.angle ?? 0) * 180 / Math.PI, (level, n) => {
+      detachEntities(level);
+      level.entities[index].angle = n * Math.PI / 180;
+    });
+  });
+  map.data.lights.forEach((l, index) => {
+    if (!inside(l)) return;
+    line(host, 'Point light', '');
+    remove({ index, light: true });
+    numeric('Radius', l.radius, (level, n) => { level.lights[index].radius = Math.max(0.1, n); });
+    numeric('Intensity', l.intensity, (level, n) => { level.lights[index].intensity = Math.max(0, n); });
+    numeric('Flicker', l.flicker ?? 0, (level, n) => { level.lights[index].flicker = Math.max(0, Math.min(1, n)); });
+    const color = document.createElement('input');
+    color.type = 'color';
+    color.ariaLabel = 'Light color';
+    color.value = '#' + l.color.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+    color.onchange = () => edit((level) => {
+      for (let i = 0; i < 3; i++) level.lights[index].color[i] = parseInt(color.value.slice(i * 2 + 1, i * 2 + 3), 16) / 255;
+    });
+    host.append(color);
+  });
 }
 
 function draw() {
   drawGrid(canvas, map, view);
+  if (moving || !el('preview').hidden) {
+    const ctx = canvas.getContext('2d')!;
+    const pos = moving ?? live.cam;
+    ctx.beginPath();
+    ctx.arc(pos.x * view.scale, pos.y * view.scale, 7, 0, Math.PI * 2);
+    ctx.strokeStyle = moving ? '#70f0c1' : '#fff';
+    ctx.lineWidth = 2;
+    if (!moving) {
+      ctx.moveTo(pos.x * view.scale, pos.y * view.scale);
+      ctx.lineTo(pos.x * view.scale + Math.cos(live.cam.angle) * 18, pos.y * view.scale + Math.sin(live.cam.angle) * 18);
+    }
+    ctx.stroke();
+  }
   if (stroke) {
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#70f0c177';
@@ -230,9 +335,10 @@ function draw() {
   }
   el('percent').textContent = Math.round(view.scale / 32 * 100) + '%';
   const edge = preview[0];
+  const local = map.data.edgeBrushes?.[edgeBrush.value.slice(6)];
   el('position').textContent = edge
     ? edge.side.toUpperCase() + ' (' + edge.x + ', ' + edge.y + ') x' + preview.length
-      + (erasing ? ' erase' : '  Z ' + height(borderBase(map, edge, edgeBase.value as Base)))
+      + (erasing ? ' erase' : '  Z ' + height(edgeBrush.value.startsWith('local:') ? local?.z0 ?? 0 : borderBase(map, edge, edgeBase.value as Base)))
     : 'X ' + view.col + '   Y ' + view.row;
 }
 
@@ -247,7 +353,7 @@ function fit() {
 
 function load() {
   const name = picker.value;
-  const source = pack.levels.get(name)!;
+  const source = disk.get(name)!;
   if (!drafts.has(name)) drafts.set(name, new Draft(structuredClone(toV2(source))));
   draft = drafts.get(name)!;
   refresh(true);
@@ -269,6 +375,7 @@ function select(x: number, y: number) {
   if (!map.inBounds(x, y)) return;
   view.col = x;
   view.row = y;
+  if (!el('preview').hidden) live.jump(x + 0.5, y + 0.5);
   showCatalog(false);
   inspect();
   draw();
@@ -284,6 +391,7 @@ function zoom(factor: number, x = canvas.clientWidth / 2, y = canvas.clientHeigh
 
 function setMode(tool: typeof mode) {
   mode = tool;
+  moving = undefined;
   anchor = undefined;
   preview = [];
   stroke = undefined;
@@ -291,22 +399,30 @@ function setMode(tool: typeof mode) {
   view.painting = mode === 'paint';
   const edges = mode === 'edge';
   canvas.classList.toggle('paint', mode !== 'select');
-  for (const id of ['paint', 'select', 'edge']) el(id).setAttribute('aria-pressed', String(tool === id));
-  brush.hidden = el('keepLabel').hidden = edges;
+  for (const id of ['paint', 'select', 'edge', 'objects']) el(id).setAttribute('aria-pressed', String(tool === id));
+  shape.hidden = !view.painting;
+  objectType.hidden = el('snapLabel').hidden = mode !== 'objects';
+  if (mode === 'objects') {
+    view.markers = true;
+    el('markers').setAttribute('aria-pressed', 'true');
+  }
+  brush.hidden = el('keepLabel').hidden = edges || mode === 'objects';
   edgeBrush.hidden = edgeBase.hidden = el('erase').hidden = !edges;
   erasing = false;
   el('erase').setAttribute('aria-pressed', 'false');
-  edgeBase.disabled = false;
+  edgeBase.disabled = edgeBrush.value.startsWith('local:');
+  if (!view.painting) shape.value = 'free';
   el('hint').textContent = {
     paint: 'Drag to paint / Shift-drag to pan / Esc to select',
     select: 'Click to inspect / Drag to pan / Scroll to zoom',
+    objects: 'Click to place / Drag to move / Shift-drag to pan',
     edge: 'Drag along a border / Shift-drag to pan / Esc to cancel',
   }[tool];
   draw();
 }
 
 function historyStep(redo: boolean) {
-  if (stroke || anchor) return;
+  if (stroke || anchor || moving) return;
   if (redo) draft.redo();
   else draft.undo();
   refresh();
@@ -316,18 +432,43 @@ el('undo').onclick = () => historyStep(false);
 el('redo').onclick = () => historyStep(true);
 el('select').onclick = () => setMode('select');
 el('paint').onclick = brush.onchange = () => setMode('paint');
+el('objects').onclick = () => {
+  setMode('objects');
+  showCatalog(false);
+  inspect();
+};
+el('camera').onclick = () => {
+  const panel = el('preview');
+  panel.hidden = !panel.hidden;
+  el('camera').setAttribute('aria-pressed', String(!panel.hidden));
+  live.render();
+};
+el('home').onclick = () => { live.update(map, true); draw(); };
+el('check').onclick = () => {
+  showCatalog(false);
+  details.hidden = true;
+  el('inspect').setAttribute('aria-pressed', 'false');
+  el('issues').hidden = false;
+  el('check').setAttribute('aria-pressed', 'true');
+};
 el('edge').onclick = () => setMode('edge');
 el('erase').onclick = () => {
   erasing = !erasing;
-  edgeBase.disabled = erasing;
+  edgeBase.disabled = erasing || edgeBrush.value.startsWith('local:');
   el('erase').setAttribute('aria-pressed', String(erasing));
   draw();
 };
 edgeBrush.onchange = () => setMode('edge');
 edgeBase.onchange = draw;
 window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement || !draft) return;
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || !draft) return;
+  if (el<HTMLDialogElement>('project').open) return;
   const key = e.key.toLowerCase();
+  if ((e.metaKey || e.ctrlKey) && key === 's') {
+    e.preventDefault();
+    el('save').click();
+    return;
+  }
   if (key === 'escape') {
     stroke = undefined;
     setMode('select');
@@ -337,7 +478,20 @@ window.addEventListener('keydown', (e) => {
     historyStep(key === 'y' || e.shiftKey);
   }
 });
+let restoring = false;
+const recoveryKey = 'dead-grid:editor-reload';
+import.meta.hot?.on('vite:beforeFullReload', () => {
+  const docs = [...drafts].map(([key, d]) => [key, d.snapshot(), disk.get(key)]);
+  try {
+    sessionStorage.setItem(recoveryKey, JSON.stringify(docs));
+    restoring = true;
+  } catch {
+    // With no storage left, keep the normal unload warning.
+    restoring = false;
+  }
+});
 window.addEventListener('beforeunload', (e) => {
+  if (restoring) return;
   if ([...drafts.values()].some((d) => d.changed)) e.preventDefault();
 });
 el('export').onclick = () => {
@@ -356,6 +510,15 @@ function extendStroke(e: PointerEvent) {
   const x = Math.floor((e.offsetX - view.x) / view.scale);
   const y = Math.floor((e.offsetY - view.y) / view.scale);
   stroke ??= { cells: new Set(), x, y };
+  if (shape.value === 'rect' || shape.value === 'fill') {
+    stroke.cells = region(map, stroke.x, stroke.y, x, y, shape.value === 'fill');
+    if (map.inBounds(x, y)) {
+      view.col = x;
+      view.row = y;
+    }
+    draw();
+    return;
+  }
   // Fill gaps when the pointer travels several cells between events.
   const dx = x - stroke.x;
   const dy = y - stroke.y;
@@ -394,16 +557,36 @@ function finishEdges(e: PointerEvent) {
   edit((level) => applyBorders(level, map, run, pack.edgePresets, erasing ? null : edgeBrush.value, edgeBase.value as Base));
 }
 
+function point(e: PointerEvent) {
+  const snap = el<HTMLInputElement>('snap').checked;
+  const pos = (n: number) => snap ? Math.floor(n) + 0.5 : Math.round(n * 100) / 100;
+  return { x: pos((e.offsetX - view.x) / view.scale), y: pos((e.offsetY - view.y) / view.scale) };
+}
+
 let drag: { x: number; y: number; left: number; top: number; moved: boolean } | undefined;
 canvas.onpointerdown = (e) => {
   if (!e.isPrimary || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
+  if (mode === 'objects' && !e.shiftKey) {
+    const ref = nearestObject(map, (e.offsetX - view.x) / view.scale, (e.offsetY - view.y) / view.scale);
+    moving = { ...point(e), ref, startX: e.clientX, startY: e.clientY };
+    draw();
+    return;
+  }
   if (mode === 'edge' && !e.shiftKey) {
     previewEdges(e);
     anchor = preview[0];
     return;
   }
   preview = [];
+  if (view.painting && !e.shiftKey && shape.value === 'pick') {
+    const key = map.data.rows[Math.floor((e.offsetY - view.y) / view.scale)]?.[Math.floor((e.offsetX - view.x) / view.scale)];
+    if (key && !map.data.brushes[key]?.entity) {
+      brush.value = key;
+      shape.value = 'free';
+    }
+    return;
+  }
   if (view.painting && !e.shiftKey) {
     extendStroke(e);
     return;
@@ -411,6 +594,11 @@ canvas.onpointerdown = (e) => {
   drag = { x: e.clientX, y: e.clientY, left: view.x, top: view.y, moved: false };
 };
 canvas.onpointermove = (e) => {
+  if (moving && e.isPrimary) {
+    Object.assign(moving, point(e));
+    draw();
+    return;
+  }
   if (mode === 'edge' && !drag && e.isPrimary) return previewEdges(e);
   if (stroke && e.isPrimary) return extendStroke(e);
   if (!drag || !e.isPrimary) return;
@@ -429,6 +617,21 @@ canvas.onpointerleave = () => {
   }
 };
 canvas.onpointerup = (e) => {
+  if (moving && e.isPrimary) {
+    const { ref, startX, startY } = moving;
+    moving = undefined;
+    const { x, y } = point(e);
+    if (!map.inBounds(x, y)) return draw();
+    if (ref && Math.hypot(e.clientX - startX, e.clientY - startY) < 4) {
+      const item = ref.light ? map.data.lights[ref.index] : map.entities[ref.index];
+      return select(Math.floor(item.x), Math.floor(item.y));
+    }
+    view.col = Math.floor(x);
+    view.row = Math.floor(y);
+    showCatalog(false);
+    edit((level) => place(level, objectType.value, x, y, ref));
+    return;
+  }
   if (anchor && e.isPrimary) return finishEdges(e);
   if (stroke && e.isPrimary) {
     extendStroke(e);
@@ -448,7 +651,8 @@ canvas.onpointerup = (e) => {
 };
 canvas.onlostpointercapture = () => {
   drag = undefined;
-  if (stroke || anchor) {
+  if (stroke || anchor || moving) {
+    moving = undefined;
     anchor = undefined;
     preview = [];
     stroke = undefined;
@@ -457,11 +661,25 @@ canvas.onlostpointercapture = () => {
 };
 canvas.onwheel = (e) => {
   e.preventDefault();
-  if (anchor || stroke) return;
+  if (anchor || stroke || moving) return;
+  if (e.altKey) {
+    const surface = e.shiftKey ? 'Ceiling' : 'Floor';
+    const action = e.deltaY < 0 ? 'Raise' : 'Lower';
+    details.querySelector<HTMLButtonElement>('[aria-label="' + action + ' ' + surface + '"]')?.click();
+    return;
+  }
   zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.offsetX, e.offsetY);
   if (mode === 'edge') previewEdges(e);
 };
 canvas.onkeydown = (e) => {
+  if (['+', '=', '-', '_'].includes(e.key)) {
+    e.preventDefault();
+    const action = ['+', '='].includes(e.key) ? 'Raise' : 'Lower';
+    const surface = e.shiftKey ? 'Ceiling' : 'Floor';
+    details.querySelector<HTMLButtonElement>('[aria-label="' + action + ' ' + surface + '"]')?.click();
+    canvas.focus();
+    return;
+  }
   const delta: Record<string, [number, number]> = {
     ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
   };
@@ -490,9 +708,25 @@ el('browse').onclick = () => showCatalog(true);
 filter.oninput = catalog;
 picker.onchange = load;
 for (const [name, level] of pack.levels) picker.add(new Option(level.name, name));
+const recovery = sessionStorage.getItem(recoveryKey);
+if (recovery) {
+  sessionStorage.removeItem(recoveryKey);
+  const docs: [string, ReturnType<Draft['snapshot']>, LevelDataV2 | null][] = JSON.parse(recovery);
+  for (const [key, snapshot, previous] of docs) {
+    const doc = Draft.restore(snapshot);
+    if (!doc.changed && disk.has(key) && JSON.stringify(toV2(disk.get(key)!)) !== JSON.stringify(doc.current)) continue;
+    if (doc.changed && previous) disk.set(key, previous);
+    if (!disk.has(key)) picker.add(new Option(doc.current.name, key));
+    drafts.set(key, doc);
+  }
+}
 const requested = new URLSearchParams(location.search).get('level');
-picker.value = requested && pack.levels.has(requested) ? requested : pack.defaultLevel;
+picker.value = requested && (disk.has(requested) || drafts.has(requested)) ? requested : pack.defaultLevel;
 await applyTextureOverrides(bank, import.meta.env.BASE_URL, Object.keys(pack.textures));
+if (matchMedia('(min-width: 1200px) and (min-height: 640px)').matches) {
+  el('preview').hidden = false;
+  el('camera').setAttribute('aria-pressed', 'true');
+}
 load();
 new ResizeObserver(() => {
   canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);

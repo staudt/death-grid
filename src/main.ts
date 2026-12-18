@@ -10,7 +10,9 @@ import { Hud } from './ui/hud';
 import { Menus } from './ui/menus';
 import { toV2 } from './world/levelFormat';
 
-const level = selectLevel(new URLSearchParams(location.search).get('level'));
+const params = new URLSearchParams(location.search);
+const playtest = import.meta.env.DEV && params.has('playtest') ? sessionStorage.getItem('editor-playtest') : null;
+const level = playtest ? JSON.parse(playtest) as ReturnType<typeof selectLevel> : selectLevel(params.get('level'));
 
 async function boot() {
   const app = document.getElementById('app')!;

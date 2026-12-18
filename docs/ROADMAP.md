@@ -14,7 +14,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
-| L5 Editor | In progress (L5c done) | `/tools/editor.html`: block painter with a live 3D view |
+| L5 Editor | Done | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | Backlog | Tagged cells and edges driving events, lifts and secrets |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
@@ -26,15 +26,15 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 ## Where we left off
 
-L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). L5a through L5c are complete. Open `/tools/editor.html?level=testbed` for cell painting, height controls and edge placement. Edge presets live in the content pack. A drag snaps to one line and writes absolute heights per segment. Drafts stay in memory until exported as JSON. Play original uses the on-disk level.
+L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). L5 is complete. Open `/tools/editor.html?level=testbed` on the local Vite server. The editor supports new rooms, brushes, cell heights, edges, objects, lights, navigation checks, a live 3D view, project saves and isolated draft playtests. See [README](../README.md) for controls.
 
-Next is L5d. Add placement, selection and dragging for entities and lights. Handle both brush-embedded and explicit entities. Preserve the single player start, reuse Draft undo/redo, and check JSON round trips.
+Browser coverage in `tools/browser/authoring.spec.ts` exercises the create, edit, save, reload and play workflow and checks a testbed round trip. Live preview uses static frames and steady lighting. Check moving effects and gameplay in Playtest. F2 triggers are a candidate for the next milestone.
 
 Keep building reusable engine and authoring tools with the current reference content. A Brazilian favela setting and possessed enemies are a future art direction. Defer theme-specific asset work.
 
 **Integration checks**
 
-- Keep the default Vitest run fast. Run `npm run test:browser` on demand for full input and menu flows. Add editor checks there when L5 lands.
+- Keep the default Vitest run fast. Run `npm run test:browser` on demand for full input and menu flows. Use the editor and authoring filters for level tools.
 
 - Wave visibility traces from the player's eye to 90% of the selected zombie's height above its spawn floor. Waves require a placed zombie_spawn. Explore levels (including testbed) skip wave progression.
 - Vitest checks the raw pixel hashes for 12 fixed views. See README.md for reviewing intentional changes. Headless Chrome loaded both modes and opened the testbed door with E from each side.
@@ -217,7 +217,7 @@ It stays hand-editable and readable in diffs:
 
 - **2D grid (left):**
   - tools: paint brush, rect, flood fill, eyedropper
-  - raise/lower floor with the wheel or +/- (Shift for the ceiling)
+  - raise/lower floor with Alt+wheel or +/- (Shift for the ceiling)
   - edge tool that snaps to the nearest cell edge
   - place and drag entities and lights
   - overlay that shades and numbers heights
@@ -225,7 +225,7 @@ It stays hand-editable and readable in diffs:
 - **Live 3D (right):** the real renderer with a free-fly camera; clicking the grid moves the camera. The map is rebuilt on each edit, and the light bake is debounced.
 - **Brush palette:** edit the level's `brushes` and `edgeBrushes` in a side panel, with a texture picker that reads from the `TextureBank`.
 - **Save/load:** dev-only Vite middleware in `vite.config.ts` that reads and writes `src/content/levels/*.json`.
-- **Play-test:** `/?level=<name>`. The existing Play level link loads the on-disk level. Add support for unsaved changes.
+- **Play-test:** `/?level=<name>`. Play original loads the on-disk level. Playtest transfers the unsaved draft to a separate tab.
 - **Validation panel:** the map is closed, a player start exists, and every zombie spawn can reach the player (run `FlowField` from the start).
 - Round-trip the existing `src/content/levels/testbed.json` through the editor with:
   - stairs, a pit, a raised platform, a crawl vent

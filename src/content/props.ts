@@ -1,3 +1,4 @@
+import type { EntityDef, LightDef } from '../world/levelFormat';
 import type { AtlasFrame, SpriteAtlas } from '../assets/atlas';
 import { rgb } from '../core/math';
 import { makeRng, type Rng } from '../core/rng';
@@ -772,6 +773,18 @@ export const PROP_INFO: Record<string, PropInfo> = Object.fromEntries(
     return [s.name, info];
   }),
 );
+
+export function propLights(entities: EntityDef[], props: Record<string, PropInfo>) {
+  const lights: LightDef[] = [];
+  for (const e of entities) {
+    const l = e.type === 'prop' ? props[String(e.name)]?.light : undefined;
+    if (l) lights.push({
+      x: e.x, y: e.y, radius: l.radius, color: [l.r, l.g, l.b], intensity: 1,
+      flicker: e.name === 'barrel_fire' ? 0.6 : undefined,
+    });
+  }
+  return lights;
+}
 
 export const PROP_NAMES: readonly string[] = SPECS.map((s) => s.name);
 

@@ -13,12 +13,16 @@
     </svg>
     <strong>DEAD GRID</strong><span>Level editor</span>
     <select id="level" aria-label="Level"></select>
+    <button id="files">File</button>
+    <button id="save">Save</button>
     <button id="export">Export JSON</button>
+    <button id="test">Playtest</button>
     <a id="play" target="_blank" rel="noopener">▶ &nbsp; Play level</a>
   </header>
   <main>
     <nav>
       <b id="size"></b>
+      <button id="camera" aria-pressed="false">3D</button>
       <button id="heights" aria-pressed="false">Elevations</button>
       <button id="markers" aria-pressed="true">Entities</button>
       <div class="zoom">
@@ -32,6 +36,13 @@
       <button id="select" aria-pressed="true">Select</button>
       <button id="paint" aria-pressed="false">Paint</button>
       <button id="edge" aria-pressed="false">Edge</button>
+      <button id="objects" aria-pressed="false">Objects</button>
+      <select id="objectType" aria-label="Object type" hidden></select>
+      <label hidden id="snapLabel"><input type="checkbox" id="snap" checked> Center</label>
+      <select id="shape" aria-label="Paint tool" hidden>
+        <option value="free">Brush</option><option value="rect">Rectangle</option>
+        <option value="fill">Fill</option><option value="pick">Eyedropper</option>
+      </select>
       <select id="edgeBrush" aria-label="Edge brush" hidden></select>
       <select id="edgeBase" aria-label="Edge base" title="Set the bottom of each segment" hidden>
         <option value="high">Higher floor</option>
@@ -49,18 +60,46 @@
       <span><i>&#9679;</i> Pickup</span><span><i>&#10022;</i> Light</span>
       <span><i>&#9473;</i> Edge</span><span><i>&#9473;</i> Door</span>
     </div>
+    <div id="workspace">
     <canvas id="grid" tabindex="0" aria-label="Level grid. Select a cell using arrow keys."></canvas>
+    <div id="preview" hidden>
+      <div><b>Live view</b><button id="home">Player start</button></div>
+      <canvas width="480" height="270" tabindex="0" id="scene" aria-label="3D preview"></canvas>
+      <span>Click grid to jump. Drag in 3D to look. WASD moves, Q/E lowers or raises.</span>
+    </div>
+    </div>
     <footer><output id="position"></output><span id="hint">Click to inspect · Drag to pan · Scroll to zoom</span></footer>
   </main>
   <aside>
-    <nav><button id="inspect" aria-pressed="true">Inspector</button><button id="browse" aria-pressed="false">Catalog</button></nav>
+    <nav><button id="inspect" aria-pressed="true">Inspector</button><button id="browse" aria-pressed="false">Catalog</button><button id="check">Checks</button></nav>
     <div id="notice" role="status"></div>
+    <section id="issues" hidden></section>
     <section id="details"></section>
     <section id="catalog" hidden>
+      <div id="palette"></div>
       <input id="filter" type="search" aria-label="Filter catalog" placeholder="Find textures or entities">
       <div id="results"></div>
     </section>
   </aside>
+  <dialog id="project">
+    <form id="projectForm">
+      <h2>Level files</h2>
+      <label>File name<input id="fileName" required pattern="[A-Za-z0-9_\-]{1,64}"></label>
+      <div class="actions"><button id="openFile" type="button">Open from disk</button><button id="saveAs" type="button">Save as</button></div>
+      <h2>Create a room</h2>
+      <label>Title<input id="title" required maxlength="64" value="New room"></label>
+      <div class="actions">
+        <label>Width<input id="width" type="number" min="5" max="96" value="16" required></label>
+        <label>Height<input id="height" type="number" min="5" max="96" value="12" required></label>
+        <label>Mode<select id="gameMode"><option>explore</option><option>waves</option></select></label>
+      </div>
+      <button type="submit" id="create">Create room</button>
+      <h2>Import a copy</h2>
+      <input id="import" aria-label="Import JSON" type="file" accept=".json">
+      <p id="fileError" role="alert"></p>
+      <button type="button" id="cancel">Close</button>
+    </form>
+  </dialog>
   <script type="module" src="./editor.ts"></script>
 </body>
 </html>

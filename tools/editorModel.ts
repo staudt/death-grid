@@ -69,9 +69,28 @@ export class Draft {
   private future: LevelDataV2[] = [];
   current: LevelDataV2;
 
-  constructor(readonly source: LevelDataV2) {
-    this.current = source;
+  private source?: LevelDataV2;
+  constructor(level: LevelDataV2, saved = true) {
+    this.current = level;
+    if (saved) this.source = level;
   }
+
+  // Vite reloads pages when the level glob changes. Preserve undo/redo and
+  // the identity of the saved snapshot without serializing the same level twice.
+  snapshot() {
+    const states = [...this.past, this.current, ...this.future];
+    return { states, cursor: this.past.length, saved: this.source ? states.indexOf(this.source) : -1 };
+  }
+
+  static restore({ states, cursor, saved }: ReturnType<Draft['snapshot']>) {
+    const draft = new Draft(states[cursor], false);
+    draft.source = states[saved];
+    draft.past = states.slice(0, cursor);
+    draft.future = states.slice(cursor + 1);
+    return draft;
+  }
+
+  markSaved() { this.source = this.current; }
 
   get changed() { return this.current !== this.source; }
   get canUndo() { return this.past.length > 0; }

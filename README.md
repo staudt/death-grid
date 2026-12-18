@@ -17,15 +17,23 @@ Vite 8 needs Node 20.19+ or 22.12+.
 
 Run `npm run dev` and open [the editor](http://localhost:5173/tools/editor.html?level=testbed). Select a map, click cells or use arrow keys to inspect them, drag to pan and scroll to zoom. **Fit** recenters the grid. **Elevations** shows floor heights and **Entities** toggles markers. Thin walls sit on shared borders and can be inspected from either side.
 
-Select a brush or click **Paint** and drag across the grid. Shift-drag pans while painting. Press Escape to return to selection. A stroke skips cells containing embedded entities. **Keep heights** preserves per-cell height overrides. Uncheck it to use the new brush's defaults, for example when replacing a pit with a full wall.
+**File** creates rooms (5-96 cells per side), opens a file by name, saves a copy or imports JSON. For a first map, choose Explore. Waves mode also needs an enemy spawn that can reach the player. **Checks** lists border, start and navigation problems. The route check uses the game's grid flow field.
+
+Select a brush or click **Paint** and drag across the grid. Choose Brush, Rectangle, Fill or Eyedropper. Shift-drag pans while painting. Press Escape to return to selection. A stroke skips cells containing embedded entities. **Keep heights** preserves per-cell height overrides. Uncheck it to use the new brush's defaults, for example when replacing a pit with a full wall.
 
 Choose **Edge** for walls that sit between cells. Pick a material, hover over a border, then click or drag along a straight line. Green previews placement or replacement. **Erase** previews removal in red. Escape cancels an unfinished stroke. Undo restores the whole run.
 
 **Higher floor** seats each segment on the higher side, useful for railings around pits. **Lower floor** starts on the lower side. **World zero** fixes the base at 0. The exported heights are absolute, so repaint an edge to realign it after changing the terrain.
 
-Use the inspector to change a floor or ceiling in quarter-unit steps. **Cover** adds a ceiling and **Sky** opens it. Undo with Ctrl+Z and redo with Ctrl+Shift+Z (Cmd on macOS).
+Use the inspector to change a floor or ceiling in quarter-unit steps. With the grid focused, use +/- or Alt+wheel. Hold Shift for the ceiling. **Cover** adds a ceiling and **Sky** opens it. Undo with Ctrl+Z and redo with Ctrl+Shift+Z (Cmd on macOS).
 
-Each level has an independent draft in the current tab. **Export JSON** downloads a v2 file. Reloading discards drafts. **Play original** opens the on-disk level. To keep a new level, place the downloaded JSON under a unique name in `src/content/levels/` and reload after exporting all drafts. Hand-authored files work the same way. Run `npm run test:browser -- editor` for editor checks.
+**Catalog** edits shared cell and edge brushes. Select a surface and click a texture to change every use of the brush. Create a new brush for local variations. **Objects** places the player start, enemy spawns, props, pickups and lights. Click an empty spot to place, drag a marker to move, or select one to inspect or remove it. Clear Center for fine positioning.
+
+**3D** toggles the live renderer. Select a grid cell to jump to it. Drag inside the viewport to look, use WASD to fly, Q/E to descend or rise, and Player start to reset. The preview displays geometry, props, pickups and lighting. Use **Playtest** to launch a copy of the current draft with gameplay in a new tab. **Play original** uses the last saved file.
+
+**Save** (Ctrl/Cmd+S) writes v2 JSON into `src/content/levels/` through the local Vite server. Replacing an existing level requires confirmation and a matching disk version. Use File > Save as for a different name. **Export JSON** downloads an independent copy, including incomplete drafts. Save or export before closing or manually reloading. A Vite-triggered reload attempts to preserve drafts and undo history in session storage.
+
+Run `npm run test:browser -- editor authoring` for the editor checks. Playwright file tests use `test-results/levels/` instead of project maps.
 
 ## Gameplay checks
 

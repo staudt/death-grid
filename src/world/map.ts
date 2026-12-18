@@ -89,7 +89,11 @@ export class GameMap {
   readonly edgeW: Int16Array;
   readonly edgeBrushes: EdgeBrush[] = [];
   /** Baked static light at cell vertices: (w+1)*(h+1)*3 floats. */
-  readonly light: Float32Array;
+  private baked?: Float32Array;
+
+  get light(): Float32Array {
+    return this.baked ??= this.bakeLight(this.data);
+  }
   readonly entities: EntityDef[] = [];
   readonly flickerLights: (LightDef & { phase: number })[] = [];
   readonly fogColor: RGB;
@@ -102,7 +106,7 @@ export class GameMap {
   /** 1 = a ground-level walker can't stand in this cell (raised floor or too little headroom). */
   private readonly blocked: Uint8Array;
 
-  constructor(level: LevelData, bank: TextureBank) {
+  constructor(level: LevelData, bank: TextureBank, options: { deferLighting?: boolean } = {}) {
     const data = toV2(level);
     this.data = data;
     const rows = data.rows;
@@ -214,7 +218,7 @@ export class GameMap {
     this.hasSky = anySky && this.skyTex !== 0;
     for (const e of data.entities) this.entities.push(e.z !== undefined ? e : { ...e, z: this.floorAt(e.x, e.y) });
     for (const l of data.lights) if (l.flicker) this.flickerLights.push({ ...l, phase: Math.random() * 100 });
-    this.light = this.bakeLight(data);
+    if (!options.deferLighting) this.baked = this.bakeLight(data);
   }
 
   idx(x: number, y: number) {

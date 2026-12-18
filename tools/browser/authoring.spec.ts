@@ -1,0 +1,116 @@
+import testbed from '../../src/content/levels/testbed.json' with { type: 'json' };
+import { expect, test } from '@playwright/test';
+
+test('create, edit, save, reopen and play a room with the live renderer', async ({ page }) => {
+  const key = 'room_' + Date.now();
+  await page.goto('/tools/editor.html');
+  await page.locator('#files').click();
+  await page.locator('#fileName').fill(key);
+  await page.locator('#title').fill('Studio room');
+  await page.locator('#create').click();
+  await expect(page.locator('#level')).toHaveValue(key);
+  await page.locator('#camera').click();
+  const scene = page.locator('#scene');
+  await expect(scene).toBeVisible();
+  const pixels = () => scene.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const initial = await pixels();
+  await scene.focus();
+  await page.keyboard.down('ArrowRight');
+  await page.waitForFunction((before) => document.querySelector<HTMLCanvasElement>('#scene')!.toDataURL() !== before, initial);
+  await page.keyboard.up('ArrowRight');
+  await page.locator('#home').click();
+  await page.locator('#objects').click();
+  await page.locator('#objectType').selectOption('prop:crate');
+  const grid = page.locator('#grid');
+  await grid.click();
+  await expect(page.locator('#details')).toContainText('crate');
+  const box = (await grid.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x + 7, y + 7);
+  await page.mouse.down();
+  await page.mouse.move(x + 53, y + 7, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('#details')).toContainText('crate');
+  await page.locator('#objectType').selectOption('light');
+  await page.mouse.click(x - 30, y - 20);
+  await page.getByLabel('Radius').fill('5');
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Radius')).toHaveValue('5');
+  await page.locator('#save').click();
+  await expect(page.locator('#notice')).toContainText('Saved');
+  await page.reload();
+  await page.locator('#files').click();
+  await page.locator('#fileName').fill(key);
+  await page.locator('#openFile').click();
+  await expect(page.locator('#level')).toHaveValue(key);
+  await page.getByLabel('Raise Floor').click();
+  const pending = page.waitForEvent('popup');
+  await page.locator('#test').click();
+  const game = await pending;
+  await game.waitForURL('**/?playtest=1');
+  await game.bringToFront();
+  await game.getByRole('button', { name: 'Click to start' }).click();
+  await game.waitForFunction(() => window.game.state === 'playing');
+  const room = await game.evaluate(() => ({
+    title: window.game.level.name,
+    crate: window.game.map.entities.find((e) => e.name === 'crate')?.x,
+    radius: window.game.level.lights[0].radius,
+    floor: window.game.player.z,
+  }));
+  expect(room.title).toBe('Studio room');
+  expect(room.radius).toBe(5);
+  expect(room.crate).toBeGreaterThan(8.5);
+  expect(room.floor).toBeCloseTo(0.25);
+  await game.close();
+  await page.locator('#undo').click();
+  await expect(page.locator('#undo')).toBeDisabled();
+});
+
+test('edit a shared texture, paint rectangles, sample and fill', async ({ page }) => {
+  await page.goto('/tools/editor.html?level=testbed');
+  await page.locator('#browse').click();
+  await page.getByLabel('Edit brush').selectOption('.');
+  await page.getByLabel('Filter catalog').fill('floor_tile');
+  await page.locator('#results button').click();
+  await page.getByText('Use brush').click();
+  await page.locator('#shape').selectOption('pick');
+  const grid = page.locator('#grid');
+  const box = (await grid.boundingBox())!;
+  const x = box.x + box.width / 2 + 5;
+  const y = box.y + box.height / 2 + 5;
+  await page.mouse.click(x, y);
+  await expect(page.locator('#brush')).toHaveValue('.');
+  await page.locator('#brush').selectOption('#');
+  await page.locator('#shape').selectOption('rect');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 43, y + 28);
+  await page.mouse.up();
+  await expect(page.locator('#details')).toContainText('brick_red');
+  await page.locator('#brush').selectOption('.');
+  await page.locator('#shape').selectOption('fill');
+  await page.mouse.click(x, y);
+  await expect(page.locator('#details')).toContainText('floor_tile');
+  await expect(page.locator('#details')).not.toContainText('brick_red');
+});
+
+test('round-trip the testbed and refuse an outdated overwrite', async ({ page }) => {
+  const key = 'testbed_copy_' + Date.now();
+  await page.goto('/tools/editor.html?level=testbed');
+  await page.locator('#files').click();
+  await page.locator('#fileName').fill(key);
+  await page.locator('#saveAs').click();
+  await expect(page.locator('#notice')).toContainText('Saved');
+  const url = '/__levels/' + key;
+  expect(await (await page.request.get(url)).json()).toEqual(testbed);
+  const status = await page.evaluate(async ({ url, level }) => {
+    const put = async (name: string) => (await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ level: { ...level, name }, previous: level }),
+    })).status;
+    return [await put('Fresh'), await put('Stale')];
+  }, { url, level: testbed });
+  expect(status).toEqual([200, 409]);
+  expect((await (await page.request.get(url)).json()).name).toBe('Fresh');
+});

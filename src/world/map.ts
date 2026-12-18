@@ -22,6 +22,7 @@ export const CROUCH_HEIGHT = 0.5;
 /* ---------------- Runtime map ---------------- */
 
 export interface Door {
+  edgeSlot?: number;
   cx: number;
   cy: number;
   /** true: door plane is constant-y (you walk through it north/south). */
@@ -39,6 +40,7 @@ export interface Door {
 
 /** A thin wall on a cell edge, resolved for runtime use. */
 export interface EdgeBrush {
+  door?: Door;
   tex: number;
   z0: number;
   z1: number;
@@ -192,8 +194,20 @@ export class GameMap {
       });
     }
     for (const e of data.edges ?? []) {
-      const bi = brushIndex.get(e.brush);
+      let bi = brushIndex.get(e.brush);
       if (bi === undefined) throw new Error(`Unknown edge brush "${e.brush}"`);
+      const spec = edgeDefs[bi][1].door;
+      if (spec) {
+        const brush = this.edgeBrushes[bi];
+        if (brush.breakable) throw new Error('Sliding doors cannot be breakable');
+        const door: Door = {
+          cx: e.x, cy: e.y, planeY: e.side === 'n', edgeSlot: this.edgeSlot(e.x, e.y, e.side),
+          tex: brush.tex, key: spec.key, locked: spec.locked ?? false, open: 0, dir: 0, hold: 0,
+        };
+        this.doors.push(door);
+        // Only dynamic edges need a private brush.
+        bi = this.edgeBrushes.push({ ...brush, door }) - 1;
+      }
       (e.side === 'n' ? this.edgeN : this.edgeW)[e.y * (this.w + 1) + e.x] = bi;
     }
 
@@ -293,6 +307,18 @@ export class GameMap {
     return e;
   }
 
+  /** Distance along the panel from its moving end. Negative values are in the gap. */
+  panelOffset(d: Door, x: number, y: number) {
+    return (d.planeY ? x - d.cx : y - d.cy) - d.open;
+  }
+
+  /** Target the entire doorway, even when the panel has slid out of view. */
+  doorInRay(x: number, y: number, z: number, dx: number, dy: number, range: number) {
+    this.raycast3d(x, y, z, dx, dy, 0, range, true);
+    if (this.hit.kind === 'edge') return this.edgeBrushes[this.edgeAtSlot(this.hit.edge)].door;
+    if (this.hit.kind === 'door') return this.doors[this.doorAt[this.idx(this.hit.cx, this.hit.cy)]];
+  }
+
   /**
    * Is a straight reach from (x0, y0) to (x1, y1) at height z stopped by a solid edge? Edges flagged
    * `reachThrough` (and edges whose z range misses z) don't stop it. Cells are not checked.
@@ -314,6 +340,7 @@ export class GameMap {
     let sdx = (ux < 0 ? x0 - mx : mx + 1 - x0) * ddx;
     let sdy = (uy < 0 ? y0 - my : my + 1 - y0) * ddy;
     for (;;) {
+      const t = Math.min(sdx, sdy);
       let e: number;
       if (sdx < sdy) {
         if (sdx > dist) return false;
@@ -330,6 +357,7 @@ export class GameMap {
       }
       if (e >= 0) {
         const eb = this.edgeBrushes[e];
+        if (eb.door && (eb.door.open >= 1 || this.panelOffset(eb.door, x0 + ux * t, y0 + uy * t) < 0)) continue;
         if (eb.solid && !eb.reachThrough && z >= eb.z0 && z <= eb.z1) return true;
       }
     }
@@ -339,7 +367,7 @@ export class GameMap {
   private edgeBlocks(e: number, feetZ: number, height: number) {
     if (e < 0) return false;
     const eb = this.edgeBrushes[e];
-    return eb.solid && eb.z1 > feetZ + STEP_UP && eb.z0 < feetZ + height;
+    return eb.door?.open !== 1 && eb.solid && eb.z1 > feetZ + STEP_UP && eb.z0 < feetZ + height;
   }
 
   /** Does a body (circle of radius r, feet at feetZ, given height) overlap anything solid: cells or edges? */
@@ -362,12 +390,14 @@ export class GameMap {
         const i = ey * EW + ex;
         // North edge: segment (ex, ey)-(ex+1, ey).
         if (this.edgeBlocks(this.edgeN[i], feetZ, height)) {
-          const px = x < ex ? ex : x > ex + 1 ? ex + 1 : x;
+          const start = ex + (this.edgeBrushes[this.edgeN[i]].door?.open ?? 0);
+          const px = Math.max(start, Math.min(x, ex + 1));
           if ((x - px) ** 2 + (y - ey) ** 2 < r2) return true;
         }
         // West edge: segment (ex, ey)-(ex, ey+1).
         if (this.edgeBlocks(this.edgeW[i], feetZ, height)) {
-          const py = y < ey ? ey : y > ey + 1 ? ey + 1 : y;
+          const start = ey + (this.edgeBrushes[this.edgeW[i]].door?.open ?? 0);
+          const py = Math.max(start, Math.min(y, ey + 1));
           if ((x - ex) ** 2 + (y - py) ** 2 < r2) return true;
         }
       }
@@ -383,7 +413,7 @@ export class GameMap {
     const fz = this.floorZ[ay * this.w + ax];
     const EW = this.w + 1;
     const e = ax !== bx ? this.edgeW[ay * EW + Math.max(ax, bx)] : this.edgeN[Math.max(ay, by) * EW + ax];
-    if (this.edgeBlocks(e, fz, height)) return false;
+    if (this.edgeBlocks(e, fz, height) && this.edgeBrushes[e].door?.locked !== false) return false;
     const bi = by * this.w + bx;
     if (this.floorZ[bi] > fz + STEP_UP) return false;
     return this.ceilZ[bi] - Math.max(this.floorZ[bi], fz) >= height;
@@ -448,7 +478,7 @@ export class GameMap {
    * first floor, ceiling, cell side, sight-blocking edge or closed door, capped at maxDist.
    * Details go to `this.hit`.
    */
-  raycast3d(x0: number, y0: number, z0: number, dx: number, dy: number, slope: number, maxDist: number) {
+  raycast3d(x0: number, y0: number, z0: number, dx: number, dy: number, slope: number, maxDist: number, targetDoors = false) {
     const hit = this.hit;
     const W = this.w;
     const EW = W + 1;
@@ -508,7 +538,9 @@ export class GameMap {
       hit.cy = my;
       if (e >= 0) {
         const eb = this.edgeBrushes[e];
-        if (eb.blocksSight && z >= eb.z0 && z <= eb.z1) {
+        const d = eb.door;
+        const covered = !d || (d.open < 1 && this.panelOffset(d, x0 + dx * t, y0 + dy * t) >= 0);
+        if (z >= eb.z0 && z <= eb.z1 && ((targetDoors && d) || (eb.blocksSight && covered))) {
           hit.kind = 'edge';
           hit.edge = slot;
           return t;
@@ -520,7 +552,7 @@ export class GameMap {
       }
       const ni = my * W + mx;
       const d = this.doorAt[ni];
-      if (d >= 0 && this.doors[d].open < 0.5) {
+      if (d >= 0 && (targetDoors || this.doors[d].open < 0.5)) {
         hit.kind = 'door';
         return t;
       }
@@ -553,8 +585,26 @@ export class GameMap {
     }
   }
 
-  updateDoors(dt: number) {
+  /** Keep an edge doorway clear until the last body has left the threshold. */
+  occupiesDoor(d: Door, x: number, y: number, r: number, z: number, height: number) {
+    if (d.edgeSlot === undefined) return false;
+    const edge = this.edgeBrushes[this.edgeAtSlot(d.edgeSlot)];
+    if (z >= edge.z1 || z + height <= edge.z0) return false;
+    const along = d.planeY ? x - d.cx : y - d.cy;
+    const across = d.planeY ? y - d.cy : x - d.cx;
+    return across ** 2 + Math.max(0, -along, along - 1) ** 2 < r * r;
+  }
+
+  updateDoors(dt: number, occupied?: (d: Door) => boolean) {
     for (const d of this.doors) {
+      if (d.edgeSlot !== undefined && d.dir <= 0 && d.open > 0 && occupied?.(d)) {
+        if (d.open < 1) d.dir = 1;
+        else {
+          d.dir = 0;
+          d.hold = Math.max(d.hold, 0.5);
+        }
+        continue;
+      }
       if (d.dir !== 0) {
         d.open = Math.min(1, Math.max(0, d.open + d.dir * dt * 1.6));
         if (d.open >= 1 && d.dir > 0) {

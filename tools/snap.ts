@@ -19,6 +19,8 @@ const shots: [string, number, number, number, number, string, [number, number, '
   ['testbed', 7.5, 6.5, -0.6, -0.15, 'tb-pit'],
   ['testbed', 8.5, 8.5, 2.6, 0, 'tb-covered'],
   ['testbed', 12.2, 4.8, -0.35, 0, 'tb-fence'],
+  ['testbed', 8.6, 10.5, Math.PI, 0, 'tb-door'],
+  ['testbed', 8.6, 10.5, Math.PI, 0, 'tb-door-half'],
   ['testbed', 9.6, 9.3, Math.PI, 0, 'tb-window'],
   ['testbed', 9.6, 9.3, Math.PI, 0, 'tb-window-broken', [[7, 9, 'w']]],
 ];
@@ -27,6 +29,7 @@ registerProceduralTextures(bank);
 for (const [lvl, x, y, ang, pitch, name, breaks] of shots) {
   const data = JSON.parse(readFileSync(`src/world/levels/${lvl}.json`, 'utf8')) as LevelData;
   const map = new GameMap(data, bank);
+  if (name === 'tb-door-half') map.doors.find((d) => d.edgeSlot === map.edgeSlot(7, 10, 'w'))!.open = 0.5;
   for (const [ex, ey, side] of breaks ?? []) map.breakEdge(map.edgeSlot(ex, ey, side));
   const v = new View(480, 270);
   v.begin({ x, y, angle: ang, pitch, z: 0.6, fov: Math.PI / 2 }, map, []);

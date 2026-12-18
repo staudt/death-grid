@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeRng } from '../core/rng';
 import type { LoadedAtlas } from '../render/sprites';
-import type { GameMap } from '../world/map';
+import { registerProceduralTextures } from '../render/procedural';
+import { TextureBank } from '../render/texture';
+import testbed from '../world/levels/testbed.json';
+import { GameMap, type LevelData } from '../world/map';
 import { FlowField } from './pathing';
 import type { GameContext } from './types';
 import { Zombie } from './zombie';
@@ -28,6 +31,7 @@ function makeMap(rows: string[]) {
     w,
     h,
     wall,
+    doorInRay: () => undefined,
     doorAt,
     doors,
     fogFar: 30,
@@ -297,6 +301,21 @@ describe('Zombie FSM', () => {
     expect(ctx.actors).not.toContain(first);
     mgr.clear();
     expect(ctx.actors.length).toBe(0);
+  });
+
+  it('opens and crosses the testbed sliding edge door', () => {
+    const { ctx, raw } = mockCtx(room, 4.5, 10.5);
+    const bank = new TextureBank();
+    registerProceduralTextures(bank);
+    raw.map = new GameMap(testbed as unknown as LevelData, bank);
+    const mgr = new ZombieManager(ctx);
+    const runner = mgr.spawn(9.5, 10.5, 'runner');
+    for (let i = 0; i < 600 && runner.x > 6.5; i++) {
+      raw.map.updateDoors(1 / 60);
+      run(mgr, raw, 1 / 60);
+    }
+    expect(raw.map.doors[0].open).toBe(1);
+    expect(runner.x).toBeLessThanOrEqual(6.5);
   });
 
   it('opens a closed door in the way and reaches the player behind it', () => {

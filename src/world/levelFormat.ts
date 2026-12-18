@@ -62,6 +62,8 @@ export interface BrushDef {
 
 /** A thin wall on a cell edge. */
 export interface EdgeBrushDef {
+  /** Slide toward +x (north edge) or +y (west edge). Each placement has its own state. */
+  door?: Omit<DoorDef, 'tex'>;
   tex: string;
   /** Bottom and top of the wall (absolute heights). Default 0..1. */
   z0?: number;

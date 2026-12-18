@@ -64,6 +64,57 @@ describe('thin edges in play (testbed)', () => {
     expect(map.reachBlocked(10.5, 6.3, 10.5, 5.7, 0.5)).toBe(false);
   });
 
+  it('slides the same panel for collision, bullets, sight and melee from either side', () => {
+    const map = testbedMap();
+    const d = map.doorInRay(7.8, 10.5, 0.6, -1, 0, 1.1)!;
+    expect(d.edgeSlot).toBe(map.edgeSlot(7, 10, 'w'));
+    expect(map.collidesCircle(7, 10.25, 0.2, 0, 0.8)).toBe(true);
+    d.dir = 1;
+    map.updateDoors(0.3125);
+    expect(d.open).toBe(0.5);
+    for (const sign of [-1, 1]) {
+      const x = 7 - sign * 0.8;
+      for (const y of [10.25, 10.75]) {
+        const blocked = y > 10.5;
+        expect(map.collidesCircle(7, y, 0.2, 0, 0.8)).toBe(blocked);
+        expect(map.reachBlocked(x, y, 14 - x, y, 0.6)).toBe(blocked);
+        expect(map.lineOfSight(x, y, 14 - x, y, 0.6, 0.6)).toBe(!blocked);
+        expect(tracePellet(map, [], x, y, 0.6, sign, 0, 0, 1.6).edge).toBe(blocked ? d.edgeSlot : -1);
+      }
+    }
+    expect(map.collidesCircle(7, 10.4, 0.2, 0, 0.8)).toBe(true);
+  });
+
+  it('keeps an occupied threshold clear, then closes automatically', () => {
+    const map = testbedMap();
+    const d = map.doors[0];
+    d.dir = 1;
+    map.updateDoors(1);
+    expect(map.doorInRay(6.5, 10.5, 0.6, 1, 0, 1)).toBe(d);
+    map.updateDoors(5, (door) => map.occupiesDoor(door, 7.1, 10.5, 0.22, 0, 0.8));
+    expect(d.dir).toBe(0);
+    expect(d.open).toBe(1);
+    map.updateDoors(5);
+    map.updateDoors(1);
+    expect(d.open).toBe(0);
+  });
+
+  it('gives each placement its own state and routes walkers through unlocked doors', () => {
+    const level = structuredClone(testbed);
+    level.edges.push({ x: 8, y: 7, side: 'n', brush: 'D' });
+    const bank = new TextureBank();
+    registerProceduralTextures(bank);
+    const map = new GameMap(level as unknown as LevelData, bank);
+    const d = map.doorInRay(8.5, 6.5, 0.6, 0, 1, 1)!;
+    expect(map.canStep(8, 6, 8, 7)).toBe(true);
+    d.locked = true;
+    expect(map.canStep(8, 7, 8, 6)).toBe(false);
+    d.open = 0.5;
+    expect(map.collidesCircle(8.25, 7, 0.2, 0, 0.8)).toBe(false);
+    expect(map.collidesCircle(8.75, 7, 0.2, 0, 0.8)).toBe(true);
+    expect(map.doors[0].open).toBe(0);
+  });
+
   it('breaksTo must name an edge brush', () => {
     const bad = structuredClone(testbed) as unknown as LevelData & { edgeBrushes: Record<string, { breaksTo?: string }> };
     bad.edgeBrushes.g.breaksTo = 'nope';

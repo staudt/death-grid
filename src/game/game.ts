@@ -9,10 +9,10 @@ import type { TextureBank } from '../render/texture';
 import { View, type Camera } from '../render/view';
 import { Rain } from '../render/weather';
 import type { Hud, HudState } from '../ui/hud';
-import { GameMap, type DynamicLight, type LevelData } from '../world/map';
+import { CROUCH_HEIGHT, STAND_HEIGHT, GameMap, type Door, type DynamicLight, type LevelData } from '../world/map';
 import { Effects } from './effects';
 import { Pickups, type PickupKind } from './pickups';
-import { Player } from './player';
+import { Player, PLAYER_RADIUS } from './player';
 import type { Settings } from './settings';
 import type { Actor, GameContext, SfxApi, TransientLight } from './types';
 import { WaveDirector } from './waves';
@@ -215,7 +215,10 @@ export class Game {
 
     p.update(dt, this.input, this.map, this.weapons.aim > 0.5 ? 0.7 : 1);
     if (this.input.pressed('use')) this.tryUse();
-    this.map.updateDoors(dt);
+    this.map.updateDoors(dt, (door) => {
+      if (this.map.occupiesDoor(door, p.x, p.y, PLAYER_RADIUS, p.z, p.crouching ? CROUCH_HEIGHT : STAND_HEIGHT)) return true;
+      return this.zombies.zombies.some((z) => z.alive && this.map.occupiesDoor(door, z.x, z.y, z.radius, z.z, z.height));
+    });
     this.weapons.update(dt, this.input);
     this.zombies.update(dt);
     this.effects.update(dt);
@@ -244,19 +247,20 @@ export class Game {
       return;
     }
     d.dir = d.open >= 1 || d.dir > 0 ? -1 : 1;
-    this.sfx.play('door_open', { x: d.cx + 0.5, y: d.cy + 0.5 });
+    this.sfx.play('door_open', {
+      x: d.cx + (d.edgeSlot === undefined || d.planeY ? 0.5 : 0),
+      y: d.cy + (d.edgeSlot === undefined || !d.planeY ? 0.5 : 0),
+    });
+  }
+
+  private doorHint(d: Door) {
+    if (d.locked && !(d.key && this.player.keys.has(d.key))) return `[E] Locked (${d.key ?? '?'} key)`;
+    return d.open >= 1 || d.dir > 0 ? '[E] Close door' : '[E] Open door';
   }
 
   private doorInFront() {
     const p = this.player;
-    for (const reach of [0.6, 1.1]) {
-      const tx = Math.floor(p.x + Math.cos(p.angle) * reach);
-      const ty = Math.floor(p.y + Math.sin(p.angle) * reach);
-      if (!this.map.inBounds(tx, ty)) continue;
-      const di = this.map.doorAt[ty * this.map.w + tx];
-      if (di >= 0) return this.map.doors[di];
-    }
-    return null;
+    return this.map.doorInRay(p.x, p.y, p.eyeZ(), Math.cos(p.angle), Math.sin(p.angle), 1.1);
   }
 
   private damagePlayer(dmg: number, fx: number, fy: number) {
@@ -455,7 +459,7 @@ export class Game {
       lowAmmo: w.lowAmmo,
       player: { x: p.x, y: p.y, angle: p.angle },
       enemies: this.zombies.zombies.filter((z) => z.alive).map((z) => ({ x: z.x, y: z.y })),
-      interactHint: door && door.open < 1 ? (door.locked ? `[E] Locked (${door.key ?? '?'} key)` : '[E] Open door') : undefined,
+      interactHint: door ? this.doorHint(door) : undefined,
     };
     this.hud.setSpread(4 + this.weapons.spread * 260);
     this.hud.setCrosshairOpacity(1 - Math.min(1, this.weapons.aim * 2));

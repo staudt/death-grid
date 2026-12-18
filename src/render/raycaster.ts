@@ -108,7 +108,10 @@ function renderColumn(v: View, bank: TextureBank, x: number) {
       }
       if (edge >= 0) {
         const eb = map.edgeBrushes[edge];
-        face(v, bank.get(eb.tex), x, u, t, eb.z0, eb.z1, hx, hy, mul, eb.cutout, eb.z1);
+        const du = eb.door ? map.panelOffset(eb.door, posX + t * rdx, posY + t * rdy) : u;
+        if (du >= 0 && eb.door?.open !== 1) {
+          face(v, bank.get(eb.tex), x, du, t, eb.z0, eb.z1, hx, hy, mul, eb.cutout, eb.z1);
+        }
       }
       const di = map.doorAt[ni];
       if (di >= 0) {

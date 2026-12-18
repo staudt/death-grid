@@ -399,6 +399,14 @@ export class Zombie implements Actor {
   private handleDoors(wx: number, wy: number, map: GameMap) {
     const r = this.def.wallRadius;
     let wait = false;
+    const edge = map.doorInRay(this.x, this.y, this.z + this.height * 0.5, wx, wy, r + 0.35);
+    if (edge && edge.edgeSlot !== undefined && !edge.locked) {
+      if (edge.open >= 1) edge.hold = Math.max(edge.hold, 1.5);
+      else {
+        edge.dir = 1;
+        wait = true;
+      }
+    }
     for (let k = 0; k < 2; k++) {
       const reach = k === 0 ? 0 : r + 0.35;
       const cx = Math.floor(this.x + wx * reach);

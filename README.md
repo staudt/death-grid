@@ -17,7 +17,11 @@ Vite 8 needs Node 20.19+ or 22.12+.
 
 Run `npm run dev` and open [the editor](http://localhost:5173/tools/editor.html?level=testbed). Select a map, click cells or use arrow keys to inspect them, drag to pan and scroll to zoom. **Fit** recenters the grid. **Elevations** shows floor heights and **Entities** toggles markers. Thin walls sit on shared borders and can be inspected from either side.
 
-This first milestone is read-only. Add hand-authored JSON under `src/content/levels/` and reload to discover it. **Play level** opens the selected file in the game. Run `npm run test:browser -- editor` for the editor checks.
+Select a brush or click **Paint** and drag across the grid. Shift-drag pans while painting. Press Escape to return to selection. A stroke skips cells containing embedded entities. **Keep heights** preserves per-cell height overrides. Uncheck it to use the new brush's defaults, for example when replacing a pit with a full wall.
+
+Use the inspector to change a floor or ceiling in quarter-unit steps. **Cover** adds a ceiling and **Sky** opens it. Undo with Ctrl+Z and redo with Ctrl+Shift+Z (Cmd on macOS).
+
+Each level has an independent draft in the current tab. **Export JSON** downloads a v2 file. Reloading discards drafts. **Play original** opens the on-disk level. To keep a new level, place the downloaded JSON under a unique name in `src/content/levels/` and reload after exporting all drafts. Hand-authored files work the same way. Run `npm run test:browser -- editor` for editor checks.
 
 ## Gameplay checks
 

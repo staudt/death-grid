@@ -14,7 +14,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
-| L5 Editor | In progress (L5a done) | `/tools/editor.html`: block painter with a live 3D view |
+| L5 Editor | In progress (L5b done) | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | Backlog | Tagged cells and edges driving events, lifts and secrets |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
@@ -26,9 +26,9 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 ## Where we left off
 
-L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). L5a is complete. Open `/tools/editor.html?level=testbed` for the read-only map, elevation overlay, inspector and catalog. The editor works on a copy of the migrated JSON. See [architecture](ARCHITECTURE.md) for loading and validation.
+L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). L5a and L5b are complete. Open `/tools/editor.html?level=testbed` for painting, cell height controls, independent in-memory drafts and v2 JSON downloads. The Play original link always uses the file on disk. See README.md for controls.
 
-Next is L5b. Add brush painting on the grid and undo/redo per stroke. Preserve shared brush definitions, height overrides and entity placements when painting. Keep JSON authorable directly and distinguish unsaved edits from the on-disk level used by Play level.
+Next is L5c. Add thin-edge placement and removal by snapping to the nearest cell border. Show a preview before committing, reuse north/west ownership on shared borders, and use the existing Draft history. Keep per-cell painting and thin edges independent.
 
 Keep building reusable engine and authoring tools with the current reference content. A Brazilian favela setting and possessed enemies are a future art direction. Defer theme-specific asset work.
 

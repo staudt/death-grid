@@ -8,6 +8,7 @@ export interface GridView {
   row: number;
   heights: boolean;
   markers: boolean;
+  painting: boolean;
 }
 
 export function drawGrid(canvas: HTMLCanvasElement, map: GameMap, view: GridView) {
@@ -46,9 +47,15 @@ export function drawGrid(canvas: HTMLCanvasElement, map: GameMap, view: GridView
         if (door.planeY) ctx.fillRect(left, up + s * 0.43, s, s * 0.14);
         else ctx.fillRect(left + s * 0.43, up, s * 0.14, s);
       }
-      if (heights && z !== 0 && s >= 22) {
+      if (heights && z !== 0 && s >= 15) {
         ctx.fillStyle = z >= 2 ? '#11242b' : '#fff';
         ctx.fillText(String(+z.toFixed(2)), left + s / 2, up + s / 2, s - 3);
+      } else if (view.painting && !heights && s >= 14 && map.doorAt[i] < 0) {
+        const brush = map.data.rows[cy][cx];
+        if (brush && brush !== '.' && !map.data.brushes[brush]?.entity) {
+          ctx.fillStyle = '#e6f2ff';
+          ctx.fillText(brush, left + s / 2, up + s / 2);
+        }
       }
     }
   }

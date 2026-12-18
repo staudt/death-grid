@@ -1,9 +1,11 @@
 import { pack } from '../src/content';
 import { createBank } from '../src/content/catalog';
 import { applyTextureOverrides } from '../src/assets/overrides';
-import { toV2 } from '../src/world/levelFormat';
+import { HEIGHT_STEP, toV2, type LevelDataV2 } from '../src/world/levelFormat';
 import { GameMap } from '../src/world/map';
 import { drawGrid, type GridView } from './editorGrid';
+
+import { Draft, cover, paint, setHeight, type Layer } from './editorModel';
 
 function el<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T;
@@ -14,8 +16,78 @@ const canvas = el<HTMLCanvasElement>('grid');
 const picker = el<HTMLSelectElement>('level');
 const details = el('details');
 const filter = el<HTMLInputElement>('filter');
-const view: GridView = { x: 0, y: 0, scale: 32, col: 0, row: 0, heights: false, markers: true };
+const view: GridView = { x: 0, y: 0, scale: 32, col: 0, row: 0, heights: false, markers: true, painting: false };
 let map: GameMap;
+const drafts = new Map<string, Draft>();
+let draft: Draft;
+const brush = el<HTMLSelectElement>('brush');
+
+function refresh(loading = false) {
+  map = new GameMap(draft.current, bank);
+  el<HTMLButtonElement>('undo').disabled = !draft.canUndo;
+  el<HTMLButtonElement>('redo').disabled = !draft.canRedo;
+  el('play').textContent = draft.changed ? 'Play original' : 'Play level';
+  el('play').title = 'Play the level from disk without draft edits';
+  const problems = pack.validateLevel(draft.current);
+  el('notice').textContent = problems.length ? problems[0] : draft.changed ? 'Unsaved draft - export JSON to keep changes.' : '';
+  const chosen = brush.value;
+  brush.replaceChildren();
+  for (const [key, b] of Object.entries(draft.current.brushes)) {
+    if (b.entity) continue;
+    const name = b.door?.tex ?? b.side ?? b.floor ?? draft.current.defaultFloor;
+    const detail = b.door ? ' (door)' : b.floorZ ? ' (z ' + b.floorZ + ')' : b.ceil ? ' (covered)' : '';
+    brush.add(new Option(key + '  ' + name + detail, key));
+  }
+  if ([...brush.options].some((o) => o.value === chosen)) brush.value = chosen;
+  if (!loading) {
+    inspect();
+    draw();
+  }
+}
+
+function edit(apply: (level: LevelDataV2) => void) {
+  try {
+    draft.edit(apply);
+    refresh();
+  } catch (error) {
+    el('notice').textContent = String(error);
+  }
+}
+
+function stepper(label: string, layer: Layer, z: number) {
+  const { col: x, row: y } = view;
+  line(details, label, height(z));
+  const row = details.lastElementChild!;
+  const controls = document.createElement('div');
+  controls.className = 'stepper';
+  const button = (text: string, title: string, action: () => void) => {
+    const b = document.createElement('button');
+    b.textContent = text;
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.onclick = action;
+    controls.append(b);
+  };
+  const adjust = (delta: number) => edit((level) => {
+    const next = (Math.round(z / HEIGHT_STEP) + delta) * HEIGHT_STEP;
+    setHeight(level, x, y, layer, next);
+  });
+  if (z !== Infinity) button('-', 'Lower ' + label, () => adjust(-1));
+  controls.append(row.lastElementChild!);
+  if (z === Infinity) {
+    button('Cover', 'Add ceiling', () => edit((level) => {
+      const material = Object.keys(pack.textures).find((key) => pack.textures[key].category === 'ceiling');
+      if (!material) throw new Error('This pack has no ceiling texture.');
+      cover(level, x, y, material);
+      const floor = map.floorZ[map.idx(x, y)];
+      setHeight(level, x, y, layer, Math.round(floor / HEIGHT_STEP) * HEIGHT_STEP + 1);
+    }));
+  } else {
+    button('+', 'Raise ' + label, () => adjust(1));
+    if (layer === 'ceilZ') button('Sky', 'Open sky', () => edit((level) => setHeight(level, x, y, layer, Infinity)));
+  }
+  row.append(controls);
+}
 const thumbs = new Map<string, string>();
 
 function thumbnail(name: string) {
@@ -89,8 +161,8 @@ function inspect() {
   heading(details, 'Cell ' + x + ', ' + y, 'h1');
   heading(details, 'Geometry');
   add('Brush', cell === ' ' ? 'Space' : cell);
-  add('Floor', height(map.floorZ[i]));
-  add('Ceiling', height(map.ceilZ[i]));
+  stepper('Floor', 'floorZ', map.floorZ[i]);
+  stepper('Ceiling', 'ceilZ', map.ceilZ[i]);
   if (map.ceilZ[i] !== Infinity) add('Clearance', height(Math.max(0, map.ceilZ[i] - map.floorZ[i])));
   heading(details, 'Materials');
   material('Floor', map.floor[i]);
@@ -125,6 +197,13 @@ function inspect() {
 
 function draw() {
   drawGrid(canvas, map, view);
+  if (stroke) {
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#70f0c177';
+    for (const i of stroke.cells) {
+      ctx.fillRect(i % map.w * view.scale, Math.floor(i / map.w) * view.scale, view.scale - 1, view.scale - 1);
+    }
+  }
   el('percent').textContent = Math.round(view.scale / 32 * 100) + '%';
   el('position').textContent = 'X ' + view.col + '   Y ' + view.row;
 }
@@ -141,7 +220,10 @@ function fit() {
 function load() {
   const name = picker.value;
   const source = pack.levels.get(name)!;
-  map = new GameMap(structuredClone(toV2(source)), bank);
+  if (!drafts.has(name)) drafts.set(name, new Draft(structuredClone(toV2(source))));
+  draft = drafts.get(name)!;
+  refresh(true);
+  setMode(false);
   const start = map.entities.find((e) => e.type === 'player_start' && map.inBounds(e.x, e.y));
   view.col = Math.floor(start?.x ?? 0);
   view.row = Math.floor(start?.y ?? 0);
@@ -172,13 +254,87 @@ function zoom(factor: number, x = canvas.clientWidth / 2, y = canvas.clientHeigh
   draw();
 }
 
+function setMode(enabled: boolean) {
+  view.painting = enabled;
+  draw();
+  canvas.classList.toggle('paint', enabled);
+  el('paint').setAttribute('aria-pressed', String(enabled));
+  el('select').setAttribute('aria-pressed', String(!enabled));
+  el('hint').textContent = enabled ? 'Drag to paint / Shift-drag to pan / Esc to select' : 'Click to inspect / Drag to pan / Scroll to zoom';
+}
+
+function historyStep(redo: boolean) {
+  if (stroke) return;
+  if (redo) draft.redo();
+  else draft.undo();
+  refresh();
+}
+
+el('undo').onclick = () => historyStep(false);
+el('redo').onclick = () => historyStep(true);
+el('select').onclick = () => setMode(false);
+el('paint').onclick = brush.onchange = () => setMode(true);
+window.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement || !draft) return;
+  const key = e.key.toLowerCase();
+  if (key === 'escape') {
+    stroke = undefined;
+    setMode(false);
+  }
+  if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
+    e.preventDefault();
+    historyStep(key === 'y' || e.shiftKey);
+  }
+});
+window.addEventListener('beforeunload', (e) => {
+  if ([...drafts.values()].some((d) => d.changed)) e.preventDefault();
+});
+el('export').onclick = () => {
+  const json = JSON.stringify(draft.current, null, 2) + '\n';
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = picker.value + '.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+let stroke: { cells: Set<number>; x: number; y: number } | undefined;
+
+function extendStroke(e: PointerEvent) {
+  const x = Math.floor((e.offsetX - view.x) / view.scale);
+  const y = Math.floor((e.offsetY - view.y) / view.scale);
+  stroke ??= { cells: new Set(), x, y };
+  // Fill gaps when the pointer travels several cells between events.
+  const dx = x - stroke.x;
+  const dy = y - stroke.y;
+  const steps = Math.max(1, Math.abs(dx), Math.abs(dy));
+  for (let n = 0; n <= steps; n++) {
+    const cx: number = stroke.x + Math.round(dx * n / steps);
+    const cy: number = stroke.y + Math.round(dy * n / steps);
+    if (!map.inBounds(cx, cy)) continue;
+    view.col = cx;
+    view.row = cy;
+    const ch = map.data.rows[cy][cx];
+    if (!map.data.brushes[ch]?.entity) stroke.cells.add(map.idx(cx, cy));
+  }
+  stroke.x = x;
+  stroke.y = y;
+  draw();
+}
+
 let drag: { x: number; y: number; left: number; top: number; moved: boolean } | undefined;
 canvas.onpointerdown = (e) => {
   if (!e.isPrimary || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
+  if (view.painting && !e.shiftKey) {
+    extendStroke(e);
+    return;
+  }
   drag = { x: e.clientX, y: e.clientY, left: view.x, top: view.y, moved: false };
 };
 canvas.onpointermove = (e) => {
+  if (stroke && e.isPrimary) return extendStroke(e);
   if (!drag || !e.isPrimary) return;
   const dx = e.clientX - drag.x;
   const dy = e.clientY - drag.y;
@@ -189,11 +345,29 @@ canvas.onpointermove = (e) => {
   draw();
 };
 canvas.onpointerup = (e) => {
+  if (stroke && e.isPrimary) {
+    extendStroke(e);
+    const cells = stroke.cells;
+    stroke = undefined;
+    showCatalog(false);
+    edit((level) => {
+      const keep = el<HTMLInputElement>('keep').checked;
+      for (const i of cells) paint(level, i % map.w, Math.floor(i / map.w), brush.value, keep);
+    });
+    if (!cells.size && map.inBounds(view.col, view.row) && map.data.brushes[map.data.rows[view.row][view.col]]?.entity) el('notice').textContent = 'Entity cells are protected. Paint another cell.';
+    return;
+  }
   if (!drag || !e.isPrimary) return;
   if (!drag.moved) select(Math.floor((e.offsetX - view.x) / view.scale), Math.floor((e.offsetY - view.y) / view.scale));
   drag = undefined;
 };
-canvas.onlostpointercapture = () => { drag = undefined; };
+canvas.onlostpointercapture = () => {
+  drag = undefined;
+  if (stroke) {
+    stroke = undefined;
+    draw();
+  }
+};
 canvas.onwheel = (e) => {
   e.preventDefault();
   zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.offsetX, e.offsetY);

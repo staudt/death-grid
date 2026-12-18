@@ -19,7 +19,7 @@ a { text-decoration: none; background: var(--mint); color: #102a21 }
 select { margin-left: auto; min-width: 170px }
 button:hover, select:hover { border-color: var(--muted) }
 button[aria-pressed=true] { color: var(--mint); border-color: #3b7367; background: #193730 }
-main { display: grid; grid-template-rows: 54px auto minmax(0,1fr) 36px; min-width: 0 }
+main { display: grid; grid-template-rows: 54px auto auto minmax(0,1fr) 36px; min-width: 0 }
 #size, output, .value { font: 13px Consolas, monospace }
 #size { margin-right: 10px }
 .zoom { margin-left: auto }
@@ -32,8 +32,30 @@ main { display: grid; grid-template-rows: 54px auto minmax(0,1fr) 36px; min-widt
 .legend span:nth-child(6) i { color: #80d3ff }
 #grid { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; outline-offset: -2px; background: radial-gradient(#212b35 1px, transparent 1px) 0 0 / 16px 16px, #0d1218 }
 #grid:active { cursor: grabbing }
+#grid.paint:active { cursor: crosshair }
+.tools { display: flex; align-items: center; gap: 6px; padding: 6px 18px 10px; flex-wrap: wrap }
+.tools button, #brush, .stepper button { padding: 6px 8px }
+#brush { margin: 0; min-width: 0; max-width: 210px; flex: 1 1 120px }
+#undo { margin-left: auto }
+.tools label { display: flex; gap: 4px; font-size: 12px; color: var(--muted) }
+#keep { width: auto; accent-color: var(--mint) }
+button:disabled { opacity: .42; cursor: default }
+#notice:not(:empty) { color: #ffcb73; padding: 7px 16px; background: #322b23; font-size: 12px }
+.stepper { display: flex; gap: 3px; align-items: center; margin-left: auto }
+.stepper button { font-size: 12px; flex: none }
+#details .stepper .value { margin: 0; min-width: 36px; text-align: center }
+@media (max-width: 900px) {
+  .tools { padding: 5px; gap: 3px }
+  .tools button, .stepper button { padding: 5px }
+  #brush { flex-basis: 90px }
+}
+@media (max-width: 610px) {
+  #export, #play { font-size: 11px; padding: 6px }
+  #level { width: 100px }
+  header svg { display: none }
+}
 footer { border-top: 1px solid var(--line); justify-content: space-between }
-aside { border-left: 1px solid var(--line); display: grid; grid-template-rows: 54px minmax(0,1fr) }
+aside { border-left: 1px solid var(--line); display: grid; grid-template-rows: 54px auto minmax(0,1fr) }
 aside button { flex: 1 }
 section { overflow: auto; padding: 16px 18px }
 h1 { font-size: 21px; margin: 0 }

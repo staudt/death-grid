@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 test('inspect a shared door from both sides and find its texture', async ({ page }) => {
@@ -39,4 +40,37 @@ test('select the same map cell after panning and zooming', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('Cell 8, 6');
   await page.getByRole('button', { name: 'Fit' }).click();
   await expect(page.locator('#percent')).toHaveText(fit!);
+});
+
+test('paint a stroke, undo, redo and export a height edit', async ({ page }) => {
+  await page.goto('/tools/editor.html?level=testbed');
+  await expect(page.locator('h1')).toHaveText('Cell 7, 6');
+  const grid = page.locator('#grid');
+  const box = (await grid.boundingBox())!;
+  const x = box.x + box.width / 2 + 6;
+  const y = box.y + box.height / 2 + 6;
+  await page.getByRole('button', { name: 'Paint', exact: true }).click();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 65, y);
+  await page.mouse.up();
+  const details = page.locator('#details');
+  await expect(details).toContainText('brick_red');
+  await page.keyboard.press('Control+z');
+  await expect(details).not.toContainText('brick_red');
+  await expect(page.locator('#undo')).toBeDisabled();
+  await page.keyboard.press('Control+Shift+z');
+  await page.getByRole('button', { name: 'Raise Floor' }).click();
+  await expect(details).toContainText('2.25');
+  await page.getByLabel('Level', { exact: true }).selectOption('alley');
+  await expect(page.locator('#undo')).toBeDisabled();
+  await page.getByLabel('Level', { exact: true }).selectOption('testbed');
+  await expect(page.locator('#play')).toHaveText('Play original');
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const download = await pending;
+  const level = JSON.parse(await readFile(await download.path(), 'utf8'));
+  expect(level.rows[6]).toContain('P###');
+  expect(level.floorZ[6]).toContain('d');
+  expect(level.edges).toContainEqual({ x: 7, y: 10, side: 'w', brush: 'D' });
 });

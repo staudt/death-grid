@@ -13,7 +13,7 @@ export default defineConfig({
     launchOptions: { args: ['--enable-unsafe-swiftshader'] },
   },
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 5188 --strictPort',
+    command: 'npm run dev -- --host 127.0.0.1 --port 5188 --strictPort --bypass-lock',
     url: baseURL,
     timeout: 15_000,
   },

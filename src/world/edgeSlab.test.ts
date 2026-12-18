@@ -40,6 +40,8 @@ it('matches the near face from both sides for rendering, bullets and body collis
 it('draws and blocks the exposed end even when a ray never crosses the center plane', () => {
   const { map, depth } = scene('n');
   expect(depth(1.5, 1.97, 0)).toBeCloseTo(0.5);
+  // The floor behind the end must not cover the lower rows of the wall.
+  expect(depth(1.5, 1.97, 0, 0.6, 94)).toBeCloseTo(0.5);
   expect(map.raycast3d(1.5, 1.97, 0.6, 1, 0, 0, 2)).toBeCloseTo(0.5);
   expect(map.reachBlocked(1.5, 1.97, 2.2, 1.97, 0.6)).toBe(true);
   expect(depth(1.5, 1.9, 0)).toBeGreaterThan(2);
@@ -51,9 +53,10 @@ it('renders and hits the top cap at the ray-plane intersection', () => {
   expect(map.raycast3d(2.5, 1.5, 1.2, 0, 1, -0.4, 2)).toBeCloseTo(0.5);
 });
 
-it('keeps a zero-depth option and leaves low rails, cutouts and doors unchanged', () => {
+it('keeps a zero-depth option and leaves cutouts and doors unchanged', () => {
+  expect(wallThickness({ tex: 'rail', z1: 0.4 })).toBe(0.12);
   expect(scene('n', 0).depth(1.5, 1.97, 0)).toBeGreaterThan(2);
-  for (const extra of [{ cutout: true }, { breakable: true }, { door: {} }, { z1: 0.4 }]) {
+  for (const extra of [{ cutout: true }, { breakable: true }, { door: {} }]) {
     expect(wallThickness({ tex: 'panel', ...extra })).toBe(0);
   }
 });

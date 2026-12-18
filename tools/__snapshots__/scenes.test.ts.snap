@@ -16,7 +16,9 @@ exports[`tb-fence 1`] = `"6a51e3cc12a595639a1249a271b719b520e3e39e38ba374f86a14f
 
 exports[`tb-north 1`] = `"1bc48119068dbee7c5f62ad9e18cc0def4ff3a83509f33d985e745a9d37f472f"`;
 
-exports[`tb-pit 1`] = `"288cbd9cd9eb130921e6f3980636dbcab995facac3cdcabeda72a07d2d217cd1"`;
+exports[`tb-pit 1`] = `"d92dbd49c7f28742a484b974fd5db0e6d96ab14d1be8dc1ed4a336e069881457"`;
+
+exports[`tb-railing 1`] = `"a297be200cc22c1cac89fed95196726eb397cf19e9ea26c484e5d93e97e764a4"`;
 
 exports[`tb-stairs 1`] = `"95f2b5338e535d249604e8f3f7f8910a7560e9f31943a39451535d9781684239"`;
 

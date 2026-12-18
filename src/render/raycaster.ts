@@ -66,10 +66,11 @@ function renderColumn(v: View, bank: TextureBank, x: number) {
     for (;;) {
       const ci = my * mw + mx;
       const tNext = sdx < sdy ? sdx : sdy;
-      flats(v, bank, x, ci, mx, my, rdx, rdy, tPrev, tNext < maxDist ? tNext : maxDist);
+      // Draw the near edge before this cell's floor can close the column below it.
       if (top < bot && map.slabs[ci]) {
         wallVolumes(v, bank, x, ci, mx, my, rdx, rdy, tPrev, Math.min(tNext, maxDist));
       }
+      flats(v, bank, x, ci, mx, my, rdx, rdy, tPrev, tNext < maxDist ? tNext : maxDist);
       if (top >= bot || tNext >= maxDist) break;
 
       // Cross into the next cell. The edge on a shared border belongs to the east / south cell.
@@ -148,8 +149,10 @@ function wallVolumes(v: View, bank: TextureBank, x: number, ci: number, mx: numb
     const near = Math.max(start, slab.enter);
     const far = Math.min(end, slab.exit);
     if (near >= far) continue;
-    const { tex, z0, z1 } = slab.brush;
-    const texture = bank.get(tex);
+    const z0 = Math.max(slab.brush.z0, v.map.floorZ[ci]);
+    const z1 = Math.min(slab.brush.z1, v.map.ceilZ[ci]);
+    if (z1 <= z0) continue;
+    const texture = bank.get(slab.brush.tex);
     if (slab.enter >= start - 1e-8) {
       const hx = v.posX + dx * near;
       const hy = v.posY + dy * near;
@@ -157,7 +160,7 @@ function wallVolumes(v: View, bank: TextureBank, x: number, ci: number, mx: numb
       let u = slab.hitX ? hy - slab.north : hx - slab.left;
       if (slab.hitX ? dx > 0 : dy < 0) u = 1 - u;
       const shade = (slab.hitX ? 1 : 0.82) * (endCap ? 0.72 : 1);
-      face(v, texture, x, Math.max(0, u), near, z0, z1, hx, hy, shade, false, z1, true);
+      face(v, texture, x, Math.max(0, u), near, z0, z1, hx, hy, shade, false, slab.brush.z1, true);
       top = first;
       bot = last;
     }

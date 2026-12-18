@@ -118,7 +118,7 @@ describe('raycast3d', () => {
 
   it('stops at a railing only below its top', () => {
     const map = roomMap();
-    expect(map.raycast3d(2.5, 2.5, 0.2, 0, 1, 0, 10)).toBeCloseTo(0.5);
+    expect(map.raycast3d(2.5, 2.5, 0.2, 0, 1, 0, 10)).toBeCloseTo(0.44);
     expect(map.hit.kind).toBe('edge');
     expect(map.raycast3d(2.5, 2.5, 0.6, 0, 1, 0, 10)).toBeCloseTo(1.5);
     expect(map.hit.kind).toBe('wall');

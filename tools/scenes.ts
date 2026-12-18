@@ -14,6 +14,7 @@ export const shots: [string, number, number, number, number, string, [number, nu
   ['testbed', 7.5, 6.5, -2.4, 0, 'tb-stairs'],
   ['testbed', 7.5, 6.5, -0.6, -0.15, 'tb-pit'],
   ['testbed', 8.5, 8.5, 2.6, 0, 'tb-covered'],
+  ['testbed', 8.35, 6.015, 0, -0.24, 'tb-railing'],
   ['testbed', 12.2, 4.8, -0.35, 0, 'tb-fence'],
   ['testbed', 8.6, 10.5, Math.PI, 0, 'tb-door'],
   ['testbed', 8.6, 10.5, Math.PI, 0, 'tb-door-half'],

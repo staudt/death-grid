@@ -37,10 +37,10 @@ Keep building reusable engine and authoring tools with the current reference con
 - Keep the default Vitest run fast. Run `npm run test:browser` on demand for full input and menu flows. Use the editor and authoring filters for level tools.
 
 - Wave visibility traces from the player's eye to 90% of the selected zombie's height above its spawn floor. Waves require a placed zombie_spawn. Explore levels (including testbed) skip wave progression.
-- Vitest checks the raw pixel hashes for 12 fixed views. See README.md for reviewing intentional changes. Headless Chrome loaded both modes and opened the testbed door with E from each side.
+- Vitest checks the raw pixel hashes for 13 fixed views. See README.md for reviewing intentional changes. Headless Chrome loaded both modes and opened the testbed door with E from each side.
 
 **State of edges:**
-- Solid opaque edge walls 0.75 units or taller default to a thickness of 0.12 centered on the border. The optional brush field `thickness` sets 0 to 0.5 units. End faces, horizontal caps, 3D shots, reach and body collision use the resulting volume. Cutouts, breakables and sliding doors stay planar.
+- Solid opaque edge walls and low railings default to a thickness of 0.12 centered on the border. The optional brush field `thickness` sets 0 to 0.5 units. End faces, horizontal caps, 3D shots, reach and body collision use the resulting volume. Cutouts, breakables and sliding doors stay planar.
 - Rendering: edges draw from `z0` to `z1`; `cutout` edges skip texels with alpha < 128. Edge textures hang from `z1` (`face()`'s `anchor`), so a texture's top row sits at the edge top; walls still anchor at whole units.
   - `chainlink_fence` (procedural) has alpha-0 holes; the testbed fence uses it. `chainlink_wall` stays opaque (wire painted on a wall, used by alley's v1 cells). Snapshot view `tb-fence` looks through it.
 - Breakable glass: edge brush flags `breakable` + `breaksTo` (another edge brush, e.g. the empty frame; omitted = the edge is removed). The testbed window (west edge of (7,9)) is `window_glass` → `window_broken`, both cutout. The intact pane sets `blocksSight: true` so bullets stop on it.

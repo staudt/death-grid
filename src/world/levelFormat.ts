@@ -86,8 +86,7 @@ export interface EdgeBrushDef {
 
 export function wallThickness(b: EdgeBrushDef) {
   if (b.door || b.cutout || b.breakable || b.solid === false) return 0;
-  const height = (b.z1 ?? 1) - (b.z0 ?? 0);
-  return Math.min(0.5, Math.max(0, b.thickness ?? (height >= 0.75 ? 0.12 : 0)));
+  return Math.min(0.5, Math.max(0, b.thickness ?? 0.12));
 }
 
 export interface EdgeDef {

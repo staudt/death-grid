@@ -1,15 +1,14 @@
 import { expect, it, vi } from 'vitest';
 import { makeRng } from '../core/rng';
-import { registerProceduralTextures } from '../render/procedural';
-import { TextureBank } from '../render/texture';
-import testbed from '../world/levels/testbed.json';
+import { createBank } from '../content/catalog';
+import { textures } from '../content/procedural';
+import testbed from '../content/levels/testbed.json';
 import { GameMap, type LevelData } from '../world/map';
 import type { GameContext } from './types';
 import { WaveDirector } from './waves';
 
 function setup() {
-  const bank = new TextureBank();
-  registerProceduralTextures(bank);
+  const bank = createBank(textures);
   const map = new GameMap(testbed as unknown as LevelData, bank);
   const ctx = {
     map, player: { x: 7.5, y: 6.5, eyeZ: () => 0.6 }, rng: makeRng(7),

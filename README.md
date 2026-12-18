@@ -62,8 +62,9 @@ Planned work, such as cell heights, thin walls and the level editor, is in **[do
 
 | Path | Contents |
 |---|---|
-| `src/render/` | Raycaster, sprites, post-FX (WebGL2), procedural textures and props, rain |
+| `src/render/` | Raycaster, sprites, post-FX (WebGL2), rain |
 | `src/game/` | Game hub, player, weapons, zombies (flow-field AI), waves, pickups, effects |
-| `src/world/` | Map runtime and level JSON |
+| `src/world/` | Map runtime, level formats and validation |
+| `src/content/` | Pack registration, level JSON, texture generators, prop and weapon art, sound names |
 | `src/ui/` | HUD and menus (DOM) |
 | `src/audio/` | WebAudio SFX (procedural, with file overrides) |

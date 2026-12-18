@@ -1,44 +1,20 @@
 import './style.css';
-import { applyTextureOverrides } from './assets/overrides';
+import { pack, selectLevel } from './content';
+import { loadAssets } from './content/catalog';
 import { Sfx } from './audio/sfx';
 import { startLoop } from './core/loop';
-import { Game, type Assets } from './game/game';
+import { Game } from './game/game';
 import { loadSettings } from './game/settings';
 import { Input } from './input/input';
-import { PROCEDURAL_TEXTURE_NAMES, registerProceduralTextures } from './render/procedural';
-import { createPropAtlas } from './render/props';
-import { loadAtlas, type LoadedAtlas } from './render/sprites';
-import { TextureBank } from './render/texture';
 import { Hud } from './ui/hud';
 import { Menus } from './ui/menus';
-import { toV2, validateLevel, type LevelData } from './world/levelFormat';
-// All levels in src/world/levels; pick one with ?level=<name> (default: alley).
-const LEVELS = import.meta.glob<LevelData>('./world/levels/*.json', { eager: true, import: 'default' });
-const levelName = new URLSearchParams(location.search).get('level') ?? 'alley';
-const level = LEVELS[`./world/levels/${levelName}.json`] ?? LEVELS['./world/levels/alley.json'];
+import { toV2 } from './world/levelFormat';
 
-const BASE = import.meta.env.BASE_URL;
-
-async function loadAssets(): Promise<Assets> {
-  const bank = new TextureBank();
-  registerProceduralTextures(bank);
-  await applyTextureOverrides(bank, BASE, [...PROCEDURAL_TEXTURE_NAMES]);
-  const atlases = new Map<string, LoadedAtlas>();
-  // Optional sheets: pistol/smg fall back to procedural placeholders when absent.
-  for (const name of ['zombie', 'shotgun', 'pistol', 'smg']) {
-    try {
-      atlases.set(name, await loadAtlas(BASE, name));
-    } catch {
-      if (name === 'zombie' || name === 'shotgun') console.warn(`Sprite atlas "${name}" missing — run npm run sprites`);
-    }
-  }
-  atlases.set('props', createPropAtlas());
-  return { bank, atlases };
-}
+const level = selectLevel(new URLSearchParams(location.search).get('level'));
 
 async function boot() {
   const app = document.getElementById('app')!;
-  const problems = validateLevel(toV2(level));
+  const problems = pack.validateLevel(toV2(level));
   if (problems.length) {
     app.textContent = [level.name, ...problems].join(' - ');
     return;
@@ -50,14 +26,14 @@ async function boot() {
 
   const input = new Input(canvas);
   const settings = loadSettings();
-  const sfx = new Sfx();
+  const sfx = new Sfx(pack.sounds);
   sfx.setVolume(settings.volume);
   // No sound from a background tab.
   sfx.setHidden(document.hidden);
   document.addEventListener('visibilitychange', () => sfx.setHidden(document.hidden));
   const hud = new Hud(app);
   hud.setVisible(false);
-  const assets = await loadAssets();
+  const assets = await loadAssets(pack, import.meta.env.BASE_URL);
 
   let game: Game;
   const menus = new Menus(app, settings, {

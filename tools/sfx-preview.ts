@@ -1,33 +1,8 @@
 import { Sfx } from '../src/audio/sfx';
-import type { SfxName } from '../src/game/types';
+import { pack } from '../src/content';
 
-const NAMES: SfxName[] = [
-  'shotgun_fire',
-  'shotgun_pump',
-  'shell_insert',
-  'pistol_fire',
-  'smg_fire',
-  'dry_fire',
-  'weapon_switch',
-  'zombie_groan',
-  'zombie_attack',
-  'zombie_hurt',
-  'zombie_death',
-  'player_hurt',
-  'player_death',
-  'pickup_health',
-  'pickup_ammo',
-  'pickup_armor',
-  'door_open',
-  'footstep',
-  'wave_start',
-  'wave_clear',
-  'impact_flesh',
-  'impact_wall',
-  'headshot',
-];
-
-const sfx = new Sfx();
+const NAMES = pack.sounds;
+const sfx = new Sfx(NAMES);
 sfx.setListener(0, 0, 0);
 
 function el(id: string): HTMLElement {

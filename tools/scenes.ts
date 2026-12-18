@@ -1,6 +1,6 @@
-import { registerProceduralTextures } from '../src/render/procedural';
+import { createBank } from '../src/content/catalog';
+import { textures } from '../src/content/procedural';
 import { renderWorld } from '../src/render/raycaster';
-import { TextureBank } from '../src/render/texture';
 import { View } from '../src/render/view';
 import { GameMap, type LevelData } from '../src/world/map';
 import { readFileSync } from 'node:fs';
@@ -20,10 +20,9 @@ export const shots: [string, number, number, number, number, string, [number, nu
   ['testbed', 9.6, 9.3, Math.PI, 0, 'tb-window'],
   ['testbed', 9.6, 9.3, Math.PI, 0, 'tb-window-broken', [[7, 9, 'w']]],
 ];
-const bank = new TextureBank();
-registerProceduralTextures(bank);
+const bank = createBank(textures);
 export function renderShot([lvl, x, y, ang, pitch, name, breaks]: typeof shots[number], frames = 1) {
-  const data = JSON.parse(readFileSync(`src/world/levels/${lvl}.json`, 'utf8')) as LevelData;
+  const data = JSON.parse(readFileSync(`src/content/levels/${lvl}.json`, 'utf8')) as LevelData;
   const map = new GameMap(data, bank);
   if (name === 'tb-door-half') map.doors.find((d) => d.edgeSlot === map.edgeSlot(7, 10, 'w'))!.open = 0.5;
   for (const [ex, ey, side] of breaks ?? []) map.breakEdge(map.edgeSlot(ex, ey, side));

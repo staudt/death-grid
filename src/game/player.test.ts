@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Input } from '../input/input';
-import { registerProceduralTextures } from '../render/procedural';
-import { TextureBank } from '../render/texture';
-import testbed from '../world/levels/testbed.json';
+import { createBank } from '../content/catalog';
+import { textures } from '../content/procedural';
+import testbed from '../content/levels/testbed.json';
 import { GameMap, type LevelData } from '../world/map';
 import { Player } from './player';
 
 function setup(x: number, y: number, angle: number) {
-  const bank = new TextureBank();
-  registerProceduralTextures(bank);
+  const bank = createBank(textures);
   const map = new GameMap(testbed as unknown as LevelData, bank);
   const p = new Player();
   p.x = p.prevX = x;

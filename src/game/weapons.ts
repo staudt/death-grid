@@ -1,7 +1,7 @@
-import { drawAdsSight, type SightKind } from '../render/adsSight';
+import { drawAdsSight, type SightKind } from '../content/adsSight';
 import { clamp, damp } from '../core/math';
 import type { Input } from '../input/input';
-import { placeholderAtlas } from '../render/placeholderGuns';
+import { placeholderAtlas } from '../content/placeholderGuns';
 import { drawScreenFrame, type LoadedAtlas } from '../render/sprites';
 import type { View } from '../render/view';
 import type { GameMap } from '../world/map';

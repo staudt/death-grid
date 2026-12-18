@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { registerProceduralTextures } from '../render/procedural';
-import { TextureBank } from '../render/texture';
-import testbed from '../world/levels/testbed.json';
+import { createBank } from '../content/catalog';
+import { textures } from '../content/procedural';
+import testbed from '../content/levels/testbed.json';
 import { GameMap, type LevelData } from '../world/map';
 import { tracePellet } from './weapons';
 
 function testbedMap() {
-  const bank = new TextureBank();
-  registerProceduralTextures(bank);
+  const bank = createBank(textures);
   return new GameMap(testbed as unknown as LevelData, bank);
 }
 
@@ -102,8 +101,7 @@ describe('thin edges in play (testbed)', () => {
   it('gives each placement its own state and routes walkers through unlocked doors', () => {
     const level = structuredClone(testbed);
     level.edges.push({ x: 8, y: 7, side: 'n', brush: 'D' });
-    const bank = new TextureBank();
-    registerProceduralTextures(bank);
+    const bank = createBank(textures);
     const map = new GameMap(level as unknown as LevelData, bank);
     const d = map.doorInRay(8.5, 6.5, 0.6, 0, 1, 1)!;
     expect(map.canStep(8, 6, 8, 7)).toBe(true);
@@ -118,8 +116,7 @@ describe('thin edges in play (testbed)', () => {
   it('breaksTo must name an edge brush', () => {
     const bad = structuredClone(testbed) as unknown as LevelData & { edgeBrushes: Record<string, { breaksTo?: string }> };
     bad.edgeBrushes.g.breaksTo = 'nope';
-    const bank = new TextureBank();
-    registerProceduralTextures(bank);
+    const bank = createBank(textures);
     expect(() => new GameMap(bad, bank)).toThrow(/nope/);
   });
 });

@@ -33,31 +33,7 @@ export interface Actor {
   hurt(dmg: number, hit: HitInfo): boolean;
 }
 
-export type SfxName =
-  | 'shotgun_fire'
-  | 'shotgun_pump'
-  | 'shell_insert'
-  | 'pistol_fire'
-  | 'smg_fire'
-  | 'dry_fire'
-  | 'weapon_switch'
-  | 'zombie_groan'
-  | 'zombie_attack'
-  | 'zombie_hurt'
-  | 'zombie_death'
-  | 'player_hurt'
-  | 'player_death'
-  | 'pickup_health'
-  | 'pickup_ammo'
-  | 'pickup_armor'
-  | 'door_open'
-  | 'footstep'
-  | 'wave_start'
-  | 'wave_clear'
-  | 'impact_flesh'
-  | 'impact_wall'
-  | 'glass_break'
-  | 'headshot';
+export type SfxName = typeof import('../content/sounds').sounds[number];
 
 export interface SfxPlayOpts {
   /** World position for distance attenuation + stereo panning. Omit for UI/player sounds. */

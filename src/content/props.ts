@@ -1,7 +1,7 @@
 import type { AtlasFrame, SpriteAtlas } from '../assets/atlas';
 import { rgb } from '../core/math';
 import { makeRng, type Rng } from '../core/rng';
-import { atlasFromCanvas, type LoadedAtlas, type WorldSprite } from './sprites';
+import { atlasFromCanvas, type LoadedAtlas, type WorldSprite } from '../render/sprites';
 
 /**
  * Procedural prop sprites (pixel art drawn in code), packed into ONE LoadedAtlas.
@@ -825,8 +825,7 @@ export function propFrame(atlas: LoadedAtlas, name: string, time = 0): number {
 }
 
 /** Build a WorldSprite for a prop, scaled so its frame spans PROP_INFO[name].height world units. */
-export function propSprite(atlas: LoadedAtlas, name: string, x: number, y: number, time = 0, z = 0): WorldSprite {
-  const info = PROP_INFO[name];
+export function propSprite(atlas: LoadedAtlas, info: PropInfo, name: string, x: number, y: number, time = 0, z = 0): WorldSprite {
   const frame = propFrame(atlas, name, time);
   const f = atlas.frames[frame];
   return {

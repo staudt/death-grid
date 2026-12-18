@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeRng } from '../core/rng';
 import type { LoadedAtlas } from '../render/sprites';
-import { registerProceduralTextures } from '../render/procedural';
-import { TextureBank } from '../render/texture';
-import testbed from '../world/levels/testbed.json';
+import { createBank } from '../content/catalog';
+import { textures } from '../content/procedural';
+import testbed from '../content/levels/testbed.json';
 import { GameMap, type LevelData } from '../world/map';
 import { FlowField } from './pathing';
 import type { GameContext } from './types';
@@ -305,8 +305,7 @@ describe('Zombie FSM', () => {
 
   it('opens and crosses the testbed sliding edge door', () => {
     const { ctx, raw } = mockCtx(room, 4.5, 10.5);
-    const bank = new TextureBank();
-    registerProceduralTextures(bank);
+    const bank = createBank(textures);
     raw.map = new GameMap(testbed as unknown as LevelData, bank);
     const mgr = new ZombieManager(ctx);
     const runner = mgr.spawn(9.5, 10.5, 'runner');

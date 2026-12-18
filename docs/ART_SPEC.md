@@ -158,7 +158,7 @@ Recoil: because alignment cancels baked position shifts, treat the fire frames a
 - 64x64 opaque, seamless on both axes (generate 256x256 and downscale, or 128x128 if the loader accepts it; sky is 512x128).
 - Flat orthographic front view, no perspective, no baked cast shadows, subtle top-left bevel only, no key colour (opaque).
 - Either one image per texture, or a 4x4 atlas at 1024x1024 (cell 256) with no gutters, in the order of the prompt. No slicer exists yet (pipeline TODO: `tools/textures`); until then crop in an image editor.
-- Override naming: save `public/textures/<name>.png` and list the name in `public/textures/index.json` (`["brick_red", "tile_white"]`, shape to be confirmed against the loader). Current procedural names in `src/render/procedural.ts`: `brick_red`, `brick_dark`, `concrete`, `concrete_stripe`, `tile_white`, `floor_tile`, `asphalt`, `ceiling`, `door_metal`, `sky_night`. Check that file for newer names before generating.
+- Override naming: save `public/textures/<name>.png` and list the name in `public/textures/index.json` (`["brick_red", "tile_white"]`, shape to be confirmed against the loader). Current procedural names in `src/content/procedural.ts`: `brick_red`, `brick_dark`, `concrete`, `concrete_stripe`, `tile_white`, `floor_tile`, `asphalt`, `ceiling`, `door_metal`, `sky_night`. Check that file for newer names before generating.
 - Seam check: offset the image by 50% in both axes in an editor; any visible cross is a seam.
 
 ### (d) Props and pickups: grid, 6 x 4, 1536x1024 (cell 256x256)
@@ -395,7 +395,7 @@ CELLS in reading order: 1 healthy; 2 slightly hurt (scratch); 3 hurt (blood on t
 
 ## 8. Aim-down-sights (ADS) art
 
-Side-view weapon sprites can't be aimed: their sight isn't on the line to screen center. So ADS switches to a **rear view looking down the sight**. Until you supply art, the engine draws a procedural one (`src/render/adsSight.ts`): a red dot for the shotgun and SMG, iron sights for the pistol.
+Side-view weapon sprites can't be aimed: their sight isn't on the line to screen center. So ADS switches to a **rear view looking down the sight**. Until you supply art, the engine draws a procedural one (`src/content/adsSight.ts`): a red dot for the shotgun and SMG, iron sights for the pistol.
 
 To replace it, add one or two rows to the weapon's sheet and manifest:
 

@@ -1,5 +1,5 @@
 import type { Rng } from '../core/rng';
-import { buildAtlas, pick, ramp, type SpriteSpec } from '../render/props';
+import { buildAtlas, pick, ramp, type SpriteSpec } from '../content/props';
 import type { LoadedAtlas, WorldSprite } from '../render/sprites';
 import type { GameMap } from '../world/map';
 import type { EffectsApi } from './types';

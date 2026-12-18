@@ -12,8 +12,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L3 Physics & AI | Done | Player, bullets, zombies and pathing understand heights and edges |
 | L4 Thin edges in full | Done | Edge doors, railings, windows, chainlink, breakable glass |
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
-| C1 Engine / content split | Next | Theme content out of the engine; one content pack registers it. Before L5 |
-| L5 Editor | Planned | `/tools/editor.html`: block painter with a live 3D view |
+| C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
+| L5 Editor | Next | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | Backlog | Tagged cells and edges driving events, lifts and secrets |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
@@ -25,12 +25,12 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 ## Where we left off
 
-L1 through L4.5 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). Next is C1, then the L5 editor. Start with a typed catalog for textures, props, sprites, sounds and levels. Preserve the level URL parameter and the alley default while moving registration out of main.ts.
+L1 through L4.5 and C1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). Next is L5. Start with a level picker, a 2D grid and cell inspection at `/tools/editor.html`. Use the catalog in `src/content/index.ts` and edit a copy of the migrated level so the imported source stays unchanged. See [architecture](ARCHITECTURE.md) for loading and validation.
 
 **Integration checks**
 
 - Wave visibility traces from the player's eye to 90% of the selected zombie's height above its spawn floor. Waves require a placed zombie_spawn. Explore levels (including testbed) skip wave progression.
-- Vitest checks the raw pixel hashes for 12 fixed views. See README.md for reviewing intentional changes. Interactive door testing in a browser remains outstanding.
+- Vitest checks the raw pixel hashes for 12 fixed views. See README.md for reviewing intentional changes. Headless Chrome loaded both modes and opened the testbed door with E from each side.
 
 **State of edges:**
 - Rendering: edges draw from `z0` to `z1`; `cutout` edges skip texels with alpha < 128. Edge textures hang from `z1` (`face()`'s `anchor`), so a texture's top row sits at the edge top; walls still anchor at whole units.
@@ -166,7 +166,7 @@ It stays hand-editable and readable in diffs:
 
 ## C Engine / content split
 
-**Why:** the theme of the game (setting, enemies, weapons, assets) may change. The engine core already never imports game code: `src/render/` and `src/world/` don't import `src/game/`, `src/ui/` or `src/audio/`. But theme content still sits in engine folders or is written as code. The goal is that a new theme is mostly a new content pack, not engine edits.
+**Why:** the theme of the game (setting, enemies, weapons, assets) may change. The engine core already never imports game code: `src/render/` and `src/world/` don't import `src/game/`, `src/ui/` or `src/audio/`. The pack now owns level JSON, art and asset registration. Gameplay values remain in code until C2. The goal is that a new theme is mostly a new content pack, not engine edits.
 
 **Not a goal:** a general-purpose engine with plugins or scripting. `src/game/` (a wave shooter where enemies chase you) is allowed to be game-specific. A very different genre would rewrite it and reuse the engine.
 
@@ -217,10 +217,10 @@ It stays hand-editable and readable in diffs:
   - undo/redo with a snapshot stack
 - **Live 3D (right):** the real renderer with a free-fly camera; clicking the grid moves the camera. The map is rebuilt on each edit, and the light bake is debounced.
 - **Brush palette:** edit the level's `brushes` and `edgeBrushes` in a side panel, with a texture picker that reads from the `TextureBank`.
-- **Save/load:** dev-only Vite middleware in `vite.config.ts` that reads and writes `src/world/levels/*.json`.
+- **Save/load:** dev-only Vite middleware in `vite.config.ts` that reads and writes `src/content/levels/*.json`.
 - **Play-test:** `/?level=<name>`. This needs a small level-select hook in `main.ts`, which currently always loads `alley.json`.
 - **Validation panel:** the map is closed, a player start exists, and every zombie spawn can reach the player (run `FlowField` from the start).
-- Add `src/world/levels/testbed.json`, built in the editor, with:
+- Add `src/content/levels/testbed.json`, built in the editor, with:
   - stairs, a pit, a raised platform, a crawl vent
   - a railing, a chainlink fence, a window with glass, an edge door
 

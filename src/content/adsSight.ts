@@ -1,4 +1,4 @@
-import type { View } from './view';
+import type { View } from '../render/view';
 
 /**
  * Procedural aim-down-sights views, drawn straight into the framebuffer.

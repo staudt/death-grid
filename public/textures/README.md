@@ -1,7 +1,7 @@
 # Texture overrides
 
 Every wall/floor/ceiling/door/sky texture in Dead Grid is generated in code
-(`src/render/procedural.ts`). To replace one with hand-made art:
+(`src/content/procedural.ts`). To replace one with hand-made art:
 
 1. Save an **opaque** PNG named `<name>.png` in this folder, where `<name>` is the procedural
    texture name (e.g. `brick_red.png`, `door_safe.png`, `sky_night.png`).

@@ -11,34 +11,6 @@ import type { SfxApi, SfxName, SfxPlayOpts } from '../game/types';
 
 const TAU = Math.PI * 2;
 
-const SFX_NAMES: readonly SfxName[] = [
-  'shotgun_fire',
-  'shotgun_pump',
-  'shell_insert',
-  'pistol_fire',
-  'smg_fire',
-  'dry_fire',
-  'weapon_switch',
-  'zombie_groan',
-  'zombie_attack',
-  'zombie_hurt',
-  'zombie_death',
-  'player_hurt',
-  'player_death',
-  'pickup_health',
-  'pickup_ammo',
-  'pickup_armor',
-  'door_open',
-  'footstep',
-  'wave_start',
-  'wave_clear',
-  'impact_flesh',
-  'impact_wall',
-  'glass_break',
-  'headshot',
-];
-const SFX_SET = new Set<string>(SFX_NAMES);
-
 const MAX_VOICES = 32;
 const MAX_PER_NAME: Partial<Record<SfxName, number>> = { zombie_groan: 4 };
 const POS_FULL_DIST = 1.5;
@@ -703,6 +675,12 @@ function toBuffer(ctx: AudioContext, data: Float32Array): AudioBuffer {
 }
 
 export class Sfx implements SfxApi {
+  private readonly known: Set<string>;
+
+  constructor(private readonly names: readonly SfxName[]) {
+    this.known = new Set(names);
+  }
+
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private ambGain: GainNode | null = null;
@@ -766,7 +744,7 @@ export class Sfx implements SfxApi {
 
     // Synthesize every sound up front. Seeds are fixed so the output is deterministic.
     const sr = ctx.sampleRate;
-    SFX_NAMES.forEach((name, idx) => {
+    this.names.forEach((name, idx) => {
       const spec = SYNTH[name];
       const list: AudioBuffer[] = [];
       for (let v = 0; v < spec.variants; v++) {
@@ -877,7 +855,7 @@ export class Sfx implements SfxApi {
     if (!Array.isArray(names)) return;
 
     for (const entry of names) {
-      if (typeof entry !== 'string' || !SFX_SET.has(entry)) continue;
+      if (typeof entry !== 'string' || !this.known.has(entry)) continue;
       const name = entry as SfxName;
       const loaded: AudioBuffer[] = [];
       // name.ogg/.mp3, then name_1, name_2, ... Stop at the first gap after the base file.

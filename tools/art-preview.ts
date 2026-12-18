@@ -1,9 +1,8 @@
 /** Dev page: every procedural texture (2x, plus a 2x2 tiling check at 1x) and every prop/particle frame (3x). Served at /tools/art-preview.html */
 import { createParticleAtlas } from '../src/game/effects';
-import { registerProceduralTextures } from '../src/render/procedural';
-import { createPropAtlas } from '../src/render/props';
+import { pack } from '../src/content';
+import { createBank } from '../src/content/catalog';
 import type { LoadedAtlas } from '../src/render/sprites';
-import { TextureBank } from '../src/render/texture';
 
 const root = document.getElementById('root')!;
 
@@ -46,8 +45,7 @@ function toImage(data: Uint32Array, w: number, h: number): ImageData {
 }
 
 // --- textures -------------------------------------------------------------------------------
-const bank = new TextureBank();
-registerProceduralTextures(bank);
+const bank = createBank(pack.textures);
 const texGrid = section('Textures');
 texGrid.classList.add('opaque');
 for (const t of bank.all) {
@@ -66,7 +64,7 @@ for (const t of bank.all) {
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) tctx.drawImage(tmp, i * t.w, j * t.h);
     canvases.push(tiled);
   }
-  texGrid.appendChild(cell(`${t.name} ${t.w}x${t.h} (id ${bank.id(t.name)})`, ...canvases));
+  texGrid.appendChild(cell(`${pack.textures[t.name].category} / ${t.name} ${t.w}x${t.h} (id ${bank.id(t.name)})`, ...canvases));
 }
 
 // --- sprite atlases -------------------------------------------------------------------------
@@ -86,5 +84,5 @@ function showAtlas(title: string, at: LoadedAtlas) {
   });
 }
 
-showAtlas('Props (feet at bottom-centre)', createPropAtlas());
+showAtlas('Props (feet at bottom-centre)', pack.createPropAtlas());
 showAtlas('Particles / decals', createParticleAtlas());

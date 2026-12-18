@@ -4,7 +4,7 @@ Read "Where we left off" in [the roadmap](docs/ROADMAP.md) before starting. Upda
 
 ## Project Structure
 
-Dead Grid is a TypeScript survival shooter built with Vite. Start at `src/main.ts` for asset loading and level selection. Gameplay lives in `src/game/`, map logic and level JSON in `src/world/`, and the software raycaster in `src/render/`. WebGL2 handles presentation and post-processing.
+Dead Grid is a TypeScript survival shooter built with Vite. Start at `src/main.ts` for asset loading and level selection. Gameplay lives in `src/game/`, map logic in `src/world/`, the pack and level JSON in `src/content/`, and the software raycaster in `src/render/`. WebGL2 handles presentation and post-processing.
 
 Keep source sprite sheets in `assets/`. The extractor in `tools/sprites/` writes runtime sprites to `public/sprites/`. See `docs/ART_SPEC.md` for sheet layouts. Texture and sound overrides live in `public/textures/` and `public/sfx/`.
 

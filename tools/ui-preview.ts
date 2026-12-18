@@ -4,7 +4,7 @@
  * Add ?clean to hide the dev button column.
  */
 import type { GameMap } from '../src/world/map';
-import alley from '../src/world/levels/alley.json';
+import alley from '../src/content/levels/alley.json';
 import { loadSettings } from '../src/game/settings';
 import { Hud, type HudState } from '../src/ui/hud';
 import { drawPortrait, type PortraitPose } from '../src/ui/portrait';

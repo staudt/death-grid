@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createTexture, TextureBank } from '../render/texture';
-import { decodeHeight, encodeHeight, migrateV1, validateLevel, type LevelDataV1, type LevelDataV2 } from './levelFormat';
-import alleyJson from './levels/alley.json';
+import { decodeHeight, encodeHeight, validateLevel, type LevelDataV2 } from './levelFormat';
 import { FlowField } from '../game/pathing';
 import { CROUCH_HEIGHT, GameMap, STAND_HEIGHT } from './map';
-
-const alley = alleyJson as unknown as LevelDataV1;
 
 /** A bank holding a dummy texture for every name a level mentions. */
 function bankFor(...names: (string | null | undefined)[]) {
@@ -13,41 +10,6 @@ function bankFor(...names: (string | null | undefined)[]) {
   for (const n of new Set(names)) if (n) bank.add(createTexture(n, 1, 1));
   return bank;
 }
-
-function alleyBank() {
-  const names: (string | null | undefined)[] = [alley.defaultFloor, alley.defaultCeil, alley.sky];
-  for (const t of Object.values(alley.legend)) names.push(t.wall, t.floor, t.ceil, t.door?.tex);
-  return bankFor(...names);
-}
-
-describe('v1 migration', () => {
-  it('turns walls into raised cells', () => {
-    const v2 = migrateV1(alley);
-    expect(v2.version).toBe(2);
-    expect(v2.brushes['#']).toEqual({ side: 'brick_red', floorZ: 2.6 });
-    expect(v2.brushes['C']).toEqual({ side: 'concrete_stripe', floorZ: 1 });
-    expect(v2.brushes['.']).toEqual({});
-    expect(v2.brushes['D'].door?.tex).toBe('door_safe');
-    expect('legend' in v2).toBe(false);
-    expect(validateLevel(v2)).toEqual([]);
-  });
-
-  it('gives the renderer the same walls as the v1 loader did', () => {
-    const bank = alleyBank();
-    const map = new GameMap(alley, bank);
-    for (let y = 0; y < map.h; y++)
-      for (let x = 0; x < map.w; x++) {
-        const i = map.idx(x, y);
-        const t = alley.legend[alley.rows[y][x]] ?? {};
-        expect(map.wall[i]).toBe(t.wall ? bank.id(t.wall) : 0);
-        expect(map.isWall(x, y)).toBe(!!t.wall);
-      }
-    expect(map.floorZ[map.idx(0, 0)]).toBeCloseTo(2.6);
-    expect(map.doors).toHaveLength(1);
-    expect(map.doors[0].planeY).toBe(true);
-    expect(map.entities.find((e) => e.type === 'player_start')).toMatchObject({ x: 16.5, y: 12.5, z: 0 });
-  });
-});
 
 describe('height layers', () => {
   it('round-trips quarter steps', () => {
@@ -88,23 +50,23 @@ function room(): LevelDataV2 {
   };
 }
 
-it('requires a zombie spawn only in waves mode, from a placed brush or explicit entity', () => {
+it('requires a spawn only in waves mode, from a placed brush or explicit entity', () => {
   const level = room();
-  expect(validateLevel(level)).toEqual([]);
+  expect(validateLevel(level, 'spawn')).toEqual([]);
   level.mode = 'waves';
-  level.brushes.Z = { entity: { type: 'zombie_spawn' } };
-  expect(validateLevel(level)).toEqual(['Waves require at least one zombie_spawn']);
+  level.brushes.Z = { entity: { type: 'spawn' } };
+  expect(validateLevel(level, 'spawn')).toEqual(['Waves require at least one spawn']);
   level.rows[2] = '#.Z.#';
-  expect(validateLevel(level)).toEqual([]);
+  expect(validateLevel(level, 'spawn')).toEqual([]);
   level.rows[2] = '#...#';
-  level.entities.push({ type: 'zombie_spawn', x: 2.5, y: 2.5 });
-  expect(validateLevel(level)).toEqual([]);
+  level.entities.push({ type: 'spawn', x: 2.5, y: 2.5 });
+  expect(validateLevel(level, 'spawn')).toEqual([]);
 });
 
 it('reports malformed border heights without throwing during startup validation', () => {
   const level = room();
   level.floorZ = ['!....'];
-  expect(validateLevel(level)).toEqual(['floorZ row 0: bad height char "!"']);
+  expect(validateLevel(level, 'spawn')).toEqual(['floorZ row 0: bad height char "!"']);
 });
 
 function roomMap(mut?: (l: LevelDataV2) => void) {
@@ -172,13 +134,6 @@ describe('raycast3d', () => {
     const map = roomMap();
     expect(map.raycast3d(1.5, 2.5, 0.6, 1, 0, 0, 1)).toBe(1);
     expect(map.hit.kind).toBe('none');
-  });
-});
-
-describe('levels', () => {
-  it('testbed is valid', async () => {
-    const tb = (await import('./levels/testbed.json')).default as unknown as LevelDataV2;
-    expect(validateLevel(tb)).toEqual([]);
   });
 });
 

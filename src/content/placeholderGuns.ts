@@ -1,5 +1,5 @@
 import type { AtlasFrame, SpriteAtlas } from '../assets/atlas';
-import { atlasFromCanvas, type LoadedAtlas } from './sprites';
+import { atlasFromCanvas, type LoadedAtlas } from '../render/sprites';
 
 /**
  * Procedural pixel-art viewmodels for weapons that have no real sheet yet (pistol, SMG).

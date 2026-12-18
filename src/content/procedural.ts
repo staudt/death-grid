@@ -1,6 +1,7 @@
+import type { TextureCatalog } from './catalog';
 import { rgb } from '../core/math';
 import { makeRng } from '../core/rng';
-import { createTexture, type Texture, type TextureBank } from './texture';
+import { createTexture, type Texture } from '../render/texture';
 
 /**
  * Procedural pixel-art textures in the "gritty 90s pixel art, modern palette" style.
@@ -1092,40 +1093,33 @@ const KEY_RED: C = [214, 44, 44];
 const KEY_BLUE: C = [54, 108, 232];
 const KEY_YELLOW: C = [236, 198, 44];
 
-const GENERATORS: Record<string, () => Texture> = {
-  brick_red: () => brickWall('brick_red', BRICK_RED, MORTAR_RED, 1).tex,
-  brick_dark: () => brickWall('brick_dark', BRICK_DARK, MORTAR_DARK, 2).tex,
-  brick_graffiti: () => brickGraffiti('brick_graffiti', 3),
-  concrete: () => concrete('concrete', 4, false),
-  concrete_stripe: () => concrete('concrete_stripe', 5, true),
-  tile_white: () => whiteTile('tile_white', 6, false),
-  tile_subway: () => whiteTile('tile_subway', 7, true),
-  tile_subway_floor: () => floorTiles('tile_subway_floor', 8, FLOOR_GREY, [30, 32, 36], 16, 0.4),
-  floor_tile: () => floorTiles('floor_tile', 9, FLOOR_BEIGE, [34, 30, 28], 16, 0.35),
-  lab_panel: () => labPanel('lab_panel', 10),
-  metal_shutter: () => metalShutter('metal_shutter', 11),
-  hazard_stripe: () => hazardStripe('hazard_stripe', 12),
-  wood_crate: () => woodCrate('wood_crate', 13),
-  chainlink_wall: () => chainlink('chainlink_wall', 14),
-  chainlink_fence: () => chainlinkFence('chainlink_fence', 26),
-  window_glass: () => windowPane('window_glass', 27, false),
-  window_broken: () => windowPane('window_broken', 27, true),
-  asphalt: () => asphalt('asphalt', 15, false),
-  wet_asphalt: () => asphalt('wet_asphalt', 16, true),
-  sidewalk: () => sidewalk('sidewalk', 17),
-  ceiling: () => ceilingBase('ceiling', 18).tex,
-  ceiling_light_panel: () => ceilingLight('ceiling_light_panel', 19),
-  door_metal: () => doorMetal('door_metal', 20),
-  door_safe: () => doorSafe('door_safe', 21),
-  door_key_red: () => doorKey('door_key_red', 22, KEY_RED),
-  door_key_blue: () => doorKey('door_key_blue', 23, KEY_BLUE),
-  door_key_yellow: () => doorKey('door_key_yellow', 24, KEY_YELLOW),
-  sky_night: () => sky('sky_night', 25),
+export const textures: TextureCatalog = {
+  brick_red: { category: 'wall', create: () => brickWall('brick_red', BRICK_RED, MORTAR_RED, 1).tex },
+  brick_dark: { category: 'wall', create: () => brickWall('brick_dark', BRICK_DARK, MORTAR_DARK, 2).tex },
+  brick_graffiti: { category: 'wall', create: () => brickGraffiti('brick_graffiti', 3) },
+  concrete: { category: 'wall', create: () => concrete('concrete', 4, false) },
+  concrete_stripe: { category: 'wall', create: () => concrete('concrete_stripe', 5, true) },
+  tile_white: { category: 'wall', create: () => whiteTile('tile_white', 6, false) },
+  tile_subway: { category: 'wall', create: () => whiteTile('tile_subway', 7, true) },
+  tile_subway_floor: { category: 'floor', create: () => floorTiles('tile_subway_floor', 8, FLOOR_GREY, [30, 32, 36], 16, 0.4) },
+  floor_tile: { category: 'floor', create: () => floorTiles('floor_tile', 9, FLOOR_BEIGE, [34, 30, 28], 16, 0.35) },
+  lab_panel: { category: 'wall', create: () => labPanel('lab_panel', 10) },
+  metal_shutter: { category: 'wall', create: () => metalShutter('metal_shutter', 11) },
+  hazard_stripe: { category: 'wall', create: () => hazardStripe('hazard_stripe', 12) },
+  wood_crate: { category: 'wall', create: () => woodCrate('wood_crate', 13) },
+  chainlink_wall: { category: 'wall', create: () => chainlink('chainlink_wall', 14) },
+  chainlink_fence: { category: 'edge', create: () => chainlinkFence('chainlink_fence', 26) },
+  window_glass: { category: 'edge', create: () => windowPane('window_glass', 27, false) },
+  window_broken: { category: 'edge', create: () => windowPane('window_broken', 27, true) },
+  asphalt: { category: 'floor', create: () => asphalt('asphalt', 15, false) },
+  wet_asphalt: { category: 'floor', create: () => asphalt('wet_asphalt', 16, true) },
+  sidewalk: { category: 'floor', create: () => sidewalk('sidewalk', 17) },
+  ceiling: { category: 'ceiling', create: () => ceilingBase('ceiling', 18).tex },
+  ceiling_light_panel: { category: 'ceiling', create: () => ceilingLight('ceiling_light_panel', 19) },
+  door_metal: { category: 'edge', create: () => doorMetal('door_metal', 20) },
+  door_safe: { category: 'edge', create: () => doorSafe('door_safe', 21) },
+  door_key_red: { category: 'edge', create: () => doorKey('door_key_red', 22, KEY_RED) },
+  door_key_blue: { category: 'edge', create: () => doorKey('door_key_blue', 23, KEY_BLUE) },
+  door_key_yellow: { category: 'edge', create: () => doorKey('door_key_yellow', 24, KEY_YELLOW) },
+  sky_night: { category: 'sky', create: () => sky('sky_night', 25) },
 };
-
-/** Names of every procedural texture (registration order). */
-export const PROCEDURAL_TEXTURE_NAMES: readonly string[] = Object.keys(GENERATORS);
-
-export function registerProceduralTextures(bank: TextureBank) {
-  for (const gen of Object.values(GENERATORS)) bank.add(gen());
-}

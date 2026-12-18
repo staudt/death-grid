@@ -130,7 +130,7 @@ export function renderSprites(v: View, sprites: WorldSprite[]) {
     let x0 = Math.max(0, Math.ceil(left));
     const x1 = Math.min(W, Math.ceil(left + dw));
     const y0 = Math.max(0, Math.ceil(topY));
-    // Sprites below the floor (z < 0, e.g. zombies rising from the ground) are clipped at the floor line.
+    // Sprites below the floor (z < 0) are clipped at the floor line.
     const floorY = s.z < 0 ? Math.ceil(horizon + eyeZ * (F / tY)) : H;
     const y1 = Math.min(H, floorY, Math.ceil(topY + dh));
     if (x0 >= x1 || y0 >= y1) continue;

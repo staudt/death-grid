@@ -2,7 +2,7 @@ import { clamp, damp, lerp } from '../core/math';
 import { makeRng } from '../core/rng';
 import type { Input } from '../input/input';
 import { Presenter, type PostParams } from '../render/postfx';
-import { PROP_INFO, propSprite } from '../render/props';
+import { type PropInfo, propSprite } from '../content/props';
 import { renderWorld } from '../render/raycaster';
 import { renderSprites, type LoadedAtlas, type WorldSprite } from '../render/sprites';
 import type { TextureBank } from '../render/texture';
@@ -21,6 +21,7 @@ import { ZombieManager } from './zombies';
 
 export interface Assets {
   bank: TextureBank;
+  props: Record<string, PropInfo>;
   atlases: Map<string, LoadedAtlas>;
 }
 
@@ -113,7 +114,7 @@ export class Game {
     // Prop lights (fire barrels, street lamps) join the level's lights; fire flickers.
     const lights = [...level.lights];
     for (const e of level.entities) {
-      const info = e.type === 'prop' ? PROP_INFO[e.name as string] : undefined;
+      const info = e.type === 'prop' ? this.assets.props[e.name as string] : undefined;
       if (info?.light) {
         const l = info.light;
         lights.push({ x: e.x, y: e.y, radius: l.radius, color: [l.r, l.g, l.b], intensity: 1, flicker: e.name === 'barrel_fire' ? 0.6 : undefined });
@@ -151,9 +152,9 @@ export class Game {
         this.player.y = this.player.prevY = e.y;
         this.player.angle = e.angle ?? 0;
       } else if (e.type === 'zombie_spawn') this.spawnPoints.push({ x: e.x, y: e.y });
-      else if (e.type === 'prop' && propAtlas && PROP_INFO[e.name as string]) {
+      else if (e.type === 'prop' && propAtlas && this.assets.props[e.name as string]) {
         this.props.push({ name: e.name as string, x: e.x, y: e.y });
-        const info = PROP_INFO[e.name as string];
+        const info = this.assets.props[e.name as string];
         if (info.solid) this.player.obstacles.push({ x: e.x, y: e.y, r: info.radius });
       } else if (e.type === 'pickup') this.pickups.spawn(e.x, e.y, e.name as PickupKind);
     }
@@ -407,10 +408,10 @@ export class Game {
     const propAtlas = this.assets.atlases.get('props');
     if (propAtlas) {
       for (const pr of this.props) {
-        const s = propSprite(propAtlas, pr.name, pr.x, pr.y, this.time, this.map.floorAt(pr.x, pr.y));
+        const s = propSprite(propAtlas, this.assets.props[pr.name], pr.name, pr.x, pr.y, this.time, this.map.floorAt(pr.x, pr.y));
         sprites.push(s);
       }
-      this.pickups.collectSprites(sprites, propAtlas, PROP_INFO, (x, y) => this.map.floorAt(x, y));
+      this.pickups.collectSprites(sprites, propAtlas, this.assets.props, (x, y) => this.map.floorAt(x, y));
     }
     this.zombies.collectSprites(sprites, cam.x, cam.y);
     this.effects.collectSprites(sprites);

@@ -28,9 +28,15 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). L5 is complete. Open `/tools/editor.html?level=testbed` on the local Vite server. The editor supports new rooms, brushes, cell heights, edges, objects, lights, navigation checks, a live 3D view, project saves and isolated draft playtests. See [README](../README.md) for controls.
 
-Browser coverage in `tools/browser/authoring.spec.ts` exercises the create, edit, save, reload and play workflow and checks a testbed round trip. Live preview uses static frames and steady lighting. Check moving effects and gameplay in Playtest. F2 triggers are a candidate for the next milestone.
+Browser coverage in `tools/browser/authoring.spec.ts` exercises the create, edit, save, reload and play workflow and checks a testbed round trip. Live preview uses static frames and steady lighting. Check moving effects and gameplay in Playtest.
 
-Keep building reusable engine and authoring tools with the current reference content. A Brazilian favela setting and possessed enemies are a future art direction. Defer theme-specific asset work.
+**Recommended next step (F2.1, not started)**
+
+1. Build a small testbed puzzle using existing assets. Let the player press E at a switch to open a linked door. Support level JSON and editor authoring, preserve older levels and verify that restarting resets the puzzle.
+2. Add entry triggers, scripted encounters and a simple objective or exit as needed for a playable route. Keep the default test suite fast.
+3. Develop the game concept alongside this work. Prototype a Brazilian favela setting with possessed enemies using placeholder art. Test stairs, alleys and rooftop routes early. Each tile has one floor and ceiling pair, so a playable passage under a walkable roof needs special consideration.
+
+Use the prototype to decide which engine features matter before producing an art guide and the first assets for a 10–15 minute playable slice. Defer lifts, advanced lighting, transparent glass, decals, checkpoints and C2 until gameplay calls for them.
 
 **Integration checks**
 

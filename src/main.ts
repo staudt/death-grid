@@ -11,7 +11,7 @@ import { loadAtlas, type LoadedAtlas } from './render/sprites';
 import { TextureBank } from './render/texture';
 import { Hud } from './ui/hud';
 import { Menus } from './ui/menus';
-import type { LevelData } from './world/map';
+import { toV2, validateLevel, type LevelData } from './world/levelFormat';
 // All levels in src/world/levels; pick one with ?level=<name> (default: alley).
 const LEVELS = import.meta.glob<LevelData>('./world/levels/*.json', { eager: true, import: 'default' });
 const levelName = new URLSearchParams(location.search).get('level') ?? 'alley';
@@ -38,6 +38,11 @@ async function loadAssets(): Promise<Assets> {
 
 async function boot() {
   const app = document.getElementById('app')!;
+  const problems = validateLevel(toV2(level));
+  if (problems.length) {
+    app.textContent = [level.name, ...problems].join(' - ');
+    return;
+  }
   app.innerHTML = '';
   const canvas = document.createElement('canvas');
   canvas.id = 'screen';

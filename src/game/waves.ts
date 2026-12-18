@@ -1,6 +1,5 @@
 import type { GameContext } from './types';
-
-export type ZombieKind = 'walker' | 'runner' | 'brute';
+import { zombieHeight, type ZombieKind } from './zombie';
 
 /** What the wave director needs from the zombie system. */
 export interface Spawner {
@@ -39,7 +38,6 @@ export class WaveDirector {
   timer: number;
   private toSpawn = 0;
   private spawnTimer = 0;
-  private spawned = 0;
 
   constructor(
     private readonly ctx: GameContext,
@@ -49,6 +47,7 @@ export class WaveDirector {
     private readonly hooks: { onIntermission?(wave: number): void; onVictory?(): void } = {},
     firstDelay = 5,
   ) {
+    if (!spawnPoints.length) throw new Error('Waves require at least one zombie_spawn');
     this.timer = firstDelay;
   }
 
@@ -81,12 +80,10 @@ export class WaveDirector {
     const def = this.waves[this.wave - 1];
     this.spawnTimer -= dt;
     if (this.toSpawn > 0 && this.spawnTimer <= 0 && this.spawner.aliveCount < def.maxAlive) {
-      const p = this.pickSpawn();
-      if (p) {
-        this.spawner.spawn(p.x, p.y, this.pickKind(def));
-        this.toSpawn--;
-        this.spawned++;
-      }
+      const kind = this.pickKind(def);
+      const p = this.pickSpawn(kind);
+      this.spawner.spawn(p.x, p.y, kind);
+      this.toSpawn--;
       this.spawnTimer = def.interval * (0.6 + this.ctx.rng.next() * 0.8);
     }
     if (this.toSpawn === 0 && this.spawner.aliveCount === 0) this.endWave();
@@ -96,7 +93,6 @@ export class WaveDirector {
     const def = this.waves[this.wave - 1];
     this.phase = 'active';
     this.toSpawn = def.count;
-    this.spawned = 0;
     this.spawnTimer = 0.5;
     this.ctx.hud.announce(`WAVE ${this.wave}`, this.wave === this.totalWaves ? 'Final wave' : 'They are coming', 2.5);
     this.ctx.sfx.play('wave_start');
@@ -129,14 +125,21 @@ export class WaveDirector {
   }
 
   /** Prefer spawn points the player can't see and that aren't right next to them. */
-  private pickSpawn() {
+  private pickSpawn(kind: ZombieKind) {
     const { player, map, rng } = this.ctx;
-    const scored = this.spawnPoints.map((p) => {
+    const eye = player.eyeZ();
+    const target = zombieHeight(kind) * 0.9;
+    let best = this.spawnPoints[0];
+    let bestScore = -Infinity;
+    for (const p of this.spawnPoints) {
       const d = Math.hypot(p.x - player.x, p.y - player.y);
-      const seen = map.lineOfSight(player.x, player.y, p.x, p.y);
-      return { p, score: (d < 4 ? -100 : 0) + (seen ? -10 : 0) + rng.next() * 5 + Math.min(d, 12) * 0.3 };
-    });
-    scored.sort((a, b) => b.score - a.score);
-    return scored[0]?.p;
+      const seen = map.lineOfSight(player.x, player.y, p.x, p.y, eye, map.floorAt(p.x, p.y) + target);
+      const score = (d < 4 ? -100 : 0) + (seen ? -10 : 0) + rng.next() * 5 + Math.min(d, 12) * 0.3;
+      if (score > bestScore) {
+        best = p;
+        bestScore = score;
+      }
+    }
+    return best;
   }
 }

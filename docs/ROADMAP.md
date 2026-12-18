@@ -11,8 +11,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L2b Height renderer | Done | Draw floor and ceiling heights, step faces and thin edges |
 | L3 Physics & AI | Done | Player, bullets, zombies and pathing understand heights and edges |
 | L4 Thin edges in full | Done | Edge doors, railings, windows, chainlink, breakable glass |
-| L4.5 Integration checks | Next | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
-| C1 Engine / content split | Planned | Theme content out of the engine; one content pack registers it. Before L5 |
+| L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
+| C1 Engine / content split | Next | Theme content out of the engine; one content pack registers it. Before L5 |
 | L5 Editor | Planned | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | Backlog | Tagged cells and edges driving events, lifts and secrets |
@@ -25,13 +25,12 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 ## Where we left off
 
-L1 through L4 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). Next up is L4.5, followed by C1 and the L5 editor.
+L1 through L4.5 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). Next is C1, then the L5 editor. Start with a typed catalog for textures, props, sprites, sounds and levels. Preserve the level URL parameter and the alley default while moving registration out of main.ts.
 
-**Start here for L4.5**
+**Integration checks**
 
-- Use player eye height and spawn floor plus target height for visibility scoring in `WaveDirector.pickSpawn`.
-- Catch missing zombie spawns before starting waves. Preserve explore-only levels.
-- Compare stable reference views from `npm run snap`. Check the testbed door in a browser with E from either side of the opening beside the window.
+- Wave visibility traces from the player's eye to 90% of the selected zombie's height above its spawn floor. Waves require a placed zombie_spawn. Explore levels (including testbed) skip wave progression.
+- Vitest checks the raw pixel hashes for 12 fixed views. See README.md for reviewing intentional changes. Interactive door testing in a browser remains outstanding.
 
 **State of edges:**
 - Rendering: edges draw from `z0` to `z1`; `cutout` edges skip texels with alpha < 128. Edge textures hang from `z1` (`face()`'s `anchor`), so a texture's top row sits at the edge top; walls still anchor at whole units.
@@ -50,7 +49,7 @@ L1 through L4 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md
 
 **Known gaps outside L4:**
 - Particles still test cells only via `GameMap.blocksPoint`.
-- `GameMap.isWall`, `blocksSight` and the 2D `raycast` are ground-level only. They are used by light baking, door axis detection and wave spawn picking (`waves.ts`). Light baking ignores heights and edges until F4.
+- `GameMap.isWall`, `blocksSight` and the 2D `raycast` are ground-level only. They are used by light baking and door axis detection. Light baking ignores heights and edges until F4.
 - Props stay drawn and collided as circles at the floor height.
 - The level picker is only the `?level=` URL parameter; menus always say the level is "alley".
 

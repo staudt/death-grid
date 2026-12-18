@@ -13,6 +13,12 @@ npm run build      # BASE_PATH=/<repo>/ npm run build for GitHub Pages
 
 Vite 8 needs Node 20.19+ or 22.12+.
 
+## Rendering checks
+
+Run `npm test` to verify fixed views of alley and testbed. If a pixel hash changes, run `npm run snap` and inspect the affected PNGs in `tools/snap-out/`. For intentional visual changes, run `npm test -- tools/scenes.test.ts -u` and commit the reviewed snapshot updates with the change.
+
+Open `/?level=testbed` to explore without waves. The sliding door sits beside the breakable window. Use E to operate it.
+
 ## Controls
 
 | Action | Keys |

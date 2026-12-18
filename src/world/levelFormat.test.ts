@@ -88,6 +88,25 @@ function room(): LevelDataV2 {
   };
 }
 
+it('requires a zombie spawn only in waves mode, from a placed brush or explicit entity', () => {
+  const level = room();
+  expect(validateLevel(level)).toEqual([]);
+  level.mode = 'waves';
+  level.brushes.Z = { entity: { type: 'zombie_spawn' } };
+  expect(validateLevel(level)).toEqual(['Waves require at least one zombie_spawn']);
+  level.rows[2] = '#.Z.#';
+  expect(validateLevel(level)).toEqual([]);
+  level.rows[2] = '#...#';
+  level.entities.push({ type: 'zombie_spawn', x: 2.5, y: 2.5 });
+  expect(validateLevel(level)).toEqual([]);
+});
+
+it('reports malformed border heights without throwing during startup validation', () => {
+  const level = room();
+  level.floorZ = ['!....'];
+  expect(validateLevel(level)).toEqual(['floorZ row 0: bad height char "!"']);
+});
+
 function roomMap(mut?: (l: LevelDataV2) => void) {
   const level = room();
   mut?.(level);

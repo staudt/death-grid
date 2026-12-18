@@ -1,0 +1,25 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`alley-outside 1`] = `"23bfc02a712d05b3252ef66adcd5cc8c9f834b6a42d59728a4f393809a4892ce"`;
+
+exports[`alley-saferoom 1`] = `"be648c5a750b3aaa33eff1c4451d2b77533163e175d45d1d0003448f4eb90432"`;
+
+exports[`alley-street 1`] = `"ac6352caf0e1b856cb68e5be582f0dcf96f735d56bff9b44b7523bcbbac47d44"`;
+
+exports[`tb-covered 1`] = `"5aafcd7a433ee14ee452a42d31ca3c3ce93c5ac8b3bd1691abc4e88c23f36726"`;
+
+exports[`tb-door 1`] = `"ee73991a5b3694387285fc8609515ce156024f571fc17a1a5b8e2b83f9cf9f4e"`;
+
+exports[`tb-door-half 1`] = `"9f8809b75fa5c78654bff00cea0e15aa3177a8ceb68e99dfdeccca9a7286b78a"`;
+
+exports[`tb-fence 1`] = `"6a51e3cc12a595639a1249a271b719b520e3e39e38ba374f86a14f7590bbf6d6"`;
+
+exports[`tb-north 1`] = `"1bc48119068dbee7c5f62ad9e18cc0def4ff3a83509f33d985e745a9d37f472f"`;
+
+exports[`tb-pit 1`] = `"288cbd9cd9eb130921e6f3980636dbcab995facac3cdcabeda72a07d2d217cd1"`;
+
+exports[`tb-stairs 1`] = `"95f2b5338e535d249604e8f3f7f8910a7560e9f31943a39451535d9781684239"`;
+
+exports[`tb-window 1`] = `"2fa2ddc0071ce9307b498500969808eec06d94a8f78a136e79ce445bb1946062"`;
+
+exports[`tb-window-broken 1`] = `"d20b3f7602cd4342fc7746514f2459406a4a90835c4c58743c0a969035fbd1cf"`;

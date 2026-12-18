@@ -90,6 +90,10 @@ export const ZOMBIE_KINDS: Record<ZombieKind, KindDef> = {
 
 // Walls are 1.0 (~2.7 m) and the eye is 0.6 (~1.6 m), so a ~1.85 m person is ~0.7 units.
 const BASE_HEIGHT = 0.7;
+
+export function zombieHeight(kind: ZombieKind) {
+  return BASE_HEIGHT * ZOMBIE_KINDS[kind].scale;
+}
 const SPAWN_TIME = 0.6;
 const REACH = 0.75;
 const REACH_SLACK = 0.2;
@@ -159,7 +163,7 @@ export class Zombie implements Actor {
     this.x = x;
     this.y = y;
     this.radius = def.radius;
-    this.height = BASE_HEIGHT * def.scale;
+    this.height = zombieHeight(kind);
     this.hp = this.maxHp = def.hp;
     this.speed = rng.range(def.speed[0], def.speed[1]);
     this.facing = rng.range(-Math.PI, Math.PI);

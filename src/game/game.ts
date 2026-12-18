@@ -60,7 +60,7 @@ export class Game {
   weapons!: Weapons;
   effects!: Effects;
   pickups!: Pickups;
-  waves!: WaveDirector;
+  waves?: WaveDirector;
   rain: Rain | null = null;
   props: Prop[] = [];
   time = 0;
@@ -122,7 +122,7 @@ export class Game {
     this.map = new GameMap({ ...level, lights }, this.assets.bank);
     this.player = new Player();
     this.time = 0;
-    this.stats = { wave: 1, kills: 0, score: 0, time: 0 };
+    this.stats = { wave: level.mode === 'waves' ? 1 : 0, kills: 0, score: 0, time: 0 };
     this.transient = [];
     this.trauma = this.recoilPitch = this.recoilYaw = 0;
     this.streak = 0;
@@ -184,7 +184,7 @@ export class Game {
     this.zombies = new ZombieManager(this.ctx);
     this.weapons = new Weapons(this.ctx);
     this.weapons.reset();
-    this.waves = new WaveDirector(this.ctx, this.zombies, this.spawnPoints, undefined, {
+    this.waves = level.mode === 'explore' ? undefined : new WaveDirector(this.ctx, this.zombies, this.spawnPoints, undefined, {
       onIntermission: (w) => {
         this.stats.wave = w;
         this.dropSupplies(w);
@@ -222,7 +222,7 @@ export class Game {
     this.weapons.update(dt, this.input);
     this.zombies.update(dt);
     this.effects.update(dt);
-    this.waves.update(dt);
+    this.waves?.update(dt);
     this.pickups.update(dt, p, { apply: (k) => this.applyPickup(k) });
     if (this.rain) this.rain.update(dt, p.x, p.y);
 
@@ -277,7 +277,7 @@ export class Game {
     this.streak = 0;
     if (p.health <= 0) {
       this.sfx.play('player_death');
-      this.hud.announce('YOU DIED', `Wave ${this.waves.wave}`, 3);
+      this.hud.announce('YOU DIED', this.waves ? `Wave ${this.waves.wave}` : this.level.name, 3);
       this.state = 'dead';
       setTimeout(() => this.cb.onDeath(this.stats), 1800);
     }
@@ -451,7 +451,10 @@ export class Game {
       ammoReserve: w.ammoReserve,
       ammoType: w.ammoType,
       weapons: w.weapons,
-      objective: this.waves.objective(this.level.objective ?? 'Survive'),
+      objective: this.waves?.objective(this.level.objective ?? 'Survive') ?? {
+        title: this.level.name,
+        detail: this.level.objective ?? 'Explore',
+      },
       keys: [...p.keys],
       score: this.stats.score,
       kills: this.stats.kills,

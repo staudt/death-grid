@@ -220,17 +220,23 @@ export function validateLevel(level: LevelDataV2): string[] {
     });
   }
 
-  const hasStart =
-    level.entities.some((e) => e.type === 'player_start') ||
-    level.rows.some((row, y) => [...row].some((_, x) => brushAt(x, y).entity?.type === 'player_start'));
-  if (!hasStart) errors.push('No player_start');
+  const hasEntity = (type: string) =>
+    level.entities.some((e) => e.type === type) ||
+    level.rows.some((row) => [...row].some((ch) => level.brushes[ch]?.entity?.type === type));
+  if (!hasEntity('player_start')) errors.push('No player_start');
+  if (level.mode === 'waves' && !hasEntity('zombie_spawn')) errors.push('Waves require at least one zombie_spawn');
 
   // Border cells must not be walkable from the ground: raised to at least 1, or closed.
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       if (x > 0 && y > 0 && x < w - 1 && y < h - 1) continue;
       const b = brushAt(x, y);
-      const fz = decodeHeight(level.floorZ?.[y]?.[x], level.zBase) ?? b.floorZ ?? 0;
+      let fz: number;
+      try {
+        fz = decodeHeight(level.floorZ?.[y]?.[x], level.zBase) ?? b.floorZ ?? 0;
+      } catch {
+        continue; // The layer check above already reported this invalid character.
+      }
       if (fz < 1 && !b.door) errors.push(`Border cell ${x},${y} is open`);
     }
 

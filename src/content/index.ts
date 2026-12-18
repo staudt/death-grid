@@ -9,6 +9,17 @@ const levels = new Map(Object.entries(files).map(([path, level]) => [path.slice(
 
 export const pack: ContentPack = {
   textures,
+  // Editor presets use heights relative to the chosen floor.
+  edgePresets: {
+    'Thin wall': { tex: 'brick_red' },
+    'Railing': { tex: 'metal_shutter', z1: 0.4 },
+    'Chainlink fence': { tex: 'chainlink_fence', z1: 1.3, cutout: true },
+    'Glass window': {
+      tex: 'window_glass', cutout: true, blocksSight: true, breakable: true, breaksTo: 'Broken frame',
+    },
+    'Broken frame': { tex: 'window_broken', cutout: true, reachThrough: true },
+    'Sliding door': { tex: 'door_safe', door: {} },
+  },
   props: PROP_INFO,
   createPropAtlas,
   sprites: [

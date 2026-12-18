@@ -2,7 +2,7 @@ import { applyTextureOverrides } from '../assets/overrides';
 import type { SfxName } from '../game/types';
 import { loadAtlas, type LoadedAtlas } from '../render/sprites';
 import { TextureBank, type Texture } from '../render/texture';
-import type { LevelData, LevelDataV2 } from '../world/levelFormat';
+import type { EdgeBrushDef, LevelData, LevelDataV2 } from '../world/levelFormat';
 import type { PropInfo } from './props';
 
 export type TextureCategory = 'wall' | 'floor' | 'ceiling' | 'edge' | 'sky';
@@ -10,6 +10,7 @@ export type TextureCatalog = Record<string, { category: TextureCategory; create:
 
 export interface ContentPack {
   textures: TextureCatalog;
+  edgePresets: Record<string, EdgeBrushDef>;
   props: Record<string, PropInfo>;
   createPropAtlas(): LoadedAtlas;
   sprites: readonly { name: string; optional?: boolean }[];

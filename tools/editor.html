@@ -31,8 +31,16 @@
     <div class="tools">
       <button id="select" aria-pressed="true">Select</button>
       <button id="paint" aria-pressed="false">Paint</button>
+      <button id="edge" aria-pressed="false">Edge</button>
+      <select id="edgeBrush" aria-label="Edge brush" hidden></select>
+      <select id="edgeBase" aria-label="Edge base" title="Set the bottom of each segment" hidden>
+        <option value="high">Higher floor</option>
+        <option value="low">Lower floor</option>
+        <option value="zero">World zero</option>
+      </select>
+      <button id="erase" aria-pressed="false" hidden>Erase</button>
       <select id="brush" aria-label="Paint brush"></select>
-      <label><input id="keep" type="checkbox" checked> Keep heights</label>
+      <label id="keepLabel"><input id="keep" type="checkbox" checked> Keep heights</label>
       <button id="undo" title="Ctrl+Z">Undo</button>
       <button id="redo" title="Ctrl+Shift+Z">Redo</button>
     </div>

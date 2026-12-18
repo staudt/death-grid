@@ -74,3 +74,29 @@ test('paint a stroke, undo, redo and export a height edit', async ({ page }) => 
   expect(level.floorZ[6]).toContain('d');
   expect(level.edges).toContainEqual({ x: 7, y: 10, side: 'w', brush: 'D' });
 });
+
+test('preview, draw and erase shared borders without affecting adjacent cells', async ({ page }) => {
+  await page.goto('/tools/editor.html?level=testbed');
+  await page.getByRole('button', { name: 'Edge', exact: true }).click();
+  await page.getByLabel('Edge brush').selectOption('Chainlink fence');
+  const box = (await page.locator('#grid').boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x - 2, y + 9);
+  await expect(page.locator('#position')).toContainText('W (8, 6) x1');
+  await page.mouse.down();
+  await page.mouse.move(x + 4, y + 47);
+  await expect(page.locator('#undo')).toBeDisabled();
+  await page.mouse.up();
+  await expect(page.locator('#details')).toContainText('chainlink_fence');
+  await page.locator('#undo').click();
+  await expect(page.locator('#details')).not.toContainText('chainlink_fence');
+  await page.locator('#redo').click();
+  await page.getByRole('button', { name: 'Erase' }).click();
+  await page.mouse.click(x + 2, y + 9);
+  await expect(page.locator('#details')).not.toContainText('chainlink_fence');
+  await page.locator('#grid').press('ArrowDown');
+  await expect(page.locator('#details')).toContainText('chainlink_fence');
+  await page.locator('#grid').press('Escape');
+  await expect(page.locator('#select')).toHaveAttribute('aria-pressed', 'true');
+});

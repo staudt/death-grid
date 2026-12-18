@@ -5,6 +5,7 @@ import { HEIGHT_STEP, toV2, type LevelDataV2 } from '../src/world/levelFormat';
 import { GameMap } from '../src/world/map';
 import { drawGrid, type GridView } from './editorGrid';
 
+import { applyBorders, borderBase, borderRun, nearestBorder, type Base, type Border } from './editorEdges';
 import { Draft, cover, paint, setHeight, type Layer } from './editorModel';
 
 function el<T extends HTMLElement = HTMLElement>(id: string) {
@@ -21,6 +22,13 @@ let map: GameMap;
 const drafts = new Map<string, Draft>();
 let draft: Draft;
 const brush = el<HTMLSelectElement>('brush');
+const edgeBrush = el<HTMLSelectElement>('edgeBrush');
+const edgeBase = el<HTMLSelectElement>('edgeBase');
+for (const name of Object.keys(pack.edgePresets)) edgeBrush.add(new Option(name, name));
+let mode: 'select' | 'paint' | 'edge' = 'select';
+let erasing = false;
+let anchor: Border | undefined;
+let preview: Border[] = [];
 
 function refresh(loading = false) {
   map = new GameMap(draft.current, bank);
@@ -204,8 +212,28 @@ function draw() {
       ctx.fillRect(i % map.w * view.scale, Math.floor(i / map.w) * view.scale, view.scale - 1, view.scale - 1);
     }
   }
+  if (preview.length) {
+    const ctx = canvas.getContext('2d')!;
+    const s = view.scale;
+    const first = preview[0];
+    const last = preview[preview.length - 1];
+    const horizontal = first.side === 'n';
+    ctx.beginPath();
+    ctx.moveTo(first.x * s, first.y * s);
+    ctx.lineTo((last.x + Number(horizontal)) * s, (last.y + Number(!horizontal)) * s);
+    ctx.strokeStyle = '#10151b';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.strokeStyle = erasing ? '#ff7d85' : '#70f0c1';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
   el('percent').textContent = Math.round(view.scale / 32 * 100) + '%';
-  el('position').textContent = 'X ' + view.col + '   Y ' + view.row;
+  const edge = preview[0];
+  el('position').textContent = edge
+    ? edge.side.toUpperCase() + ' (' + edge.x + ', ' + edge.y + ') x' + preview.length
+      + (erasing ? ' erase' : '  Z ' + height(borderBase(map, edge, edgeBase.value as Base)))
+    : 'X ' + view.col + '   Y ' + view.row;
 }
 
 function fit() {
@@ -223,7 +251,7 @@ function load() {
   if (!drafts.has(name)) drafts.set(name, new Draft(structuredClone(toV2(source))));
   draft = drafts.get(name)!;
   refresh(true);
-  setMode(false);
+  setMode('select');
   const start = map.entities.find((e) => e.type === 'player_start' && map.inBounds(e.x, e.y));
   view.col = Math.floor(start?.x ?? 0);
   view.row = Math.floor(start?.y ?? 0);
@@ -254,17 +282,31 @@ function zoom(factor: number, x = canvas.clientWidth / 2, y = canvas.clientHeigh
   draw();
 }
 
-function setMode(enabled: boolean) {
-  view.painting = enabled;
+function setMode(tool: typeof mode) {
+  mode = tool;
+  anchor = undefined;
+  preview = [];
+  stroke = undefined;
+  drag = undefined;
+  view.painting = mode === 'paint';
+  const edges = mode === 'edge';
+  canvas.classList.toggle('paint', mode !== 'select');
+  for (const id of ['paint', 'select', 'edge']) el(id).setAttribute('aria-pressed', String(tool === id));
+  brush.hidden = el('keepLabel').hidden = edges;
+  edgeBrush.hidden = edgeBase.hidden = el('erase').hidden = !edges;
+  erasing = false;
+  el('erase').setAttribute('aria-pressed', 'false');
+  edgeBase.disabled = false;
+  el('hint').textContent = {
+    paint: 'Drag to paint / Shift-drag to pan / Esc to select',
+    select: 'Click to inspect / Drag to pan / Scroll to zoom',
+    edge: 'Drag along a border / Shift-drag to pan / Esc to cancel',
+  }[tool];
   draw();
-  canvas.classList.toggle('paint', enabled);
-  el('paint').setAttribute('aria-pressed', String(enabled));
-  el('select').setAttribute('aria-pressed', String(!enabled));
-  el('hint').textContent = enabled ? 'Drag to paint / Shift-drag to pan / Esc to select' : 'Click to inspect / Drag to pan / Scroll to zoom';
 }
 
 function historyStep(redo: boolean) {
-  if (stroke) return;
+  if (stroke || anchor) return;
   if (redo) draft.redo();
   else draft.undo();
   refresh();
@@ -272,14 +314,23 @@ function historyStep(redo: boolean) {
 
 el('undo').onclick = () => historyStep(false);
 el('redo').onclick = () => historyStep(true);
-el('select').onclick = () => setMode(false);
-el('paint').onclick = brush.onchange = () => setMode(true);
+el('select').onclick = () => setMode('select');
+el('paint').onclick = brush.onchange = () => setMode('paint');
+el('edge').onclick = () => setMode('edge');
+el('erase').onclick = () => {
+  erasing = !erasing;
+  edgeBase.disabled = erasing;
+  el('erase').setAttribute('aria-pressed', String(erasing));
+  draw();
+};
+edgeBrush.onchange = () => setMode('edge');
+edgeBase.onchange = draw;
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || !draft) return;
   const key = e.key.toLowerCase();
   if (key === 'escape') {
     stroke = undefined;
-    setMode(false);
+    setMode('select');
   }
   if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
     e.preventDefault();
@@ -323,10 +374,36 @@ function extendStroke(e: PointerEvent) {
   draw();
 }
 
+function previewEdges(e: MouseEvent) {
+  const x = (e.offsetX - view.x) / view.scale;
+  const y = (e.offsetY - view.y) / view.scale;
+  const first = anchor ?? nearestBorder(x, y, map.w, map.h);
+  preview = first ? borderRun(first, x, y, map.w, map.h) : [];
+  draw();
+}
+
+function finishEdges(e: PointerEvent) {
+  previewEdges(e);
+  const run = preview;
+  anchor = undefined;
+  preview = [];
+  const end = run[run.length - 1];
+  view.col = Math.min(end.x, map.w - 1);
+  view.row = Math.min(end.y, map.h - 1);
+  showCatalog(false);
+  edit((level) => applyBorders(level, map, run, pack.edgePresets, erasing ? null : edgeBrush.value, edgeBase.value as Base));
+}
+
 let drag: { x: number; y: number; left: number; top: number; moved: boolean } | undefined;
 canvas.onpointerdown = (e) => {
   if (!e.isPrimary || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
+  if (mode === 'edge' && !e.shiftKey) {
+    previewEdges(e);
+    anchor = preview[0];
+    return;
+  }
+  preview = [];
   if (view.painting && !e.shiftKey) {
     extendStroke(e);
     return;
@@ -334,6 +411,7 @@ canvas.onpointerdown = (e) => {
   drag = { x: e.clientX, y: e.clientY, left: view.x, top: view.y, moved: false };
 };
 canvas.onpointermove = (e) => {
+  if (mode === 'edge' && !drag && e.isPrimary) return previewEdges(e);
   if (stroke && e.isPrimary) return extendStroke(e);
   if (!drag || !e.isPrimary) return;
   const dx = e.clientX - drag.x;
@@ -344,7 +422,14 @@ canvas.onpointermove = (e) => {
   view.y = drag.top + dy;
   draw();
 };
+canvas.onpointerleave = () => {
+  if (preview.length && !anchor) {
+    preview = [];
+    draw();
+  }
+};
 canvas.onpointerup = (e) => {
+  if (anchor && e.isPrimary) return finishEdges(e);
   if (stroke && e.isPrimary) {
     extendStroke(e);
     const cells = stroke.cells;
@@ -363,14 +448,18 @@ canvas.onpointerup = (e) => {
 };
 canvas.onlostpointercapture = () => {
   drag = undefined;
-  if (stroke) {
+  if (stroke || anchor) {
+    anchor = undefined;
+    preview = [];
     stroke = undefined;
     draw();
   }
 };
 canvas.onwheel = (e) => {
   e.preventDefault();
+  if (anchor || stroke) return;
   zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.offsetX, e.offsetY);
+  if (mode === 'edge') previewEdges(e);
 };
 canvas.onkeydown = (e) => {
   const delta: Record<string, [number, number]> = {

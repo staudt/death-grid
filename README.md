@@ -19,6 +19,10 @@ Run `npm run dev` and open [the editor](http://localhost:5173/tools/editor.html?
 
 Select a brush or click **Paint** and drag across the grid. Shift-drag pans while painting. Press Escape to return to selection. A stroke skips cells containing embedded entities. **Keep heights** preserves per-cell height overrides. Uncheck it to use the new brush's defaults, for example when replacing a pit with a full wall.
 
+Choose **Edge** for walls that sit between cells. Pick a material, hover over a border, then click or drag along a straight line. Green previews placement or replacement. **Erase** previews removal in red. Escape cancels an unfinished stroke. Undo restores the whole run.
+
+**Higher floor** seats each segment on the higher side, useful for railings around pits. **Lower floor** starts on the lower side. **World zero** fixes the base at 0. The exported heights are absolute, so repaint an edge to realign it after changing the terrain.
+
 Use the inspector to change a floor or ceiling in quarter-unit steps. **Cover** adds a ceiling and **Sky** opens it. Undo with Ctrl+Z and redo with Ctrl+Shift+Z (Cmd on macOS).
 
 Each level has an independent draft in the current tab. **Export JSON** downloads a v2 file. Reloading discards drafts. **Play original** opens the on-disk level. To keep a new level, place the downloaded JSON under a unique name in `src/content/levels/` and reload after exporting all drafts. Hand-authored files work the same way. Run `npm run test:browser -- editor` for editor checks.

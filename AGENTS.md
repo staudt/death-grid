@@ -27,7 +27,7 @@ Follow [engine conventions](docs/ARCHITECTURE.md) and the roadmap's locked level
 
 ## Testing
 
-Run `npm test` for the Vitest suite. Place `*.test.ts` beside the code under `src/` or `tools/`. For gameplay rules, follow `src/game/player.test.ts` and exercise the real `GameMap` with the testbed level. Preserve v1 level compatibility.
+Use `npm test` for fast checks. Run `npm run test:browser` separately for input, UI or gameplay integration changes. See README.md for setup. Place `*.test.ts` beside the code under `src/` or `tools/`. For gameplay rules, follow `src/game/player.test.ts` and exercise the real `GameMap` with the testbed level. Preserve v1 level compatibility.
 
 If Vitest fails across all suites reading `config` in Git Bash, retry `npx vitest run` in PowerShell. Prefer Node for scripted edits on Windows.
 

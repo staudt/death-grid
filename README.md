@@ -13,6 +13,12 @@ npm run build      # BASE_PATH=/<repo>/ npm run build for GitHub Pages
 
 Vite 8 needs Node 20.19+ or 22.12+.
 
+## Gameplay checks
+
+Use `npm test` for the fast Vitest suite, or target a file with `npm test -- src/game/player.test.ts`. The deployment workflow runs the fast suite and the build.
+
+For changes to input, menus, level loading or gameplay integration, run `npx playwright install chromium` once, then `npm run test:browser`. Playwright starts its own Vite server on 127.0.0.1 port 5188. It checks survival startup, movement, pause, restart and walking through a testbed door. This suite runs on demand.
+
 ## Rendering checks
 
 Run `npm test` to verify fixed views of alley and testbed. If a pixel hash changes, run `npm run snap` and inspect the affected PNGs in `tools/snap-out/`. For intentional visual changes, run `npm test -- tools/scenes.test.ts -u` and commit the reviewed snapshot updates with the change.

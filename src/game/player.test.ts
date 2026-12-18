@@ -6,8 +6,9 @@ import testbed from '../content/levels/testbed.json';
 import { GameMap, type LevelData } from '../world/map';
 import { Player } from './player';
 
+const bank = createBank(textures);
+
 function setup(x: number, y: number, angle: number) {
-  const bank = createBank(textures);
   const map = new GameMap(testbed as unknown as LevelData, bank);
   const p = new Player();
   p.x = p.prevX = x;
@@ -48,6 +49,21 @@ describe('player over heights (testbed)', () => {
     const { map, p } = setup(10.5, 7.5, NORTH);
     walk(p, map, 2);
     expect(p.y).toBeGreaterThan(6);
+  });
+
+  it('stops at a closed door, then crosses as the moving panel clears the player', () => {
+    const { map, p } = setup(7.6, 10.5, Math.PI);
+    walk(p, map, 0.5);
+    expect(p.x).toBeGreaterThan(7);
+    const door = map.doorInRay(p.x, p.y, p.eyeZ(), -1, 0, 1.1)!;
+    door.dir = 1;
+    const forward = holding('forward');
+    for (let i = 0; i < 60; i++) {
+      map.updateDoors(1 / 60);
+      p.update(1 / 60, forward, map);
+      if (door.open < 0.5) expect(p.x).toBeGreaterThan(7);
+    }
+    expect(p.x).toBeLessThan(6.7);
   });
 
   it('falls into the pit and lands on its floor', () => {

@@ -4,3 +4,5 @@ dist
 .DS_Store
 tools/sprites/out
 tools/snap-out
+
+/test-results/

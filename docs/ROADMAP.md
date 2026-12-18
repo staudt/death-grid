@@ -13,6 +13,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L4 Thin edges in full | Done | Edge doors, railings, windows, chainlink, breakable glass |
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
+| T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
 | L5 Editor | Next | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | Backlog | Tagged cells and edges driving events, lifts and secrets |
@@ -25,9 +26,13 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 ## Where we left off
 
-L1 through L4.5 and C1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). Next is L5. Start with a level picker, a 2D grid and cell inspection at `/tools/editor.html`. Use the catalog in `src/content/index.ts` and edit a copy of the migrated level so the imported source stays unchanged. See [architecture](ARCHITECTURE.md) for loading and validation.
+L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). Next is L5. Start with a level picker, a 2D grid and cell inspection at `/tools/editor.html`. Use the catalog in `src/content/index.ts` and edit a copy of the migrated level so the imported source stays unchanged. See [architecture](ARCHITECTURE.md) for loading and validation.
+
+Keep building reusable engine and authoring tools with the current reference content. A Brazilian favela setting and possessed enemies are a future art direction. Defer theme-specific asset work.
 
 **Integration checks**
+
+- Keep the default Vitest run fast. Run `npm run test:browser` on demand for full input and menu flows. Add editor checks there when L5 lands.
 
 - Wave visibility traces from the player's eye to 90% of the selected zombie's height above its spawn floor. Waves require a placed zombie_spawn. Explore levels (including testbed) skip wave progression.
 - Vitest checks the raw pixel hashes for 12 fixed views. See README.md for reviewing intentional changes. Headless Chrome loaded both modes and opened the testbed door with E from each side.

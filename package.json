@@ -8,11 +8,13 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:browser": "playwright test",
     "typecheck": "tsc --noEmit",
     "sprites": "tsx tools/sprites/extract.ts",
     "snap": "tsx tools/snap.ts"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.12",
     "sharp": "^0.35.6",
     "tsx": "^4.23.16",

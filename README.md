@@ -13,6 +13,12 @@ npm run build      # BASE_PATH=/<repo>/ npm run build for GitHub Pages
 
 Vite 8 needs Node 20.19+ or 22.12+.
 
+## Level editor
+
+Run `npm run dev` and open [the editor](http://localhost:5173/tools/editor.html?level=testbed). Select a map, click cells or use arrow keys to inspect them, drag to pan and scroll to zoom. **Fit** recenters the grid. **Elevations** shows floor heights and **Entities** toggles markers. Thin walls sit on shared borders and can be inspected from either side.
+
+This first milestone is read-only. Add hand-authored JSON under `src/content/levels/` and reload to discover it. **Play level** opens the selected file in the game. Run `npm run test:browser -- editor` for the editor checks.
+
 ## Gameplay checks
 
 Use `npm test` for the fast Vitest suite, or target a file with `npm test -- src/game/player.test.ts`. The deployment workflow runs the fast suite and the build.

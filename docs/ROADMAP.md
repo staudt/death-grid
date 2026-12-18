@@ -14,7 +14,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
-| L5 Editor | Next | `/tools/editor.html`: block painter with a live 3D view |
+| L5 Editor | In progress (L5a done) | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | Backlog | Tagged cells and edges driving events, lifts and secrets |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
@@ -26,7 +26,9 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 ## Where we left off
 
-L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). Next is L5. Start with a level picker, a 2D grid and cell inspection at `/tools/editor.html`. Use the catalog in `src/content/index.ts` and edit a copy of the migrated level so the imported source stays unchanged. See [architecture](ARCHITECTURE.md) for loading and validation.
+L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). L5a is complete. Open `/tools/editor.html?level=testbed` for the read-only map, elevation overlay, inspector and catalog. The editor works on a copy of the migrated JSON. See [architecture](ARCHITECTURE.md) for loading and validation.
+
+Next is L5b. Add brush painting on the grid and undo/redo per stroke. Preserve shared brush definitions, height overrides and entity placements when painting. Keep JSON authorable directly and distinguish unsaved edits from the on-disk level used by Play level.
 
 Keep building reusable engine and authoring tools with the current reference content. A Brazilian favela setting and possessed enemies are a future art direction. Defer theme-specific asset work.
 
@@ -223,9 +225,9 @@ It stays hand-editable and readable in diffs:
 - **Live 3D (right):** the real renderer with a free-fly camera; clicking the grid moves the camera. The map is rebuilt on each edit, and the light bake is debounced.
 - **Brush palette:** edit the level's `brushes` and `edgeBrushes` in a side panel, with a texture picker that reads from the `TextureBank`.
 - **Save/load:** dev-only Vite middleware in `vite.config.ts` that reads and writes `src/content/levels/*.json`.
-- **Play-test:** `/?level=<name>`. This needs a small level-select hook in `main.ts`, which currently always loads `alley.json`.
+- **Play-test:** `/?level=<name>`. The existing Play level link loads the on-disk level. Add support for unsaved changes.
 - **Validation panel:** the map is closed, a player start exists, and every zombie spawn can reach the player (run `FlowField` from the start).
-- Add `src/content/levels/testbed.json`, built in the editor, with:
+- Round-trip the existing `src/content/levels/testbed.json` through the editor with:
   - stairs, a pit, a raised platform, a crawl vent
   - a railing, a chainlink fence, a window with glass, an edge door
 

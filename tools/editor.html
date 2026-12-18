@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dead Grid · Level editor</title>
+  <link rel="stylesheet" href="./editor.css">
+</head>
+<body>
+  <header>
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+      <path d="M1 1h11v11H1zm15 0h11v11H16zM1 16h11v11H1zM20 16h3v11h-3zM16 20h11v3H16z"/>
+    </svg>
+    <strong>DEAD GRID</strong><span>Level editor</span>
+    <select id="level" aria-label="Level"></select>
+    <a id="play" target="_blank" rel="noopener">▶ &nbsp; Play level</a>
+  </header>
+  <main>
+    <nav>
+      <b id="size"></b>
+      <button id="heights" aria-pressed="false">Elevations</button>
+      <button id="markers" aria-pressed="true">Entities</button>
+      <div class="zoom">
+        <button id="out" aria-label="Zoom out">−</button>
+        <output id="percent"></output>
+        <button id="in" aria-label="Zoom in">+</button>
+        <button id="fit">Fit</button>
+      </div>
+    </nav>
+    <div class="legend">
+      <span><i>&#9650;</i> Start</span><span><i>&#9679;</i> Spawn</span><span><i>&#9632;</i> Prop</span>
+      <span><i>&#9679;</i> Pickup</span><span><i>&#10022;</i> Light</span>
+      <span><i>&#9473;</i> Edge</span><span><i>&#9473;</i> Door</span>
+    </div>
+    <canvas id="grid" tabindex="0" aria-label="Level grid. Select a cell using arrow keys."></canvas>
+    <footer><output id="position"></output><span>Click to inspect · Drag to pan · Scroll to zoom</span></footer>
+  </main>
+  <aside>
+    <nav><button id="inspect" aria-pressed="true">Inspector</button><button id="browse" aria-pressed="false">Catalog</button></nav>
+    <section id="details"></section>
+    <section id="catalog" hidden>
+      <input id="filter" type="search" aria-label="Filter catalog" placeholder="Find textures or entities">
+      <div id="results"></div>
+    </section>
+  </aside>
+  <script type="module" src="./editor.ts"></script>
+</body>
+</html>

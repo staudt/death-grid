@@ -31,8 +31,37 @@ export const pack: ContentPack = {
   sounds,
   levels,
   defaultLevel: 'alley',
-  entities: ['player_start', 'zombie_spawn', 'pickup', 'prop'],
-  validateLevel: (level) => validateLevel(level, 'zombie_spawn'),
+  entities: ['player_start', 'zombie_spawn', 'encounter', 'exit', 'pickup', 'prop'],
+  validateLevel(level) {
+    const errors = validateLevel(level, 'zombie_spawn');
+    const groups = new Set<string>();
+    const spawns = new Set<string>();
+    const check = (e: { type?: unknown; group?: unknown }, x: number, y: number) => {
+      if (e.type !== 'encounter' && e.type !== 'exit' && e.type !== 'zombie_spawn') return;
+      if (e.type !== 'zombie_spawn' && level.mode !== 'explore') errors.push(e.type + ' requires Explore mode');
+      if (level.mode !== 'explore') return;
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x >= (level.rows[Math.floor(y)]?.length ?? 0)) {
+        errors.push(e.type + ' outside the map at ' + x + ', ' + y);
+      }
+      if (e.type === 'exit') return;
+      if (e.group !== undefined && typeof e.group !== 'string') {
+        errors.push(e.type + ' group must be a string');
+        return;
+      }
+      (e.type === 'encounter' ? groups : spawns).add(e.group ?? '');
+    };
+    for (const e of level.entities) check(e, e.x, e.y);
+    level.rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        const e = level.brushes[row[x]]?.entity;
+        if (e) check(e, x, y);
+      }
+    });
+    for (const group of groups) {
+      if (!spawns.has(group)) errors.push('Encounter needs an enemy spawn in group ' + (group || '(default)'));
+    }
+    return errors;
+  },
 };
 
 export function selectLevel(name: string | null): LevelData {

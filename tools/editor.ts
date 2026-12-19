@@ -30,6 +30,7 @@ const edgeBrush = el<HTMLSelectElement>('edgeBrush');
 const edgeBase = el<HTMLSelectElement>('edgeBase');
 const shape = el<HTMLSelectElement>('shape');
 const objectType = el<HTMLSelectElement>('objectType');
+const exploreMarkers = document.querySelectorAll<HTMLElement>('[data-explore-marker]');
 const live = createPreview(el<HTMLCanvasElement>('scene'), bank, draw);
 const palette = createPalette(el('palette'), () => draft.current, edit, (key, edge) => {
   showCatalog(false);
@@ -43,6 +44,10 @@ const disk = setupFiles(picker, drafts, load, (level) => problems(new GameMap(le
 for (const [name, value] of [['Player start', 'player_start'], ['Enemy spawn', 'zombie_spawn'], ['Point light', 'light']]) {
   objectType.add(new Option(name, value));
 }
+const exploreObjects = document.createElement('optgroup');
+exploreObjects.label = 'Explore';
+exploreObjects.append(new Option('Encounter trigger', 'encounter'), new Option('Exit trigger', 'exit'));
+objectType.append(exploreObjects);
 for (const name of Object.keys(pack.props)) {
   const type = /^(medkit|ammo_|armor_|keycard_)/.test(name) ? 'pickup' : 'prop';
   objectType.add(new Option(type + ' / ' + name, type + ':' + name));
@@ -55,6 +60,11 @@ let preview: Border[] = [];
 
 function refresh(loading = false) {
   map = new GameMap(draft.current, bank, { deferLighting: true });
+  exploreObjects.hidden = exploreObjects.disabled = map.data.mode !== 'explore';
+  for (const marker of exploreMarkers) marker.hidden = exploreObjects.hidden;
+  if (exploreObjects.disabled && objectType.selectedOptions[0]?.parentElement === exploreObjects) {
+    objectType.value = 'player_start';
+  }
   el<HTMLButtonElement>('undo').disabled = !draft.canUndo;
   el<HTMLButtonElement>('redo').disabled = !draft.canRedo;
   el('play').textContent = draft.changed ? 'Play original' : 'Play level';
@@ -297,6 +307,25 @@ function objectControls(host: HTMLElement, inside: (p: { x: number; y: number })
       detachEntities(level);
       level.entities[index].angle = n * Math.PI / 180;
     });
+    if (map.data.mode === 'explore' && ['encounter', 'zombie_spawn', 'exit'].includes(e.type)) {
+      const key = e.type === 'exit' ? 'hint' : 'group';
+      const row = document.createElement('label');
+      row.className = 'row';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = key === 'hint' ? 'Reach the exit' : 'Default';
+      const current = e[key];
+      input.value = typeof current === 'string' ? current : '';
+      input.onchange = () => edit((level) => {
+        detachEntities(level);
+        const value = input.value.trim();
+        if (value) level.entities[index][key] = value;
+        else delete level.entities[index][key];
+      });
+      const label = e.type === 'encounter' ? 'Encounter group' : 'Enemy spawn group';
+      row.append(key === 'hint' ? 'Exit hint' : label, input);
+      host.append(row);
+    }
   });
   map.data.lights.forEach((l, index) => {
     if (!inside(l)) return;

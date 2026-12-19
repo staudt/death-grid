@@ -16,7 +16,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
 | L5 Editor | Done | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
-| F2 Triggers & lifts | In progress | Tagged cells and edges driving events, lifts and secrets |
+| F2 Triggers & lifts | In progress | F2.1 switches and F2.2 encounters and exits complete. Lifts deferred |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
@@ -30,10 +30,10 @@ L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md]
 
 Browser coverage in `tools/browser/authoring.spec.ts` exercises the create, edit, save, reload and play workflow and checks a testbed round trip. Live preview uses static frames and steady lighting. Check moving effects and gameplay in Playtest.
 
-**F2.1 complete. Next up is F2.2.**
+**F2.2 complete. Next up is the setting and gameplay prototype.**
 
 1. F2.1 added a one-shot switch in the southeast corner of testbed. Press E at the striped wall to open the adjacent door until restart. The editor inspector links solid edge walls to sliding doors using the optional v2 placement field `opens`. Browser tests cover editing from both sides, activation and restart.
-2. Add entry triggers, scripted encounters and a simple objective or exit as needed for a playable route. Keep the default test suite fast.
+2. F2.2 added Rooftop Escape at `/?level=rooftops`. Enter the courtyard, clear two walkers, climb the stairs, use the striped switch and cross the exit. Explore levels support one-shot encounter groups and exits through Objects in the editor. See [README](../README.md) for JSON fields and rules. The alley and testbed remain separate. Fast checks cover grouped triggers and exit gating. Browser tests cover authoring, victory and restart.
 3. Develop the game concept alongside this work. Prototype a Brazilian favela setting with possessed enemies using placeholder art. Test stairs, alleys and rooftop routes early. Each tile has one floor and ceiling pair, so a playable passage under a walkable roof needs special consideration.
 
 Use the prototype to decide which engine features matter before producing an art guide and the first assets for a 10–15 minute playable slice. Defer lifts, advanced lighting, transparent glass, decals, checkpoints and C2 until gameplay calls for them.

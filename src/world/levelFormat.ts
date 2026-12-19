@@ -27,6 +27,8 @@ export interface LightDef {
 
 export interface EntityDef {
   type: string;
+  /** Encounter and spawn markers with the same group activate together. */
+  group?: string;
   x: number;
   y: number;
   /** Height of the entity's feet; defaults to the floor it stands on. */

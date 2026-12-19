@@ -113,3 +113,55 @@ test('edit a switch from either side of the wall', async ({ page }) => {
   await grid.press('ArrowDown');
   await expect(page.getByLabel('North switch target')).toHaveValue('7,10w');
 });
+
+test('author encounter groups and an exit in an explore room', async ({ page }) => {
+  await page.goto('/tools/editor.html?level=alley');
+  await page.getByRole('button', { name: 'Objects', exact: true }).click();
+  const types = page.getByLabel('Object type');
+  await expect(types.getByRole('group', { name: 'Explore' })).toBeHidden();
+
+  await page.locator('#files').click();
+  await page.locator('#fileName').fill('encounter_room');
+  await page.locator('#create').click();
+  await expect(page.getByLabel('Level', { exact: true })).toHaveValue('encounter_room');
+  await page.getByRole('button', { name: 'Objects', exact: true }).click();
+
+  const grid = page.locator('#grid');
+  const { width, height } = (await grid.boundingBox())!;
+  const scale = Math.min((width - 60) / 16, (height - 60) / 12, 96);
+  const place = async (type: string, col: number) => {
+    await types.selectOption(type);
+    await grid.click({ position: { x: width / 2 + (col - 7.5) * scale, y: height / 2 + scale / 2 } });
+  };
+  await place('encounter', 6);
+  const encounter = page.getByLabel('Encounter group');
+  await expect(encounter).toHaveValue('');
+  await encounter.fill(' courtyard ');
+  await encounter.press('Tab');
+  await expect(encounter).toHaveValue('courtyard');
+
+  await place('zombie_spawn', 7);
+  const spawn = page.getByLabel('Enemy spawn group');
+  await spawn.fill('courtyard');
+  await spawn.press('Tab');
+  await place('zombie_spawn', 8);
+  await spawn.fill('roof');
+  await spawn.press('Tab');
+  await spawn.fill(' ');
+  await spawn.press('Tab');
+  await expect(spawn).toHaveValue('');
+
+  await place('exit', 9);
+  const hint = page.getByLabel('Exit hint');
+  await hint.fill('Find the green door');
+  await hint.press('Tab');
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const level = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+  expect(level.entities.slice(1)).toEqual([
+    { type: 'encounter', x: 6.5, y: 6.5, group: 'courtyard' },
+    { type: 'zombie_spawn', x: 7.5, y: 6.5, group: 'courtyard' },
+    { type: 'zombie_spawn', x: 8.5, y: 6.5 },
+    { type: 'exit', x: 9.5, y: 6.5, hint: 'Find the green door' },
+  ]);
+});

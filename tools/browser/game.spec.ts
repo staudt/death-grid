@@ -68,3 +68,37 @@ test('a switch opens its door until restart', async ({ page }) => {
   await page.waitForFunction(() => window.game.state === 'playing');
   expect(await page.evaluate(() => window.game.map.doors[1])).toMatchObject({ locked: true, open: 0 });
 });
+
+test('fight through the courtyard, climb to the switch and escape', async ({ page }) => {
+  test.setTimeout(30000);
+  await page.goto('/?level=rooftops');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  const hud = page.locator('.dg-hud');
+  await expect(hud).toContainText('Enter the courtyard');
+  await page.keyboard.down('w');
+  await page.waitForFunction(() => window.game.zombies.aliveCount === 2);
+  await page.keyboard.up('w');
+  await expect(hud).toContainText('2 remaining');
+  // Resolve combat deterministically through the normal damage and kill handlers.
+  await page.evaluate(() => {
+    for (const z of window.game.zombies.zombies) z.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
+  });
+  await expect(hud).toContainText('Use the rooftop switch');
+  await page.keyboard.down('w');
+  await page.waitForFunction(() => window.game.player.x > 16.1);
+  await page.keyboard.up('w');
+  expect(await page.evaluate(() => window.game.player.groundZ)).toBe(1);
+  await page.evaluate(() => {
+    Object.assign(window.game.player, { x: 16.5, y: 3.7, vx: 0, vy: 0, angle: -Math.PI / 2 });
+  });
+  await expect(hud).toContainText(/Activate switch/i);
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => window.game.map.doors[0].open === 1);
+  await page.evaluate(() => { Object.assign(window.game.player, { y: 4.5, angle: 0 }); });
+  await page.keyboard.down('w');
+  await page.waitForFunction(() => window.game.state === 'victory');
+  await page.keyboard.up('w');
+  await page.getByRole('button', { name: 'Restart' }).click();
+  await expect(hud).toContainText('Enter the courtyard');
+  expect(await page.evaluate(() => window.game.zombies.aliveCount)).toBe(0);
+});

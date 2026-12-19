@@ -91,6 +91,21 @@ export function drawGrid(canvas: HTMLCanvasElement, map: GameMap, view: GridView
       } else if (e.type === 'prop') {
         ctx.fillStyle = '#b8c5d2';
         ctx.rect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4);
+      } else if (e.type === 'encounter') {
+        ctx.fillStyle = '#c5a3ff';
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r, 0);
+        ctx.closePath();
+      } else if (e.type === 'exit') {
+        ctx.fillStyle = '#75e6ff';
+        ctx.moveTo(-r, -r);
+        ctx.lineTo(r, -r * 0.45);
+        ctx.lineTo(-r * 0.65, r * 0.1);
+        ctx.lineTo(-r * 0.65, r);
+        ctx.lineTo(-r, r);
+        ctx.closePath();
       } else {
         ctx.fillStyle = e.type === 'pickup' ? '#ffcb73' : '#ff7d85';
         ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);

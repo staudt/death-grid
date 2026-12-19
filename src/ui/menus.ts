@@ -242,7 +242,7 @@ export class Menus {
   private buildEnd(kind: 'gameover' | 'victory') {
     const s = this.screen(kind, kind);
     el('div', 'dg-end-title', s, kind === 'gameover' ? 'YOU DIED' : 'VICTORY');
-    el('div', 'dg-tagline', s, kind === 'gameover' ? 'The grid claimed another one.' : 'The safe room held. You made it out alive.');
+    el('div', 'dg-tagline', s, kind === 'gameover' ? 'The grid claimed another one.' : 'You made it out alive.');
     const card = el('div', 'dg-card dg-stats', s);
     const els: Record<string, HTMLElement> = {};
     for (const [k, label] of [
@@ -264,6 +264,7 @@ export class Menus {
     const e = this.statEls.get(kind);
     if (!e) return;
     const st = stats ?? { wave: 0, kills: 0, score: 0, time: 0 };
+    e.wave.parentElement!.style.display = st.wave ? '' : 'none';
     e.wave.textContent = String(st.wave);
     e.kills.textContent = String(st.kills);
     e.score.textContent = Math.floor(st.score).toLocaleString('en-US');

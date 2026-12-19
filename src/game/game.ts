@@ -15,6 +15,7 @@ import { Pickups, type PickupKind } from './pickups';
 import { Player, PLAYER_RADIUS } from './player';
 import type { Settings } from './settings';
 import type { Actor, GameContext, SfxApi, TransientLight } from './types';
+import { Route } from './route';
 import { WaveDirector } from './waves';
 import { Weapons } from './weapons';
 import { ZombieManager } from './zombies';
@@ -62,6 +63,7 @@ export class Game {
   effects!: Effects;
   pickups!: Pickups;
   waves?: WaveDirector;
+  private route?: Route;
   rain: Rain | null = null;
   props: Prop[] = [];
   time = 0;
@@ -176,6 +178,8 @@ export class Game {
       onKill: (a, headshot) => this.onKill(a, headshot),
     };
     this.zombies = new ZombieManager(this.ctx);
+    this.route = level.mode === 'explore' && this.map.entities.some(e => e.type === 'encounter' || e.type === 'exit')
+      ? new Route(this.map, this.zombies) : undefined;
     this.weapons = new Weapons(this.ctx);
     this.weapons.reset();
     this.waves = level.mode === 'explore' ? undefined : new WaveDirector(this.ctx, this.zombies, this.spawnPoints, undefined, {
@@ -217,6 +221,14 @@ export class Game {
     this.zombies.update(dt);
     this.effects.update(dt);
     this.waves?.update(dt);
+    if (this.route && this.state === 'playing') {
+      const event = this.route.update(p.x, p.y);
+      if (event === 'blocked') this.hud.feed('EXIT LOCKED - CLEAR THE AREA');
+      if (event === 'victory') {
+        this.state = 'victory';
+        this.cb.onVictory(this.stats);
+      }
+    }
     this.pickups.update(dt, p, { apply: (k) => this.applyPickup(k) });
     if (this.rain) this.rain.update(dt, p.x, p.y);
 
@@ -458,7 +470,7 @@ export class Game {
       weapons: w.weapons,
       objective: this.waves?.objective(this.level.objective ?? 'Survive') ?? {
         title: this.level.name,
-        detail: this.level.objective ?? 'Explore',
+        detail: this.route?.objective() ?? this.level.objective ?? 'Explore',
       },
       keys: [...p.keys],
       score: this.stats.score,

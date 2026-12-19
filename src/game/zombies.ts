@@ -17,6 +17,7 @@ export class ZombieManager {
     const atlas = this.ctx.atlases.get('zombie');
     if (!atlas) throw new Error('ZombieManager: "zombie" atlas not loaded');
     const z = new Zombie(this.ctx, atlas, this.field, kind, x, y);
+    z.z = this.ctx.map.floorAt(x, y);
     this.zombies.push(z);
     this.ctx.actors.push(z);
     return z;

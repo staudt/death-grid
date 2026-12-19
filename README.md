@@ -31,6 +31,10 @@ Use the inspector to change a floor or ceiling in quarter-unit steps. With the g
 
 To create a switch, paint a sliding door and a solid edge wall. Inspect a cell beside the wall and choose the door under the corresponding edge. The selector lists doors by x, y and north or west side. Choose **No switch** to remove the link. In v2 JSON, add `"opens": "14,10n"` to a wall placement to control the north edge door at (14, 10). Use an unkeyed, unlocked edge door. The link locks it until activation and keeps it open until restart.
 
+In an Explore room, use **Objects** to place an **Encounter trigger** and one or more **Enemy spawn** markers. Give them the same group in the inspector or leave both fields blank for the default group. Entering any trigger cell in the group spawns one walker per matching marker, once per run. Put the markers where the enemies can reach the player. Groups without a trigger stay dormant.
+
+Place an **Exit trigger** where the player should finish. Every encounter group must have fired and every enemy must be dead before an exit grants victory. The first nonempty **Exit hint** supplies the final HUD instruction for the route. In JSON, use entity types `encounter`, `zombie_spawn` and `exit`, with optional string fields `group` on encounters and spawns and `hint` on exits. Triggers cover their entire cell.
+
 **Catalog** edits shared cell and edge brushes. Select a surface and click a texture to change every use of the brush. Create a new brush for local variations. **Objects** places the player start, enemy spawns, props, pickups and lights. Click an empty spot to place, drag a marker to move, or select one to inspect or remove it. Clear Center for fine positioning.
 
 **3D** toggles the live renderer. Select a grid cell to jump to it. Drag inside the viewport to look, use WASD to fly, Q/E to descend or rise, and Player start to reset. The preview displays geometry, props, pickups and lighting. Use **Playtest** to launch a copy of the current draft with gameplay in a new tab. **Play original** uses the last saved file.
@@ -48,6 +52,8 @@ For changes to input, menus, level loading or gameplay integration, run `npx pla
 ## Rendering checks
 
 Run `npm test` to verify fixed views of alley and testbed. If a pixel hash changes, run `npm run snap` and inspect the affected PNGs in `tools/snap-out/`. For intentional visual changes, run `npm test -- tools/scenes.test.ts -u` and commit the reviewed snapshot updates with the change.
+
+Open `/?level=rooftops` for Rooftop Escape. Follow the alley, clear the courtyard, climb the stairs, press E at the striped switch and walk through the door. Restart resets the encounter and door.
 
 Open `/?level=testbed` to explore without waves. The sliding door sits beside the breakable window. Use E to operate it. In the southeast corner, face the yellow striped panel and press E to open the adjacent door.
 

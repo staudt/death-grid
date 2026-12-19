@@ -47,6 +47,18 @@ it('draws and blocks the exposed end even when a ray never crosses the center pl
   expect(depth(1.5, 1.9, 0)).toBeGreaterThan(2);
 });
 
+it('supports the body on the thick cap up to the rounded contact at its end', () => {
+  const { map } = scene('w', 0.2);
+  const space = { floor: 0, ceiling: Infinity };
+  // The circle reaches the wall face but not its center plane.
+  expect(map.collidesCircle(2.25, 2.5, 0.22, 1, 0.8, space)).toBe(false);
+  expect(space.floor).toBe(1);
+  expect(map.collidesCircle(2.25, 1.85, 0.22, 1, 0.8, space)).toBe(false);
+  expect(space.floor).toBe(1);
+  expect(map.collidesCircle(2.25, 1.83, 0.22, 1, 0.8, space)).toBe(false);
+  expect(space.floor).toBe(0);
+});
+
 it('renders and hits the top cap at the ray-plane intersection', () => {
   const { map, depth } = scene('n', 0.2);
   expect(depth(2.5, 1.5, Math.PI / 2, 1.2, 70)).toBeCloseTo(0.5);

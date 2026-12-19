@@ -4,7 +4,7 @@ import { createBank } from '../content/catalog';
 import { textures } from '../content/procedural';
 import testbed from '../content/levels/testbed.json';
 import { GameMap, type LevelData } from '../world/map';
-import { Player } from './player';
+import { Player, PLAYER_RADIUS } from './player';
 
 const bank = createBank(textures);
 
@@ -51,6 +51,43 @@ describe('player over heights (testbed)', () => {
     expect(p.y).toBeGreaterThan(6);
   });
 
+  it('jumps onto the railing, stays on the cap and can walk off it', () => {
+    const { map, p } = setup(10.5, 6.35, NORTH);
+    p.update(1 / 60, { isDown: () => false, pressed: (a: string) => a === 'jump' } as unknown as Input, map);
+    walk(p, map, 3 / 60); // A short forward tap drifts onto the cap.
+    walk(p, map, 1.2, holding());
+    expect(Math.abs(p.y - 6)).toBeLessThan(PLAYER_RADIUS + 0.06);
+    expect(p.grounded).toBe(true);
+    expect(p.z).toBeCloseTo(0.4);
+    expect(p.crouching).toBe(false);
+    walk(p, map, 0.8, holding('back'));
+    expect(p.y).toBeGreaterThan(7);
+    expect(p.z).toBeCloseTo(0);
+  });
+
+  it('can stop over the pit lip, then fall and walk along the bottom', () => {
+    const { map, p } = setup(9.9, 3.5, 0);
+    p.moveAndSlide(0.2, 0, map);
+    walk(p, map, 1, holding());
+    expect(p.x).toBeCloseTo(10.1);
+    expect(p.z).toBeCloseTo(0);
+    expect(p.crouching).toBe(false);
+    walk(p, map, 1);
+    expect(p.x).toBeGreaterThan(12);
+    expect(p.z).toBeCloseTo(-1);
+    expect(p.grounded).toBe(true);
+  });
+
+  it('uses the circular footprint at a pit corner', () => {
+    const { map, p } = setup(10.18, 3.18, 0);
+    p.z = p.groundZ = 0;
+    walk(p, map, 0.8, holding());
+    expect(p.z).toBe(0);
+    p.moveAndSlide(0.1, 0.1, map);
+    walk(p, map, 0.8, holding());
+    expect(p.z).toBe(-1);
+  });
+
   it('stops at a closed door, then crosses as the moving panel clears the player', () => {
     const { map, p } = setup(7.6, 10.5, Math.PI);
     walk(p, map, 0.5);
@@ -69,7 +106,8 @@ describe('player over heights (testbed)', () => {
   it('falls into the pit and lands on its floor', () => {
     // Pit (floor -1) at x 10..13, rows 3..4; enter it from the north side (row 2).
     const { map, p } = setup(11.5, 1.5, Math.PI / 2);
-    walk(p, map, 1.2);
+    // The fall starts once the trailing side of the circle clears the rim.
+    walk(p, map, 1.4);
     expect(p.z).toBeCloseTo(-1);
     expect(p.grounded).toBe(true);
   });

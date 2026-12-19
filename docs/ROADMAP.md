@@ -9,7 +9,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L1 Format & runtime map | Done | Level format v2 with cell heights and edges; v1 levels still load |
 | L2a Depth buffer | Done | Per-pixel depth buffer; sprites and rain test it. Looks the same |
 | L2b Height renderer | Done | Draw floor and ceiling heights, step faces and thin edges |
-| L3 Physics & AI | Done | Player, bullets, zombies and pathing understand heights and edges |
+| L3 Physics & AI | Done | Height and edge handling, including player support across the full footprint |
 | L4 Thin edges in full | Done | Edge doors, railings, windows, chainlink, breakable glass |
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
@@ -29,6 +29,8 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). L5 is complete. Open `/tools/editor.html?level=testbed` on the local Vite server. The editor supports new rooms, brushes, cell heights, edges, objects, lights, navigation checks, a live 3D view, project saves and isolated draft playtests. See [README](../README.md) for controls.
 
 Browser coverage in `tools/browser/authoring.spec.ts` exercises the create, edit, save, reload and play workflow and checks a testbed round trip. Live preview uses static frames and steady lighting. Check moving effects and gameplay in Playtest.
+
+Testbed collision follow-up: player landings now use the same circular footprint as horizontal movement. Regression tests cover jumping onto a railing, clearing a pit rim and grazing a wall end. A one-unit pit still requires a designed way out.
 
 **F2.2 complete. Next up is the setting and gameplay prototype.**
 

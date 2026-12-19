@@ -28,7 +28,8 @@ export class Player {
   /** Feet height (world z) and vertical speed. */
   z = 0;
   vz = 0;
-  /** Floor height under the player, updated each step. */
+  private readonly space = { floor: 0, ceiling: Infinity };
+  /** Highest support under the player's footprint. */
   groundZ = 0;
   eyeBase = EYE_STAND;
   bobPhase = 0;
@@ -64,9 +65,11 @@ export class Player {
     this.prevX = this.x;
     this.prevY = this.y;
 
-    // Stay crouched while standing up would hit a low ceiling anywhere under the body (not just at
-    // its center), so you can always walk out from under it without holding crouch.
-    this.crouching = input.isDown('crouch') || map.collidesCircle(this.x, this.y, PLAYER_RADIUS, this.z, STAND_HEIGHT);
+    // Check headroom over the whole body before standing. Keep these bounds if both
+    // axes are blocked. Each successful slide replaces them at the accepted position.
+    this.crouching = input.isDown('crouch') ||
+      map.collidesCircle(this.x, this.y, PLAYER_RADIUS, this.z, STAND_HEIGHT, this.space);
+    if (this.crouching) map.collidesCircle(this.x, this.y, PLAYER_RADIUS, this.z, CROUCH_HEIGHT, this.space);
     this.eyeBase = damp(this.eyeBase, this.crouching ? EYE_CROUCH : EYE_STAND, 14, dt);
 
     let fw = 0;
@@ -104,7 +107,7 @@ export class Player {
     this.moveAndSlide(this.vx * dt, this.vy * dt, map);
 
     // Steps: snap the feet to small rises and drops, and let the camera ease after them.
-    this.groundZ = map.floorAt(this.x, this.y);
+    this.groundZ = this.space.floor;
     const rise = this.groundZ - this.z;
     if (rise > 0 || (wasGrounded && rise >= -STEP_UP)) {
       this.land -= rise;
@@ -116,7 +119,7 @@ export class Player {
     if (!this.grounded || this.vz > 0) {
       this.z += this.vz * dt;
       this.vz -= GRAVITY * dt;
-      const head = map.ceilAt(this.x, this.y) - (this.crouching ? CROUCH_HEIGHT : STAND_HEIGHT);
+      const head = this.space.ceiling - (this.crouching ? CROUCH_HEIGHT : STAND_HEIGHT);
       if (this.z > head) {
         this.z = head;
         this.vz = Math.min(0, this.vz);
@@ -154,6 +157,6 @@ export class Player {
       const rr = r + o.r;
       if ((x - o.x) ** 2 + (y - o.y) ** 2 < rr * rr) return true;
     }
-    return map.collidesCircle(x, y, r, this.z, this.crouching ? CROUCH_HEIGHT : STAND_HEIGHT);
+    return map.collidesCircle(x, y, r, this.z, this.crouching ? CROUCH_HEIGHT : STAND_HEIGHT, this.space);
   }
 }

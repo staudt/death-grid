@@ -415,39 +415,55 @@ export class GameMap {
     return eb.door?.open !== 1 && eb.solid && eb.z1 > feetZ + STEP_UP && eb.z0 < feetZ + height;
   }
 
-  /** Does a body (circle of radius r, feet at feetZ, given height) overlap anything solid: cells or edges? */
-  collidesCircle(x: number, y: number, r: number, feetZ: number, height: number) {
+  /**
+   * Test horizontal movement and optionally report the vertical space at a valid position.
+   * A step must fit under every ceiling touched by the circle, including adjacent cells.
+   */
+  collidesCircle(x: number, y: number, r: number, feetZ: number, height: number,
+    space?: { floor: number; ceiling: number }) {
     const x0 = Math.floor(x - r);
     const x1 = Math.floor(x + r);
     const y0 = Math.floor(y - r);
     const y1 = Math.floor(y + r);
     const r2 = r * r;
+    let floor = -Infinity;
+    let ceiling = Infinity;
     for (let cy = y0; cy <= y1; cy++)
       for (let cx = x0; cx <= x1; cx++) {
-        if (!this.isSolidAt(cx, cy, feetZ, height)) continue;
-        const px = x < cx ? cx : x > cx + 1 ? cx + 1 : x;
-        const py = y < cy ? cy : y > cy + 1 ? cy + 1 : y;
-        if ((x - px) ** 2 + (y - py) ** 2 < r2) return true;
+        const px = Math.max(cx, Math.min(x, cx + 1));
+        const py = Math.max(cy, Math.min(y, cy + 1));
+        if ((x - px) ** 2 + (y - py) ** 2 >= r2) continue;
+        if (!this.inBounds(cx, cy)) return true;
+        const i = this.idx(cx, cy);
+        const d = this.doorAt[i];
+        if (d >= 0 && this.doors[d].open < 0.85) return true;
+        floor = Math.max(floor, this.floorZ[i]);
+        ceiling = Math.min(ceiling, this.ceilZ[i]);
       }
     const EW = this.w + 1;
     for (let ey = Math.max(0, y0); ey <= Math.min(this.h, y1 + 1); ey++)
       for (let ex = Math.max(0, x0); ex <= Math.min(this.w, x1 + 1); ex++) {
         const i = ey * EW + ex;
-        // North edge: segment (ex, ey)-(ex+1, ey).
-        if (this.edgeBlocks(this.edgeN[i], feetZ, height)) {
-          const start = ex + (this.edgeBrushes[this.edgeN[i]].door?.open ?? 0);
-          const px = Math.max(start, Math.min(x, ex + 1));
-          const dy = Math.max(0, Math.abs(y - ey) - this.edgeBrushes[this.edgeN[i]].thickness / 2);
-          if ((x - px) ** 2 + dy ** 2 < r2) return true;
-        }
-        // West edge: segment (ex, ey)-(ex, ey+1).
-        if (this.edgeBlocks(this.edgeW[i], feetZ, height)) {
-          const start = ey + (this.edgeBrushes[this.edgeW[i]].door?.open ?? 0);
-          const py = Math.max(start, Math.min(y, ey + 1));
-          const dx = Math.max(0, Math.abs(x - ex) - this.edgeBrushes[this.edgeW[i]].thickness / 2);
-          if (dx ** 2 + (y - py) ** 2 < r2) return true;
+        for (let axis = 0; axis < 2; axis++) {
+          const index = axis === 0 ? this.edgeN[i] : this.edgeW[i];
+          if (index < 0) continue;
+          const edge = this.edgeBrushes[index];
+          if (!edge.solid || edge.door?.open === 1) continue;
+          // Distance along and across the remaining panel, including its exposed ends.
+          const along = axis === 0 ? x - ex : y - ey;
+          const across = axis === 0 ? y - ey : x - ex;
+          const end = Math.max(0, (edge.door?.open ?? 0) - along, along - 1);
+          const face = Math.max(0, Math.abs(across) - edge.thickness / 2);
+          if (end * end + face * face >= r2) continue;
+          if (edge.z0 >= feetZ + height) ceiling = Math.min(ceiling, edge.z0);
+          else floor = Math.max(floor, edge.z1);
         }
       }
+    if (floor > feetZ + STEP_UP || Math.max(feetZ, floor) + height > ceiling) return true;
+    if (space) {
+      space.floor = floor;
+      space.ceiling = ceiling;
+    }
     return false;
   }
 

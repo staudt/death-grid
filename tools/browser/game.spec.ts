@@ -11,6 +11,34 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => { throw error; });
 });
 
+test('a low .38 hit trips a nearby walker and a headshot finishes it after recovery', async ({ page }) => {
+  await page.goto('/?level=testbed');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  await page.keyboard.press('2');
+  await page.waitForFunction(() => window.game.weapons.hud().ammoType === '.38');
+  await page.evaluate(() => {
+    const { player, zombies } = window.game;
+    zombies.clear();
+    Object.assign(player, { x: 7.5, prevX: 7.5, y: 6.5, prevY: 6.5, angle: 0 });
+    zombies.spawn(8.95, 6.5);
+  });
+  await page.waitForFunction(() => window.game.zombies.zombies[0].state === 'chase');
+  await page.evaluate(() => {
+    const { player, view, zombies } = window.game;
+    const z = zombies.zombies[0];
+    player.pitch = (0.17 - player.eyeZ()) * view.F / (view.H * (z.x - player.x - z.radius));
+  });
+  await page.mouse.click(480, 270);
+  await page.waitForFunction(() => window.game.zombies.zombies[0].state === 'down');
+  expect(await page.evaluate(() => window.game.zombies.zombies[0].hp)).toBeCloseTo(38.4);
+  await page.waitForFunction(() => window.game.zombies.zombies[0].state === 'chase');
+  await page.evaluate(() => { window.game.player.pitch = 0; });
+  await page.mouse.click(480, 270);
+  await page.waitForFunction(() => !window.game.zombies.zombies[0].alive);
+  expect(await page.evaluate(() => window.game.zombies.zombies[0].hp)).toBeCloseTo(38.4 - 90);
+});
+
 test('slot 2 equips a six-shot revolver that fires once per press and reloads', async ({ page }) => {
   await page.goto('/?level=testbed');
   await page.getByRole('button', { name: 'Click to start' }).click();

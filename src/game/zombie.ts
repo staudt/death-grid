@@ -3,10 +3,10 @@ import { pickDirection, type LoadedAtlas, type WorldSprite } from '../render/spr
 import type { GameMap } from '../world/map';
 import { PLAYER_RADIUS } from './player';
 import type { FlowField } from './pathing';
-import type { Actor, GameContext, HitInfo } from './types';
+import type { Actor, GameContext, HitInfo, HitZone } from './types';
 
 export type ZombieKind = 'walker' | 'runner' | 'brute';
-export type ZombieState = 'spawning' | 'chase' | 'attack' | 'pain' | 'dead';
+export type ZombieState = 'spawning' | 'chase' | 'attack' | 'pain' | 'knockdown' | 'down' | 'getUp' | 'dead';
 
 interface KindDef {
   hp: number;
@@ -100,6 +100,9 @@ const REACH_SLACK = 0.2;
 /** Steer straight at the player when within this distance and in sight. */
 const DIRECT_DIST = 3;
 const PAIN_TIME = 0.3;
+const LEG_REEL_EXTRA = 0.2;
+const LEG_DROP_RANGE = 1.5;
+const DOWN_TIME = 0.65;
 /** Walk-cycle frames advanced per world unit travelled (at scale 1). */
 const FRAMES_PER_UNIT = 5;
 const SEP_RADIUS = 0.3;
@@ -137,6 +140,7 @@ export class Zombie implements Actor {
   private animPhase: number;
   private cooldown: number;
   private hitDealt = false;
+  private reelExtra = 0;
   private groanT: number;
   private hurtSfxT = 0;
   private los = false;
@@ -182,12 +186,29 @@ export class Zombie implements Actor {
 
   /* ---------------------------------- damage ---------------------------------- */
 
+  get hitHeight() {
+    return this.state === 'down' ? this.height * 0.35 : this.height;
+  }
+
+  hitZone(heightFraction: number): HitZone {
+    // A horizontal target has no reliable vertical head/leg split. Pellets
+    // from the blast that starts a fall still see the original upright pose.
+    if (this.state === 'down' || this.state === 'getUp' ||
+        (this.state === 'knockdown' && this.stateT > 0)) return 'body';
+    if (heightFraction > 0.78) return 'head';
+    return heightFraction < 0.36 ? 'legs' : 'body';
+  }
+
   hurt(dmg: number, hit: HitInfo): boolean {
     if (!this.alive) return false;
     const ctx = this.ctx;
+    const zone = this.hitZone(hit.z);
+    const legs = zone === 'legs';
     this.hp -= dmg;
     this.flash = 1;
-    const k = clamp(hit.force * KNOCK_SCALE * this.def.knockResist, 0, KNOCK_MAX);
+    // Give light hits a visible shove too. Keep the existing cap on heavy hits.
+    const shove = Math.min(1.4, dmg * 0.07) + (legs ? 1.6 : 0);
+    const k = clamp((hit.force * KNOCK_SCALE + shove) * this.def.knockResist, 0, KNOCK_MAX);
     this.kx += hit.dirX * k;
     this.ky += hit.dirY * k;
     const mag = Math.hypot(this.kx, this.ky);
@@ -197,29 +218,30 @@ export class Zombie implements Actor {
     }
 
     if (this.hp <= 0) {
-      this.die(hit);
+      this.die(hit, zone === 'head');
       return true;
     }
     if (this.hurtSfxT <= 0) {
       ctx.sfx.play('zombie_hurt', { x: this.x, y: this.y, pitch: this.def.pitch });
       this.hurtSfxT = 0.25;
     }
-    if (dmg >= this.def.painDmg && this.state !== 'spawning') {
-      this.state = 'pain';
-      this.stateT = 0;
-      this.hitDealt = true; // interrupted swing never lands
+    if (this.state === 'spawning' || this.state === 'knockdown' || this.state === 'down' || this.state === 'getUp') return false;
+    const closeLegHit = legs && Math.hypot(ctx.player.x - this.x, ctx.player.y - this.y) <= LEG_DROP_RANGE;
+    if (closeLegHit && this.kind !== 'brute') this.enter('knockdown');
+    else if (legs || dmg >= this.def.painDmg) {
+      if (this.state !== 'pain' || !legs) this.enter('pain');
+      if (legs) this.reelExtra = LEG_REEL_EXTRA;
     }
     return false;
   }
 
-  private die(hit: HitInfo) {
+  private die(hit: HitInfo, headshot: boolean) {
     const ctx = this.ctx;
     this.alive = false;
     this.state = 'dead';
     this.stateT = 0;
     this.deathT = 0;
     this.deathSeq = ++deathCounter;
-    const headshot = hit.z > 0.75;
     ctx.sfx.play('zombie_death', { x: this.x, y: this.y, pitch: this.def.pitch });
     // Shotgun-class impacts (big force) to the head: gib burst.
     const gib = headshot && hit.force >= 2;
@@ -257,10 +279,17 @@ export class Zombie implements Actor {
       case 'attack':
         this.updateAttack(dt);
         break;
+      case 'knockdown':
+      case 'down':
+      case 'getUp':
       case 'pain':
         this.vx = this.vy = 0;
         this.moveSpeed = 0;
-        if (this.stateT >= PAIN_TIME * (this.kind === 'brute' ? 0.6 : 1)) this.enter('chase');
+        if (this.state === 'knockdown') {
+          if (this.stateT >= 0.33) this.enter('down');
+        } else if (this.state === 'down') {
+          if (this.stateT >= DOWN_TIME) this.enter('getUp');
+        } else if (this.stateT >= PAIN_TIME * (this.kind === 'brute' ? 0.6 : 1) + this.reelExtra) this.enter('chase');
         break;
     }
 
@@ -302,6 +331,7 @@ export class Zombie implements Actor {
   }
 
   private enter(s: ZombieState) {
+    this.reelExtra = 0;
     this.state = s;
     this.stateT = 0;
     this.hitDealt = false;
@@ -487,6 +517,13 @@ export class Zombie implements Actor {
       return set[clamp(Math.floor(i), 0, set.length - 1)];
     };
     switch (this.state) {
+      case 'knockdown':
+      case 'down':
+      case 'getUp': {
+        // Legacy sheets only have a fall. Reverse that strip to get back up.
+        const phase = this.state === 'down' ? 1 : this.state === 'getUp' ? 1 - this.stateT / PAIN_TIME : this.stateT / 0.33;
+        return pick('death', phase * (at.anims.death.frames[0].length - 1), 0);
+      }
       case 'dead': {
         const anim = at.anims.death;
         this.flipX = this.deathFlip;

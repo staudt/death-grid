@@ -8,6 +8,9 @@ import { GameMap, type LevelData } from '../world/map';
 import { FlowField } from './pathing';
 import type { GameContext } from './types';
 import { Zombie } from './zombie';
+import type { Input } from '../input/input';
+import { Player } from './player';
+import { Weapons } from './weapons';
 import { ZombieManager } from './zombies';
 
 /** Minimal GameMap stand-in built from ASCII rows: '#' wall, 'D' closed door, 'L' locked door. */
@@ -209,7 +212,7 @@ function mockCtx(rows: string[], px: number, py: number) {
   const map = makeMap(rows);
   const ctx = {
     map: map as unknown as GameMap,
-    player: { x: px, y: py, health: 100, eyeZ: () => 0.6 },
+    player: Object.assign(new Player(), { x: px, y: py }),
     time: 0,
     rng: makeRng(7),
     atlases: new Map([['zombie', mockAtlas()]]),
@@ -218,6 +221,7 @@ function mockCtx(rows: string[], px: number, py: number) {
     sfx: { play: vi.fn(), setListener: vi.fn(), setAmbience: vi.fn(), setVolume: vi.fn(), unlock: vi.fn() },
     hud: {},
     damagePlayer: vi.fn(),
+    addLight: vi.fn(),
     onKill: vi.fn(),
   };
   return { ctx: ctx as unknown as GameContext, raw: ctx, map };
@@ -232,6 +236,67 @@ function run(mgr: ZombieManager, ctx: { time: number }, secs: number, dt = 1 / 6
 
 describe('Zombie FSM', () => {
   const room = ['###########', '#.........#', '#.........#', '#.........#', '###########'];
+
+  function revolverHit(height: number, distance = 2, kind: 'walker' | 'brute' = 'walker') {
+    const { ctx, raw } = mockCtx(room, 7.5, 6.5);
+    raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
+    const hitMarker = vi.fn();
+    Object.assign(raw, { shake: vi.fn(), kick: vi.fn(), hud: { hitMarker } });
+    const mgr = new ZombieManager(ctx);
+    const z = mgr.spawn(7.5 + distance, 6.5, kind);
+    run(mgr, raw, 0.62);
+    z.x = 7.5 + distance;
+    const gun = new Weapons(ctx);
+    const tap = (action: string) => gun.update(1 / 60, {
+      pressed: (key: string) => key === action, isDown: () => false,
+    } as unknown as Input);
+    tap('slot2');
+    for (let i = 0; i < 36; i++) tap('');
+    // Aim at the cylinder's near surface using the default 640x360 projection.
+    raw.player.pitch = (z.z + height * z.height - raw.player.eyeZ()) * 320 / (360 * (distance - z.radius));
+    expect(Math.abs(raw.player.pitch)).toBeLessThan(0.45);
+    tap('fire');
+    return { mgr, raw, z, hitMarker };
+  }
+
+  it('uses the same head cutoff for .38 damage, feedback and kill credit', () => {
+    const head = revolverHit(0.86);
+    expect(head.z.hp).toBeCloseTo(60 - 90);
+    expect(head.hitMarker).toHaveBeenCalledWith(true, true);
+    expect(head.raw.onKill).toHaveBeenCalledWith(head.z, true);
+    expect(head.raw.sfx.play).toHaveBeenCalledWith('headshot', expect.anything());
+    const torso = revolverHit(0.765);
+    expect(torso.z.hp).toBeCloseTo(60 - 36);
+    expect(torso.hitMarker).toHaveBeenCalledWith(false, false);
+    torso.z.hurt(30, { z: 0.765, force: 1, dirX: 1, dirY: 0 });
+    expect(torso.raw.onKill).toHaveBeenCalledWith(torso.z, false);
+  });
+
+  it('trades leg damage for a longer interruption and more displacement', () => {
+    const legs = revolverHit(0.26);
+    const chest = revolverHit(0.55);
+    expect(legs.z.hp).toBeCloseTo(60 - 21.6);
+    for (const shot of [legs, chest]) run(shot.mgr, shot.raw, 0.36);
+    expect(legs.z.x).toBeGreaterThan(chest.z.x);
+    expect(legs.z.state).toBe('pain');
+    expect(chest.z.state).toBe('chase');
+    run(legs.mgr, legs.raw, 0.2);
+    expect(legs.z.state).toBe('chase');
+  });
+
+  it('drops light targets at close range without restarting a fall on follow-up hits', () => {
+    const { mgr, raw, z } = revolverHit(0.26, 1.5);
+    expect(z.state).toBe('knockdown');
+    run(mgr, raw, 0.4);
+    expect(z.state).toBe('down');
+    expect(z.hitZone(0.2)).toBe('body');
+    z.hurt(30, { z: 0.2, force: 1, dirX: 1, dirY: 0 });
+    expect(z.state).toBe('down');
+    run(mgr, raw, 1);
+    expect(z.state).toBe('chase');
+    expect(revolverHit(0.26, 1.51).z.state).toBe('pain');
+    expect(revolverHit(0.26, 1.3, 'brute').z.state).toBe('pain');
+  });
 
   it('spawns, chases, attacks, damages the player once per swing, and returns to chase', () => {
     const { ctx, raw } = mockCtx(room, 8.5, 2.5);

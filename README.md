@@ -74,6 +74,8 @@ Open `/?level=testbed` to explore without waves. The sliding door sits beside th
 | Draw .38 revolver | 2 (six rounds, unlimited reserve) |
 | Pause | Esc |
 
+Aim for the head for extra damage. The .38 deals 90 damage up close on a headshot and 36 on a body hit. Leg hits deal 60% damage but push enemies back harder and extend their stagger. Within 1.5 tiles, a leg hit knocks lighter enemies down. Brutes stay on their feet against a single leg shot.
+
 ## Art pipeline
 
 1. Put sprite sheets in `assets/`.

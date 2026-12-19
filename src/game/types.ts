@@ -9,8 +9,10 @@ import type { Player } from './player';
  * they talk through GameContext so they can be developed (and replaced) independently.
  */
 
+export type HitZone = 'head' | 'body' | 'legs';
+
 export interface HitInfo {
-  /** Hit height above floor (0..~1) — > 0.75 on a zombie counts as a headshot. */
+  /** Height relative to the actor's feet, as a fraction of standing height. */
   z: number;
   /** Knockback impulse along (dirX, dirY). */
   force: number;
@@ -28,6 +30,10 @@ export interface Actor {
   z?: number;
   /** Height in world units (zombie ≈ 0.95). */
   height: number;
+  /** Current target height when a pose is lower than the full movement collider. */
+  readonly hitHeight?: number;
+  /** Classify a hit using the current pose. Non-anatomical targets take body damage. */
+  hitZone?(heightFraction: number): HitZone;
   alive: boolean;
   /** Returns true if this hit killed it. */
   hurt(dmg: number, hit: HitInfo): boolean;

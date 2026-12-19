@@ -20,11 +20,13 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
-| A Art pipeline & polish | In progress | Six-shot .38 revolver playable in slot 2 |
+| A Art pipeline & polish | In progress | Six-shot .38, headshot bonuses and leg-shot reactions playable |
 
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Hit zones.** Shots above 78% of standing height use the same headshot cutoff for damage, feedback and scoring. The .38 deals 2.5x head damage. Other guns retain their existing bonuses. Below 36%, leg hits deal 60% damage, add shove and extend a reel by 0.2 seconds. At 1.5 tiles or closer they drop non-brutes. A fallen enemy takes body damage until upright. Brutes resist leg knockdowns.
 
 **The .38 revolver replaces the pistol in slot 2.** Press 2 to draw it, right-click to aim and R to reload. The rear notch and red post align at screen center. Reloading raises the cylinder and brings the weapon 20% closer in the view. Six rounds, unlimited reserve, 36 base damage and 0.34 seconds between shots. The 1.5-second [speedloader reload](../assets/concept/revolver-action.gif) seats all six together. Switching before that point preserves the old count. Switching after it keeps the refill. Preview in `/tools/weapon-preview.html#weapon=revolver` or step through the atlas in `/tools/sprites/preview.html`. Rebuild with `npx tsx tools/sprites/revolver.ts`.
 

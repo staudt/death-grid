@@ -28,6 +28,7 @@ export interface WeaponDef {
   reserveMax: number;
   /** Damage per pellet at point-blank. */
   damage: number;
+  headMultiplier?: number;
   pellets: number;
   /** Half-angle of the hip-fire cone (radians). */
   spread: number;
@@ -92,6 +93,7 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
     magSize: 6,
     reserveMax: -1,
     damage: 36,
+    headMultiplier: 2.5,
     pellets: 1,
     spread: 0.005,
     adsSpreadMul: 0.35,
@@ -256,7 +258,7 @@ export function tracePellet(
     const t = rayCircle(ox, oy, dx, dy, a.x, a.y, a.radius);
     if (t === null || t >= bestT) continue;
     const z = eyeZ + slope * t - (a.z ?? 0);
-    if (z < 0 || z > a.height) continue;
+    if (z < 0 || z > (a.hitHeight ?? a.height)) continue;
     best = a;
     bestT = t;
     bestZ = z;
@@ -572,7 +574,6 @@ export interface WeaponHud {
   weapons: { slot: number; name: string; owned: boolean; active: boolean }[];
 }
 
-const HEAD_Z = 0.78;
 const START_SHELLS = 24;
 const GIVE_RESERVE: Record<string, number> = { smg: 90, shotgun: 12, pistol: 0 };
 
@@ -831,9 +832,11 @@ export class Weapons {
       if (r.kind === 'actor' && r.actor) {
         const a = r.actor;
         const zf = r.z / a.height;
-        const head = zf > HEAD_Z;
+        const zone = a.hitZone?.(zf) ?? 'body';
+        const head = zone === 'head';
         const fall = damageFalloff(r.t, def.range, def.falloff.start, def.falloff.min);
-        const dmg = def.damage * fall * (head ? 2 : 1);
+        const headBonus = def.headMultiplier ?? 2;
+        const dmg = def.damage * fall * (head ? headBonus : zone === 'legs' ? 0.6 : 1);
         const killed = a.hurt(dmg, { z: zf, force: def.force * fall, dirX: dx, dirY: dy });
         anyHit = true;
         anyKill ||= killed;

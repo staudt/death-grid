@@ -2,7 +2,7 @@
   "version": 2,
   "name": "Testbed",
   "mode": "explore",
-  "objective": "Renderer test: heights and edges",
+  "objective": "Use the striped switch in the southeast corner",
   "rows": [
     "################",
     "#..............#",
@@ -48,6 +48,8 @@
     "Z": { "entity": { "type": "zombie_spawn" } }
   },
   "edgeBrushes": {
+    "W": { "tex": "brick_dark" },
+    "S": { "tex": "hazard_stripe" },
     "D": { "tex": "door_safe", "door": {} },
     "r": { "tex": "metal_shutter", "z0": 0, "z1": 0.4 },
     "f": { "tex": "chainlink_fence", "z0": 0, "z1": 1.3, "cutout": true },
@@ -56,6 +58,9 @@
   },
   "edges": [
     { "x": 7, "y": 10, "side": "w", "brush": "D" },
+    { "x": 14, "y": 10, "side": "n", "brush": "D" },
+    { "x": 14, "y": 10, "side": "w", "brush": "W" },
+    { "x": 13, "y": 10, "side": "n", "brush": "S", "opens": "14,10n" },
     { "x": 9, "y": 6, "side": "n", "brush": "r" },
     { "x": 10, "y": 6, "side": "n", "brush": "r" },
     { "x": 11, "y": 6, "side": "n", "brush": "r" },

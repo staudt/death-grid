@@ -42,3 +42,29 @@ test('explore the testbed and walk through a sliding door', async ({ page }) => 
   await page.keyboard.up('w');
   expect(await page.evaluate(() => !!window.game.waves)).toBe(false);
 });
+
+test('a switch opens its door until restart', async ({ page }) => {
+  await page.goto('/?level=testbed');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  const face = (x: number) => page.evaluate(x => {
+    Object.assign(window.game.player, { x, prevX: x, y: 9.4, prevY: 9.4, angle: Math.PI / 2 });
+  }, x);
+  const hud = page.locator('.dg-hud');
+  await face(14.5);
+  await expect(hud).toContainText(/Find the switch/i);
+  await page.keyboard.press('e');
+  await face(13.5);
+  await expect(hud).toContainText(/Activate switch/i);
+  expect(await page.evaluate(() => window.game.map.doors[1])).toMatchObject({ locked: true, open: 0, dir: 0 });
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => window.game.map.doors[1].open === 1);
+  await page.keyboard.press('e');
+  await expect(hud).toContainText(/Switch activated/i);
+  await page.evaluate(() => window.game.map.updateDoors(10));
+  expect(await page.evaluate(() => window.game.map.doors[1].dir)).toBe(0);
+  await page.evaluate(() => document.exitPointerLock());
+  await page.getByRole('button', { name: 'Restart' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  expect(await page.evaluate(() => window.game.map.doors[1])).toMatchObject({ locked: true, open: 0 });
+});

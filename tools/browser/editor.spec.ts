@@ -100,3 +100,16 @@ test('preview, draw and erase shared borders without affecting adjacent cells', 
   await page.locator('#grid').press('Escape');
   await expect(page.locator('#select')).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('edit a switch from either side of the wall', async ({ page }) => {
+  await page.goto('/tools/editor.html?level=testbed');
+  await expect(page.locator('h1')).toHaveText('Cell 7, 6');
+  const grid = page.locator('#grid');
+  for (let i = 0; i < 6; i++) await grid.press('ArrowRight');
+  for (let i = 0; i < 3; i++) await grid.press('ArrowDown');
+  const south = page.getByLabel('South switch target');
+  await expect(south).toHaveValue('14,10n');
+  await south.selectOption('7,10w');
+  await grid.press('ArrowDown');
+  await expect(page.getByLabel('North switch target')).toHaveValue('7,10w');
+});

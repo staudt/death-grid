@@ -69,6 +69,29 @@ it('reports malformed border heights without throwing during startup validation'
   expect(validateLevel(level, 'spawn')).toEqual(['floorZ row 0: bad height char "!"']);
 });
 
+it('validates edges linked by opens', () => {
+  const level = room();
+  level.edgeBrushes = {
+    ...(level.edgeBrushes ?? {}),
+    s: { tex: 'w', door: {} },
+    wall: { tex: 'w', solid: true },
+  };
+  level.edges = [
+    { x: 1, y: 2, side: 'n', brush: 'wall', opens: '2,2n' },
+    { x: 2, y: 2, side: 'n', brush: 's' },
+  ];
+  expect(validateLevel(level, 'spawn')).toEqual([]);
+
+  level.edges[0].opens = '3,3w';
+  expect(validateLevel(level, 'spawn')).toEqual([
+    'Switch 1,2n needs an unkeyed, unlocked edge door at 3,3w',
+  ]);
+
+  level.edges[0].opens = '2,2n';
+  level.edgeBrushes.wall.solid = false;
+  expect(validateLevel(level, 'spawn')).toEqual(['Switch 1,2n requires a solid wall']);
+});
+
 function roomMap(mut?: (l: LevelDataV2) => void) {
   const level = room();
   mut?.(level);

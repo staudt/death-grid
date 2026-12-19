@@ -3,6 +3,7 @@ import type { TextureBank } from '../render/texture';
 import {
   DEFAULT_CEIL_Z,
   decodeHeight,
+  edgeId,
   wallThickness,
   toV2,
   type EntityDef,
@@ -24,6 +25,7 @@ export const CROUCH_HEIGHT = 0.5;
 /* ---------------- Runtime map ---------------- */
 
 export interface Door {
+  switched?: boolean;
   edgeSlot?: number;
   cx: number;
   cy: number;
@@ -86,6 +88,7 @@ export class GameMap {
   readonly ceil: Uint16Array;
   /** Door index per cell or -1. */
   readonly doorAt: Int16Array;
+  readonly switches = new Map<number, Door>();
   readonly doors: Door[] = [];
   /** Edge brush index per edge or -1. Both arrays are (w+1)*(h+1), index ey*(w+1)+ex. */
   readonly edgeN: Int16Array;
@@ -203,6 +206,7 @@ export class GameMap {
         reachThrough: eb.reachThrough ?? false,
       });
     }
+    const targets = new Map<string, Door>();
     for (const e of data.edges ?? []) {
       let bi = brushIndex.get(e.brush);
       if (bi === undefined) throw new Error(`Unknown edge brush "${e.brush}"`);
@@ -215,13 +219,23 @@ export class GameMap {
           tex: brush.tex, key: spec.key, locked: spec.locked ?? false, open: 0, dir: 0, hold: 0,
         };
         this.doors.push(door);
+        if (!door.locked && !door.key) targets.set(edgeId(e), door);
         // Only dynamic edges need a private brush.
         bi = this.edgeBrushes.push({ ...brush, door }) - 1;
       }
       (e.side === 'n' ? this.edgeN : this.edgeW)[e.y * (this.w + 1) + e.x] = bi;
     }
 
-    for (const { x, y, side } of data.edges ?? []) this.indexSlab(this.edgeSlot(x, y, side));
+    // Resolve links after all doors exist so placement order doesn't matter.
+    for (const e of data.edges ?? []) {
+      const slot = this.edgeSlot(e.x, e.y, e.side);
+      this.indexSlab(slot);
+      if (!e.opens) continue;
+      const door = targets.get(e.opens);
+      if (!door || !this.edgeBrushes[this.edgeAtSlot(slot)].thickness) continue;
+      door.switched = door.locked = true;
+      this.switches.set(slot, door);
+    }
 
     this.hasSky = anySky && this.skyTex !== 0;
     for (const e of data.entities) this.entities.push(e.z !== undefined ? e : { ...e, z: this.floorAt(e.x, e.y) });
@@ -541,7 +555,7 @@ export class GameMap {
         let nearest = maxDist;
         let slot = -1;
         for (const slab of slabs) {
-          if (!slab.brush.blocksSight) continue;
+          if (!slab.brush.blocksSight && !(targetDoors && this.switches.has(slab.slot))) continue;
           const t = slab.hitDistance(x0, y0, z0, dx, dy, slope);
           if (t < nearest && t <= tEnd && t >= t0 - 1e-8) {
             const z = z0 + slope * t;
@@ -664,7 +678,7 @@ export class GameMap {
           d.dir = 0;
           d.hold = 4;
         } else if (d.open <= 0 && d.dir < 0) d.dir = 0;
-      } else if (d.open >= 1) {
+      } else if (d.open >= 1 && !d.switched) {
         d.hold -= dt;
         if (d.hold <= 0) d.dir = -1;
       }

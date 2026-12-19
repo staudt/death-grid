@@ -233,8 +233,14 @@ export class Game {
   }
 
   private tryUse() {
-    const d = this.doorInFront();
-    if (!d) return;
+    const target = this.useTarget();
+    if (!target) return;
+    const d = target.door;
+    if (d.switched) {
+      if (!target.isSwitch || !d.locked) return;
+      d.locked = false;
+      this.hud.feed('DOOR OPENED');
+    }
     if (d.locked && !(d.key && this.player.keys.has(d.key))) {
       this.hud.feed(`NEED ${d.key?.toUpperCase() ?? ''} KEY`);
       this.sfx.play('dry_fire');
@@ -247,14 +253,19 @@ export class Game {
     });
   }
 
-  private doorHint(d: Door) {
+  private doorHint({ door: d, isSwitch }: { door: Door; isSwitch: boolean }) {
+    if (isSwitch) return d.locked ? '[E] Activate switch' : 'Switch activated';
+    if (d.switched) return d.locked ? 'Find the switch' : undefined;
     if (d.locked && !(d.key && this.player.keys.has(d.key))) return `[E] Locked (${d.key ?? '?'} key)`;
     return d.open >= 1 || d.dir > 0 ? '[E] Close door' : '[E] Open door';
   }
 
-  private doorInFront() {
+  private useTarget() {
     const p = this.player;
-    return this.map.doorInRay(p.x, p.y, p.eyeZ(), Math.cos(p.angle), Math.sin(p.angle), 1.1);
+    const door = this.map.doorInRay(p.x, p.y, p.eyeZ(), Math.cos(p.angle), Math.sin(p.angle), 1.1);
+    if (door) return { door, isSwitch: false };
+    const linked = this.map.switches.get(this.map.hit.edge);
+    if (linked) return { door: linked, isSwitch: true };
   }
 
   private damagePlayer(dmg: number, fx: number, fy: number) {
@@ -437,7 +448,7 @@ export class Game {
   private updateHud(dt: number) {
     const p = this.player;
     const w = this.weapons.hud();
-    const door = this.doorInFront();
+    const door = this.useTarget();
     const state: HudState = {
       health: Math.ceil(p.health),
       armor: Math.ceil(p.armor),

@@ -1,7 +1,7 @@
 import { pack } from '../src/content';
 import { createBank } from '../src/content/catalog';
 import { applyTextureOverrides } from '../src/assets/overrides';
-import { HEIGHT_STEP, toV2, type LevelDataV2 } from '../src/world/levelFormat';
+import { edgeId, HEIGHT_STEP, toV2, type LevelDataV2 } from '../src/world/levelFormat';
 import { GameMap } from '../src/world/map';
 import { drawGrid, type GridView } from './editorGrid';
 
@@ -233,7 +233,27 @@ function inspect() {
     if (!edge) continue;
     heading(details, side + ' edge');
     material(edge.door ? 'Door' : 'Texture', edge.tex);
-    if (edge.thickness) add('Thickness', String(edge.thickness));
+    if (edge.thickness) {
+      add('Thickness', String(edge.thickness));
+      const edges = draft.current.edges ?? [];
+      const index = edges.findIndex(e => map.edgeSlot(e.x, e.y, e.side) === slot);
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', side + ' switch target');
+      select.add(new Option('No switch', ''));
+      for (const e of edges) {
+        const door = draft.current.edgeBrushes?.[e.brush]?.door;
+        if (door && !door.locked && !door.key) select.add(new Option('Open ' + edgeId(e), edgeId(e)));
+      }
+      const target = edges[index]?.opens;
+      if (target && ![...select.options].some(o => o.value === target)) select.add(new Option('Missing ' + target, target));
+      select.value = target ?? '';
+      select.onchange = () => edit(level => {
+        const source = level.edges![index];
+        if (select.value) source.opens = select.value;
+        else delete source.opens;
+      });
+      details.append(select);
+    }
     add('Bottom / top', height(edge.z0) + ' / ' + height(edge.z1));
     add('Blocks', [edge.solid && 'movement', edge.blocksSight && 'sight & shots'].filter(Boolean).join(', ') || 'Nothing');
     if (edge.breakable) add('Breakable', 'Yes');

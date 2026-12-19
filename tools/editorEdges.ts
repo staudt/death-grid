@@ -79,7 +79,10 @@ export function applyBorders(level: LevelDataV2, map: GameMap, run: Border[], pr
   }
   // Preserve file order so painting the same material twice is a no-op.
   for (const e of edges) {
-    if (pending.delete(slot(e))) e.brush = placed(e).brush;
+    if (!pending.delete(slot(e))) continue;
+    const brush = placed(e).brush;
+    if (brush !== e.brush) delete e.opens;
+    e.brush = brush;
   }
   for (const e of pending.values()) edges.push(placed(e));
   level.edges = edges;

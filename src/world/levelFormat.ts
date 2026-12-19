@@ -89,7 +89,13 @@ export function wallThickness(b: EdgeBrushDef) {
   return Math.min(0.5, Math.max(0, b.thickness ?? 0.12));
 }
 
+export function edgeId(e: EdgeDef) {
+  return e.x + ',' + e.y + e.side;
+}
+
 export interface EdgeDef {
+  /** Switch target, encoded as the door's canonical edge ID (e.g. 14,10n). */
+  opens?: string;
   /** Cell that owns the edge. */
   x: number;
   y: number;
@@ -247,7 +253,16 @@ export function validateLevel(level: LevelDataV2, spawnType: string): string[] {
       if (fz < 1 && !b.door) errors.push(`Border cell ${x},${y} is open`);
     }
 
-  for (const e of level.edges ?? []) {
+  const edges = level.edges ?? [];
+  const byId = new Map(edges.map(e => [edgeId(e), e]));
+  for (const e of edges) {
+    if (e.opens !== undefined) {
+      const source = level.edgeBrushes?.[e.brush];
+      const target = byId.get(e.opens);
+      const door = target && level.edgeBrushes?.[target.brush]?.door;
+      if (!source || !wallThickness(source)) errors.push('Switch ' + edgeId(e) + ' requires a solid wall');
+      if (!door || door.locked || door.key) errors.push('Switch ' + edgeId(e) + ' needs an unkeyed, unlocked edge door at ' + e.opens);
+    }
     if (!level.edgeBrushes?.[e.brush]) errors.push(`Edge ${e.x},${e.y}${e.side}: no edge brush "${e.brush}"`);
     if (e.x < 0 || e.y < 0 || e.x > w || e.y > h) errors.push(`Edge ${e.x},${e.y}${e.side} is outside the map`);
   }

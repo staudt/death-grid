@@ -16,7 +16,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
 | L5 Editor | Done | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
-| F2 Triggers & lifts | Backlog | Tagged cells and edges driving events, lifts and secrets |
+| F2 Triggers & lifts | In progress | Tagged cells and edges driving events, lifts and secrets |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
@@ -30,9 +30,9 @@ L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md]
 
 Browser coverage in `tools/browser/authoring.spec.ts` exercises the create, edit, save, reload and play workflow and checks a testbed round trip. Live preview uses static frames and steady lighting. Check moving effects and gameplay in Playtest.
 
-**Recommended next step (F2.1, not started)**
+**F2.1 complete. Next up is F2.2.**
 
-1. Build a small testbed puzzle using existing assets. Let the player press E at a switch to open a linked door. Support level JSON and editor authoring, preserve older levels and verify that restarting resets the puzzle.
+1. F2.1 added a one-shot switch in the southeast corner of testbed. Press E at the striped wall to open the adjacent door until restart. The editor inspector links solid edge walls to sliding doors using the optional v2 placement field `opens`. Browser tests cover editing from both sides, activation and restart.
 2. Add entry triggers, scripted encounters and a simple objective or exit as needed for a playable route. Keep the default test suite fast.
 3. Develop the game concept alongside this work. Prototype a Brazilian favela setting with possessed enemies using placeholder art. Test stairs, alleys and rooftop routes early. Each tile has one floor and ceiling pair, so a playable passage under a walkable roof needs special consideration.
 

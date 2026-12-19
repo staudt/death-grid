@@ -26,19 +26,28 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 ## Where we left off
 
+**Next session: explore concept art for Dead Grid.** The user asked about generating art next. We discussed the following proposal. No concepts have been generated and the visual direction is still open.
+
+1. Start with a few distinct first-person concepts for a Brazilian favela at night. Use the same view down a narrow alley toward stairs and rooftops so the player can compare lighting, texture detail and enemy silhouettes. Try gritty retro FPS pixel art, exposed brick, overhead wiring, rooftop water tanks, warm streetlights, cold moonlight and a visibly possessed enemy. Keep the route readable at game resolution. Use `/?level=rooftops` for gameplay scale and the current HUD.
+2. Review the concepts with the user before choosing a style. In parallel, prototype alley, stair and rooftop traversal with placeholders. Each tile has one floor and ceiling pair, so avoid assuming a playable passage can run under a walkable roof.
+3. Once the direction is chosen, write a short art guide and check [ART_SPEC.md](ART_SPEC.md) before producing seamless environment textures, props, a possessed enemy sprite sheet and a possible weapon reskin. Aim for a 10-15 minute playable slice using encounters, switches and exits.
+
+**Last verified build** was `06ab59b` on main. All 141 fast tests, 13 browser tests and the production build passed. Both collision fixes were also verified in-game. Use Node 22.12+ in the 22.x series. The default shell had 22.4.1, so the last session used cached Node 22.24.0. The user prefers smaller models for delegated work when quality permits.
+
+**Existing gameplay and tools**
+
 L1 through L4.5, C1 and T1 are complete. Shared instructions live in [AGENTS.md](../AGENTS.md). L5 is complete. Open `/tools/editor.html?level=testbed` on the local Vite server. The editor supports new rooms, brushes, cell heights, edges, objects, lights, navigation checks, a live 3D view, project saves and isolated draft playtests. See [README](../README.md) for controls.
 
 Browser coverage in `tools/browser/authoring.spec.ts` exercises the create, edit, save, reload and play workflow and checks a testbed round trip. Live preview uses static frames and steady lighting. Check moving effects and gameplay in Playtest.
 
 Testbed collision follow-up: player landings now use the same circular footprint as horizontal movement. Regression tests cover jumping onto a railing, clearing a pit rim and grazing a wall end. A one-unit pit still requires a designed way out.
 
-**F2.2 complete. Next up is the setting and gameplay prototype.**
+**F2.1 and F2.2 are complete.**
 
 1. F2.1 added a one-shot switch in the southeast corner of testbed. Press E at the striped wall to open the adjacent door until restart. The editor inspector links solid edge walls to sliding doors using the optional v2 placement field `opens`. Browser tests cover editing from both sides, activation and restart.
 2. F2.2 added Rooftop Escape at `/?level=rooftops`. Enter the courtyard, clear two walkers, climb the stairs, use the striped switch and cross the exit. Explore levels support one-shot encounter groups and exits through Objects in the editor. See [README](../README.md) for JSON fields and rules. The alley and testbed remain separate. Fast checks cover grouped triggers and exit gating. Browser tests cover authoring, victory and restart.
-3. Develop the game concept alongside this work. Prototype a Brazilian favela setting with possessed enemies using placeholder art. Test stairs, alleys and rooftop routes early. Each tile has one floor and ceiling pair, so a playable passage under a walkable roof needs special consideration.
 
-Use the prototype to decide which engine features matter before producing an art guide and the first assets for a 10–15 minute playable slice. Defer lifts, advanced lighting, transparent glass, decals, checkpoints and C2 until gameplay calls for them.
+Defer lifts, advanced lighting, transparent glass, decals, checkpoints and C2 until gameplay calls for them.
 
 **Integration checks**
 

@@ -217,16 +217,76 @@ const SYNTH: Record<SfxName, Spec> = {
   },
 
   pistol_fire: {
+    variants: 3,
+    make: (sr, r, variant) => {
+      const body = osc(sr, 'sine');
+      const crack = new Biquad().set('hp', sr, 1750 + variant * 170, 0.7);
+      const blast = new Biquad();
+      const slap = new Biquad().set('bp', sr, 820, 0.7);
+      return gen(sr, 0.23, (t) => {
+        const noise = r.sym();
+        const snap = crack.process(noise) * Math.exp(-t / 0.004);
+        const pressure = blast.set('lp', sr, 370 + 2400 * Math.exp(-t / 0.009), 0.8)
+          .process(noise) * Math.exp(-t / 0.021);
+        const punch = body(120 + 95 * Math.exp(-t / 0.016)) * Math.exp(-t / 0.022);
+        const delay = Math.max(0, t - 0.039);
+        const echo = slap.process(r.sym()) * ss(delay / 0.003) * Math.exp(-delay / 0.027);
+        return Math.tanh(2.1 * snap + 1.4 * pressure + 0.74 * punch + 0.33 * echo);
+      });
+    },
+  },
+
+  revolver_open: {
     variants: 1,
     make: (sr, r) => {
-      const body = osc(sr, 'sine');
-      const crack = new Biquad();
-      const tail = new Biquad();
-      return gen(sr, 0.25, (t) => {
-        const c = crack.set('bp', sr, 1800, 1).process(r.sym()) * Math.exp(-t / 0.012);
-        const b = body(90 + 130 * Math.exp(-t / 0.03)) * Math.exp(-t / 0.04) * 0.7;
-        const tl = tail.set('lp', sr, 800 + 1800 * Math.exp(-t / 0.05), 0.7).process(r.sym()) * Math.exp(-t / 0.05) * 0.4;
-        return Math.tanh((c + b + tl) * 1.6);
+      const latch = new Biquad().set('bp', sr, 2950, 1.5);
+      const hinge = new Biquad().set('bp', sr, 1150, 2);
+      return gen(sr, 0.13, (t) => {
+        const noise = r.sym();
+        const release = latch.process(noise) * Math.exp(-t / 0.004);
+        const swing = Math.max(0, t - 0.031);
+        const stop = Math.max(0, t - 0.054);
+        const scrape = hinge.process(noise) * ss(swing / 0.005) * Math.exp(-swing / 0.012);
+        const clink = Math.sin(TAU * 1490 * stop) * Math.exp(-stop / 0.013);
+        return release + 0.8 * scrape + 0.56 * clink;
+      });
+    },
+  },
+
+  revolver_load: {
+    variants: 1,
+    make: (sr, r) => {
+      const brass = new Biquad().set('bp', sr, 4100, 2.2);
+      const lock = new Biquad().set('bp', sr, 2200, 1.5);
+      const contacts = [0, 0.007, 0.013, 0.016, 0.025, 0.03];
+      return gen(sr, 0.14, (t) => {
+        const noise = r.sym();
+        let rattle = 0;
+        for (let i = 0; i < contacts.length; i++) {
+          const dt = t - contacts[i];
+          if (dt >= 0) {
+            rattle += (0.25 + 0.17 * Math.sin(TAU * (3050 + i * 240) * dt)) * Math.exp(-dt / 0.006);
+          }
+        }
+        const release = Math.max(0, t - 0.062);
+        const click = lock.process(noise) * ss(release / 0.001) * Math.exp(-release / 0.006);
+        return brass.process(noise) * rattle + 0.64 * click;
+      });
+    },
+  },
+
+  revolver_close: {
+    variants: 1,
+    make: (sr, r) => {
+      const strike = new Biquad().set('bp', sr, 1950, 1.1);
+      const latch = new Biquad().set('bp', sr, 3450, 2);
+      return gen(sr, 0.1, (t) => {
+        const noise = r.sym();
+        const clack = strike.process(noise) * Math.exp(-t / 0.007);
+        const frame = Math.sin(TAU * 560 * t) * Math.exp(-t / 0.011);
+        const bounce = Math.max(0, t - 0.012);
+        const lock = latch.process(noise) * ss(bounce / 0.001) * Math.exp(-bounce / 0.003);
+        return clack + 0.48 * frame + 0.52 * lock;
       });
     },
   },

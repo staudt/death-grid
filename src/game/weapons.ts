@@ -12,7 +12,7 @@ import type { Actor, GameContext, SfxName } from './types';
  * Data
  * ------------------------------------------------------------------------------------------ */
 
-export type ReloadStyle = 'mag' | 'shell';
+export type ReloadStyle = 'mag' | 'shell' | 'speedloader';
 
 /** Logical animation slots; `WeaponDef.anims` maps them to atlas anim names. */
 export type AnimKey = 'idle' | 'fire' | 'pump' | 'reloadStart' | 'reloadInsert' | 'reloadEnd' | 'reload' | 'switchIn' | 'switchOut';
@@ -63,7 +63,7 @@ export interface WeaponDef {
     reload: number;
     switchIn: number;
     switchOut: number;
-    /** Fraction of a reload_insert cycle at which the shell actually goes in. */
+    /** Fraction of a shell insert or speedloader reload at which ammo is seated. */
     insertAt: number;
   };
   sfx: { fire: SfxName; pump?: SfxName; insert?: SfxName; dry: SfxName; switch: SfxName; reloadStart?: SfxName; reloadDone?: SfxName };
@@ -73,7 +73,7 @@ export interface WeaponDef {
    * reloadLift/reloadShift: while reloading the gun is raised by reloadLift * H and pulled left by
    * reloadShift * H, so the loading hands are on screen and the reload reads clearly.
    */
-  view: { x: number; y: number; scale: number; adsX: number; adsLift: number; kick: number; reloadLift?: number; reloadShift?: number };
+  view: { x: number; y: number; scale: number; adsX: number; adsLift: number; kick: number; reloadLift?: number; reloadShift?: number; reloadZoom?: number };
   /** Ammo in the magazine when first given. */
   startMag: number;
   /** Cycle the atlas idle frames at their fps. Default holds frame 0 (procedural breathing is smoother). */
@@ -87,31 +87,34 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
   {
     id: 'pistol',
     slot: 2,
-    name: 'PISTOL',
-    ammoType: '9MM',
-    magSize: 12,
+    name: '.38 REVOLVER',
+    ammoType: '.38',
+    magSize: 6,
     reserveMax: -1,
-    damage: 22,
+    damage: 36,
     pellets: 1,
     spread: 0.005,
     adsSpreadMul: 0.35,
     moveSpread: 0.012,
     bloom: { perShot: 0.45, max: 0.014, recover: 2.8 },
-    fireInterval: 0.2,
+    fireInterval: 0.34,
     auto: false,
-    reload: 'mag',
-    recoil: { pitch: 0.016, yaw: 0.003 },
+    reload: 'speedloader',
+    recoil: { pitch: 0.031, yaw: 0.004 },
     range: 40,
     falloff: { start: 0.5, min: 0.6 },
-    force: 0.9,
-    shake: 0,
-    atlas: 'pistol',
+    force: 1.25,
+    shake: 0.16,
+    atlas: 'revolver',
     anims: { idle: 'idle', fire: 'fire', reload: 'reload', switchIn: 'switch_in', switchOut: 'switch_out' },
-    times: { ...NO_TIMES, reload: 1.05 },
-    sfx: { fire: 'pistol_fire', dry: 'dry_fire', switch: 'weapon_switch', reloadStart: 'weapon_switch', reloadDone: 'weapon_switch' },
+    times: { ...NO_TIMES, reload: 1.5, insertAt: 11 / 18 },
+    sfx: {
+      fire: 'pistol_fire', dry: 'dry_fire', switch: 'weapon_switch',
+      reloadStart: 'revolver_open', insert: 'revolver_load', reloadDone: 'revolver_close',
+    },
     muzzleLight: { ...MUZZLE, g: 0.8, r: 1.4 },
-    view: { x: 0.95, y: 1.08, scale: 0.0047, adsX: 0.74, adsLift: 0.03, kick: 0.55 },
-    startMag: 12,
+    view: { x: 0.95, y: 1.08, scale: 1 / 270, adsX: 0.74, adsLift: 0.03, kick: 0.45, reloadLift: 0.118, reloadShift: 0.014, reloadZoom: 0.2 },
+    startMag: 6,
   },
   {
     id: 'shotgun',
@@ -464,10 +467,15 @@ export class WeaponCore {
       }
       case 'reload': {
         const d = this.duration('reload');
+        const loader = def.reload === 'speedloader';
+        if (!this.inserted && this.t >= d * (loader ? def.times.insertAt : 1)) {
+          const take = Math.min(def.magSize - this.mag, this.spare);
+          if (def.reserveMax >= 0) this.pool.take(def.ammoType, take);
+          this.mag += take;
+          this.inserted = true;
+          if (loader) ev.push('insert');
+        }
         if (this.t < d) return false;
-        const take = Math.min(def.magSize - this.mag, this.spare);
-        if (def.reserveMax >= 0) this.pool.take(def.ammoType, take);
-        this.mag += take;
         this.enter('idle');
         ev.push('reloadDone');
         return true;
@@ -674,7 +682,7 @@ export class Weapons {
     }
   }
 
-  /** New game: pistol + shotgun, shotgun active, 6 + 24 shells. */
+  /** New game: revolver + shotgun, shotgun active, 6 + 24 shells. */
   reset() {
     const caps: Record<string, number> = {};
     for (const d of this.defs) if (d.reserveMax >= 0) caps[d.ammoType] = Math.max(caps[d.ammoType] ?? 0, d.reserveMax);
@@ -767,7 +775,7 @@ export class Weapons {
     switch (e) {
       case 'fire':
         this.shoot(def);
-        if (def.times.pump <= 0) this.ejectShell();
+        if (def.reload === 'mag') this.ejectShell();
         break;
       case 'pump':
         if (def.sfx.pump) sfx.play(def.sfx.pump);
@@ -973,7 +981,8 @@ export class Weapons {
     this.flash = Math.max(0, this.flash - dt * 13);
     for (let i = 0; i < 3; i++) this.out[i] = 0.3 + 0.8 * this.litNow[i] + this.flash * (i === 2 ? 0.5 : 0.8);
 
-    if (aimE < 0.97) drawScreenFrame(view, atlas, frame, px, py, scale, this.out, true);
+    const poseScale = scale * (1 + rk * (def.view.reloadZoom ?? 0));
+    if (aimE < 0.97) drawScreenFrame(view, atlas, frame, px, py, poseScale, this.out, true);
     if (aimE > 0.01) this.renderAds(view, atlas, def, aimE, kick);
   }
 

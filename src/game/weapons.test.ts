@@ -228,11 +228,33 @@ describe('shotgun state machine', () => {
 });
 
 describe('magazine weapons', () => {
-  it('pistol is semi-auto: holding the trigger fires once', () => {
+  it('revolver is semi-auto: holding the trigger fires once', () => {
     const pool = new AmmoPool({ '9MM': 180 });
     const core = new WeaponCore(def('pistol'), pool);
     run(core, 1, FIRE, { fire: false, fireHeld: true, reload: false });
-    expect(core.mag).toBe(11);
+    expect(core.mag).toBe(5);
+  });
+
+  it('reloads all six chambers together and keeps seated rounds through a switch', () => {
+    const core = new WeaponCore(def('pistol'), new AmmoPool({}));
+    expect(core.mag).toBe(6);
+    for (let i = 0; i < 6; i++) expect(run(core, 0.4, FIRE)).toEqual(['fire']);
+    expect(core.mag).toBe(0);
+    expect(run(core, 0.6, FIRE)).toEqual(['reloadStart']);
+    core.cancel();
+    expect(core.mag).toBe(0);
+    expect(run(core, 1.1, { ...IDLE, reload: true })).toEqual(['reloadStart', 'insert']);
+    expect(core.mag).toBe(6);
+    expect(core.reloading).toBe(true);
+    core.cancel();
+    expect(core.mag).toBe(6);
+    expect(core.canReload()).toBe(false);
+  });
+
+  it('finishes a partial cylinder with a single loader and no extra shot', () => {
+    const core = new WeaponCore(def('pistol'), new AmmoPool({}), 4);
+    expect(run(core, 2, { ...IDLE, reload: true })).toEqual(['reloadStart', 'insert', 'reloadDone']);
+    expect(core.mag).toBe(6);
   });
 
   it('smg is full auto at its fire interval', () => {
@@ -276,13 +298,13 @@ describe('magazine weapons', () => {
     expect(pool.amount('9MM')).toBe(0);
   });
 
-  it('pistol has infinite reserve and never drains the pool', () => {
+  it('revolver has infinite reserve and never drains the pool', () => {
     const pool = new AmmoPool({ '9MM': 180 });
     pool.set('9MM', 20);
     const core = new WeaponCore(def('pistol'), pool, 0);
     expect(core.reserve).toBe(-1);
     run(core, 3, { fire: false, fireHeld: false, reload: true });
-    expect(core.mag).toBe(12);
+    expect(core.mag).toBe(6);
     expect(pool.amount('9MM')).toBe(20);
   });
 

@@ -71,6 +71,7 @@ Open `/?level=testbed` to explore without waves. The sliding door sits beside th
 | Jump | Space |
 | Use / open door | E |
 | Switch weapon | 1–6 or mouse wheel |
+| Draw .38 revolver | 2 (six rounds, unlimited reserve) |
 | Pause | Esc |
 
 ## Art pipeline

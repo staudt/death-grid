@@ -23,9 +23,14 @@ try {
   console.warn('shotgun atlas missing, using placeholder', e);
 }
 
+atlases.set('revolver', await loadAtlas('/', 'revolver'));
+
 const counters = { kick: 0, shake: 0, shells: 0, lights: 0, sfx: [] as string[] };
 const player = new Player();
-const fakeMap = { raycast: (_x: number, _y: number, _dx: number, _dy: number, max: number) => max } as unknown as GameMap;
+const fakeMap = {
+  hit: { kind: 'none' },
+  raycast3d: (_x: number, _y: number, _z: number, _dx: number, _dy: number, _slope: number, max: number) => max,
+} as unknown as GameMap;
 const ctx = {
   map: fakeMap,
   player,
@@ -131,7 +136,7 @@ btn('Aim', () => api.hold('aim', !down.has('aim')), 'aim');
 btn('Walk', () => api.walk(!walking), 'walk');
 btn('Sprint', () => api.sprint(!sprinting), 'sprint');
 btn('Sway', () => api.sway(!swayOn), 'sway');
-btn('2 pistol', () => api.press('slot2'));
+btn('2 .38 revolver', () => api.press('slot2'));
 btn('3 shotgun', () => api.press('slot3'));
 btn('4 smg', () => api.press('slot4'));
 btn('give smg', () => weapons.give('smg'));
@@ -147,7 +152,7 @@ function refresh() {
 // hash flags
 if (params.has('weapon')) {
   weapons.give(params.get('weapon')!);
-  api.press(`slot${{ pistol: 2, shotgun: 3, smg: 4 }[params.get('weapon')!] ?? 3}`);
+  api.press(`slot${{ pistol: 2, revolver: 2, shotgun: 3, smg: 4 }[params.get('weapon')!] ?? 3}`);
 }
 if (params.has('aim')) api.hold('aim', true);
 if (params.has('walk')) api.walk(true);

@@ -23,4 +23,7 @@ export const sounds = [
   'impact_wall',
   'glass_break',
   'headshot',
+  'revolver_open',
+  'revolver_load',
+  'revolver_close',
 ] as const;

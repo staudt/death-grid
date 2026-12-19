@@ -111,6 +111,18 @@ export const ICON_KEY = [
 ];
 
 export const WEAPON_ICONS: Record<string, string[]> = {
+  revolver: [
+    '........kk....k..',
+    '.kkkkkkkkkkkkkk..',
+    '.kllllllkllllmk..',
+    '.kmmmmmmkmdmdmkk.',
+    '.kkkkkkkkmdmdmbk.',
+    '.......kkkkkkkBk.',
+    '........k..k.kbBk',
+    '.........kkkkkbBk',
+    '.............kbBk',
+    '.............kkkk',
+  ],
   pistol: [
     '................',
     '.kkkkkkkkkkkkk..',
@@ -205,7 +217,8 @@ export const WEAPON_ICONS: Record<string, string[]> = {
 
 export function weaponIconKey(name: string, slot: number): string {
   const n = name.toLowerCase();
-  if (/pistol|handgun|revolver|9mm|glock/.test(n)) return 'pistol';
+  if (/revolver/.test(n)) return 'revolver';
+  if (/pistol|handgun|9mm|glock/.test(n)) return 'pistol';
   if (/shotgun|pump|sawed/.test(n)) return 'shotgun';
   if (/smg|uzi|machine|submachine|mp5|tommy/.test(n)) return 'smg';
   if (/rifle|carbine|assault|ak|m4|sniper|launcher/.test(n)) return 'rifle';

@@ -11,6 +11,52 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => { throw error; });
 });
 
+test('slot 2 equips a six-shot revolver that fires once per press and reloads', async ({ page }) => {
+  await page.goto('/?level=testbed');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  await page.keyboard.press('2');
+  await page.waitForFunction(() => window.game.weapons.hud().weapons.some((weapon) =>
+    weapon.slot === 2 && weapon.active,
+  ));
+  const hud = () => page.evaluate(() => window.game.weapons.hud());
+  expect((await hud()).weapons.find((weapon) => weapon.slot === 2)).toMatchObject({
+    name: '.38 REVOLVER',
+    owned: true,
+    active: true,
+  });
+  expect(await hud()).toMatchObject({ ammoMag: 6, ammoType: '.38', ammoReserve: -1 });
+
+  await page.mouse.down({ button: 'right' });
+  await page.waitForFunction(() => window.game.weapons.aim > 0.99);
+  await page.mouse.down();
+  await page.waitForFunction(() => window.game.weapons.hud().ammoMag === 5);
+  // Keep the trigger held past the next shot's earliest possible time.
+  await page.waitForTimeout(750);
+  expect((await hud()).ammoMag).toBe(5);
+  await page.mouse.up();
+  await page.mouse.up({ button: 'right' });
+  await page.mouse.down();
+  await page.waitForFunction(() => window.game.weapons.hud().ammoMag === 4);
+  await page.mouse.up();
+
+  await page.keyboard.press('3');
+  await page.waitForFunction(() => window.game.weapons.hud().weapons.some((weapon) =>
+    weapon.slot === 3 && weapon.active,
+  ));
+  await page.keyboard.press('2');
+  await page.waitForFunction(() => window.game.weapons.hud().weapons.some((weapon) =>
+    weapon.slot === 2 && weapon.active,
+  ));
+  expect((await hud()).ammoMag).toBe(4);
+  await expect(async () => {
+    if (!(await hud()).reloading) await page.keyboard.press('r');
+    expect((await hud()).reloading).toBe(true);
+  }).toPass({ intervals: [100], timeout: 2000 });
+  await page.waitForFunction(() => !window.game.weapons.hud().reloading);
+  expect(await hud()).toMatchObject({ ammoMag: 6, ammoReserve: -1 });
+});
+
 test('start a survival run, walk, pause and restart', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Click to start' }).click();

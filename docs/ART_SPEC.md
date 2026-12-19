@@ -300,7 +300,11 @@ ROWS top to bottom: 1 idle 4 frames (subtle breathing, 1 px sway only); 2 fire 6
 In rows 1-6 the grip, trigger hand and receiver are pinned to the same pixel position as idle frame 1. Recoil is a small barrel lift only, never a change of size. Straight-on first-person view from behind the gun, no perspective tilt. Hard-edged pixel art, about 28 colours, 1 px dark outline, no anti-aliasing against the background. No green in the art.
 ```
 
-### 5.8 Pistol
+### 5.8 Revolver (slot 2)
+
+Run `npx tsx tools/sprites/revolver.ts` to rebuild the atlas and [animation preview](../assets/concept/revolver-action.gif). The three transparent sources are `revolver-idle-grit.png`, `revolver-reload.png` and `revolver-ads.png` in `assets/sheets/`. The script anchors the front sight, stages the loader hand and ejected cases, and derives the switch and recoil poses. Frame 12 of 18 seats the loader. Keep the insertion time in the weapon definition in sync.
+
+#### Retired pistol concept
 
 ```
 [paste RULES (shared) from 5.6, then:]

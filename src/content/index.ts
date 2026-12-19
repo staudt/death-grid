@@ -25,7 +25,7 @@ export const pack: ContentPack = {
   sprites: [
     { name: 'zombie' },
     { name: 'shotgun' },
-    { name: 'pistol', optional: true },
+    { name: 'revolver' },
     { name: 'smg', optional: true },
   ],
   sounds,

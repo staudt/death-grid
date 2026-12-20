@@ -1099,6 +1099,26 @@ describe('Zombie FSM', () => {
 });
 
 describe('player kick', () => {
+  it.each([
+    ['walker', 0.5, 33, 'knockdown'],
+    ['walker', 1, 45, 'knockdown'],
+    ['brute', 0.5, 33, 'pain'],
+    ['brute', 1, 45, 'knockdown'],
+  ] as const)('charges against a %s at power %f', (kind, charge, damage, reaction) => {
+    const { ctx, raw } = mockCtx(['#####'], 2.25, 1.5);
+    raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
+    ctx.shake = vi.fn();
+    const mgr = new ZombieManager(ctx);
+    const z = mgr.spawn(3.4, 1.5, kind);
+    z.state = 'chase';
+    mgr.kick(charge);
+    expect(z.hp).toBe(z.maxHp - damage);
+    expect(z.state).toBe(reaction);
+    run(mgr, raw, 0.2);
+    if (kind === 'walker') expect(z.x - 3.4).toBeGreaterThan(charge === 1 ? 1.5 : 1);
+  });
+
+
   it.each([[false, 'pain'], [true, 'knockdown']] as const)('keeps running relevant at normal reach (sprint %s)', (sprinting, reaction) => {
     const { ctx, raw } = mockCtx(['#####'], 2.25, 1.5);
     raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));

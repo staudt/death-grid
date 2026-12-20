@@ -74,7 +74,8 @@ Open `/?level=testbed` to explore without waves. The sliding door sits beside th
 | Sprint | Shift |
 | Crouch | Ctrl or C |
 | Jump | Space |
-| Kick / sprint kick | E / Shift + W + E |
+| Kick / sprint kick | Tap E / Shift + W + E |
+| Charged kick | Hold E for one second, then release |
 | Use / open door | F |
 | Switch weapon | 1–6 or mouse wheel |
 | Draw .38 revolver | 2 (starting weapon, six rounds, unlimited reserve) |

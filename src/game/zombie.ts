@@ -280,16 +280,19 @@ export class Zombie implements Actor {
     return Math.max(0, Math.min(space, 4 * peak * t * (1 - t)));
   }
 
-  kickAway(dx: number, dy: number, sprint: boolean, distance = Infinity) {
+  kickAway(dx: number, dy: number, sprint: boolean, distance = Infinity, charge = 0) {
     if (!this.canBeKicked) return;
     const closePossessed = distance <= 0.8 && this.kind === 'walker' && this.preview &&
       !this.preview.electric && !this.preview.leap;
-    const fall = closePossessed || (sprint && this.kind !== 'brute') || (this.state === 'leap' && this.lift > 0);
-    const power = this.kind === 'brute' ? (sprint ? 4 : 2.6) : (fall ? 8 : 5.2) * this.def.knockResist;
+    const heavy = this.kind === 'brute';
+    const fall = closePossessed || (this.state === 'leap' && this.lift > 0) ||
+      (heavy ? charge >= 1 : sprint || charge >= 0.5);
+    const base = heavy ? (sprint ? 4 : 2.6) : (fall ? 8 : 5.2) * this.def.knockResist;
+    const power = base + charge * (heavy ? 5 : 9);
     this.kx = dx * power;
     this.ky = dy * power;
     this.pendingPush = power;
-    this.hp -= 20;
+    this.hp -= 20 + Math.round(25 * charge);
     this.flash = 1;
     if (this.hp <= 0) {
       this.die({ force: 0, z: 0.45, dirX: dx, dirY: dy }, false);

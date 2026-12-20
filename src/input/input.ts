@@ -60,6 +60,7 @@ const DEFAULT_KEYS: Record<string, Action> = {
 export class Input {
   private down = new Set<Action>();
   private pressedSet = new Set<Action>();
+  private releasedSet = new Set<Action>();
   private mdx = 0;
   private mdy = 0;
   locked = false;
@@ -75,7 +76,7 @@ export class Input {
     });
     window.addEventListener('keyup', (e) => {
       const a = DEFAULT_KEYS[e.code];
-      if (a) this.down.delete(a);
+      if (a && this.down.delete(a)) this.releasedSet.add(a);
     });
     window.addEventListener('blur', () => this.down.clear());
     target.addEventListener('mousedown', (e) => {
@@ -87,8 +88,8 @@ export class Input {
       }
     });
     window.addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.down.delete('fire');
-      if (e.button === 2) this.down.delete('aim');
+      const a = e.button === 0 ? 'fire' : e.button === 2 ? 'aim' : null;
+      if (a && this.down.delete(a)) this.releasedSet.add(a);
     });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener(
@@ -127,9 +128,13 @@ export class Input {
   pressed(a: Action) {
     return this.pressedSet.has(a);
   }
+  released(a: Action) {
+    return this.releasedSet.has(a);
+  }
   /** Call after each simulation step. */
   endTick() {
     this.pressedSet.clear();
+    this.releasedSet.clear();
   }
   consumeMouse(): [number, number] {
     const r: [number, number] = [this.mdx, this.mdy];

@@ -35,7 +35,7 @@ const CONTROLS: [string[], string][] = [
   [['Shift'], 'Sprint'],
   [['Ctrl', 'C'], 'Crouch'],
   [['Space'], 'Jump'],
-  [['E'], 'Kick'],
+  [['E'], 'Kick (hold to charge)'],
   [['F'], 'Use'],
   [['1'], 'Draw machete'],
   [['1-6', 'Wheel'], 'Weapons'],

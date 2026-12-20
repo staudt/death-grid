@@ -79,6 +79,7 @@ export class Game {
   private staticLights: { x: number; y: number; radius: number; r: number; g: number; b: number; flicker: number; phase: number }[] = [];
   private recoilPitch = 0;
   private recoilYaw = 0;
+  private kickHeld = 0;
   private trauma = 0;
   private lastStepPhase = 0;
   private spawnPoints: { x: number; y: number }[] = [];
@@ -122,6 +123,7 @@ export class Game {
     this.map = new GameMap({ ...level, lights }, this.assets.bank);
     this.player = new Player();
     this.time = 0;
+    this.kickHeld = 0;
     this.stats = { wave: level.mode === 'waves' ? 1 : 0, kills: 0, score: 0, time: 0 };
     this.transient = [];
     this.trauma = this.recoilPitch = this.recoilYaw = 0;
@@ -202,10 +204,30 @@ export class Game {
     this.hud.setMap(this.map);
   }
 
+  // Leave taps unchanged and reach full power after a one-second hold.
+  private get kickCharge() {
+    return clamp((this.kickHeld - 0.15) / 0.85, 0, 1);
+  }
+
+  private updateKick(dt: number) {
+    const input = this.input;
+    if (this.player.recovering || this.weapons.blocking || this.weapons.swinging) {
+      this.kickHeld = 0;
+      return;
+    }
+    if (input.released('kick') && (this.kickHeld > 0 || input.pressed('kick'))) {
+      this.zombies.kick(this.kickCharge);
+      this.kickHeld = 0;
+    }
+    if (!input.isDown('kick')) this.kickHeld = 0;
+    else if (this.kickHeld > 0 || input.pressed('kick')) this.kickHeld += dt;
+  }
+
   /* ------------------------------------------------------------------ simulation */
 
   update(dt: number) {
     if (this.state !== 'playing') {
+      this.kickHeld = 0;
       this.input.endTick();
       return;
     }
@@ -217,7 +239,7 @@ export class Game {
 
     p.update(dt, this.input, this.map, this.weapons.aim > 0.5 ? 0.7 : 1);
     if (this.input.pressed('use')) this.tryUse();
-    if (this.input.pressed('kick') && !this.weapons.blocking && !this.weapons.swinging) this.zombies.kick();
+    this.updateKick(dt);
     this.map.updateDoors(dt, (door) => {
       if (this.map.occupiesDoor(door, p.x, p.y, PLAYER_RADIUS, p.z, p.crouching ? CROUCH_HEIGHT : STAND_HEIGHT)) return true;
       return this.zombies.zombies.some((z) => z.alive && this.map.occupiesDoor(door, z.x, z.y, z.radius, z.z, z.height));
@@ -505,6 +527,7 @@ export class Game {
       kills: this.stats.kills,
       reloading: w.reloading,
       lowAmmo: w.lowAmmo,
+      kickCharge: this.kickCharge,
       player: { x: p.x, y: p.y, angle: p.angle },
       enemies: this.zombies.zombies.filter((z) => z.alive).map((z) => ({ x: z.x, y: z.y })),
       interactHint: door ? this.doorHint(door) : undefined,

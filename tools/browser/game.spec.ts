@@ -103,9 +103,9 @@ test('a Possessed caught in an Electrician volley gets up and retaliates', async
     let fell = false;
     for (let tick = 0; tick < 600 && caster.hp === caster.maxHp; tick++) {
       g.update(1 / 60);
-      // Draw follow-up shots perpendicular to the first hit. An uninterrupted volley can kill
+      // Draw follow-up shots away from the victim and stay outside contact shock range. A volley can kill
       // a slow Possessed before it closes the gap.
-      if (!fell && victim.state === 'knockdown') Object.assign(g.player, { x: 4.5, y: 22.6 });
+      if (!fell && victim.state === 'knockdown') Object.assign(g.player, { x: 5.5, y: 22.6 });
       if (victim.state === 'down') fell = true;
     }
     return { fell, retaliated: caster.hp < caster.maxHp, alive: victim.alive, kills: g.stats.kills };
@@ -125,14 +125,15 @@ test('close electrical contact drains health without pushing the player out of r
     game.zombies.spawn(8.5, 6.5);
     for (let i = 0; i < 90; i++) game.update(1 / 60);
     const hp = p.health;
-    for (let i = 0; i < 60; i++) game.update(1 / 60);
+    // Five complete shock intervals, independent of the initial attack timing.
+    for (let i = 0; i < 42; i++) game.update(1 / 60);
     const contact = p.health;
     const x = p.x;
     p.x -= 1;
     for (let i = 0; i < 20; i++) game.update(1 / 60);
     return { x, damage: hp - contact, after: contact - p.health };
   });
-  expect(result).toEqual({ x: 7.5, damage: 28, after: 0 });
+  expect(result).toEqual({ x: 7.5, damage: 20, after: 0 });
 });
 
 test('the Bruiser kick holds fire until the player gets up before the burst', async ({ page }) => {
@@ -153,6 +154,33 @@ test('the Bruiser kick holds fire until the player gets up before the burst', as
   await page.mouse.up();
   expect(await page.evaluate(() => window.game.player.recovering)).toBe(false);
   expect(await page.evaluate(() => window.game.player.health)).toBe(88);
+});
+
+test('holding E fills the meter and kicks only on release', async ({ page }) => {
+  await page.goto('/?level=testbed&enemy=possessed');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  await page.keyboard.down('e');
+  const meter = page.locator('.dg-kick-meter');
+  await expect(meter).toBeVisible();
+  await expect(meter).toHaveClass(/full/);
+  expect(await meter.evaluate(el => parseFloat(getComputedStyle(el, '::before').height))).toBeGreaterThan(0);
+  expect(await page.evaluate(() => {
+    const { zombies, player } = window.game;
+    const waiting = zombies.kickTime === Infinity;
+    zombies.clear();
+    Object.assign(player, { x: 7.5, y: 6.5, angle: 0 });
+    const target = zombies.spawn(8.6, 6.5);
+    target.state = 'chase';
+    return waiting;
+  })).toBe(true);
+  await page.keyboard.up('e');
+  await expect(meter).toBeHidden();
+  const hit = await page.evaluate(() => {
+    const target = window.game.zombies.zombies[0];
+    return { damage: target.maxHp - target.hp, state: target.state };
+  });
+  expect(hit).toEqual({ damage: 45, state: 'knockdown' });
 });
 
 test('a kick blocks held fire until the weapon comes back up', async ({ page }) => {

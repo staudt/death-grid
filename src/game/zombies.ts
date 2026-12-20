@@ -30,7 +30,7 @@ export class ZombieManager {
   }
 
   /** Hit the nearest reachable body in a forward cone, even if the kick misses the crosshair. */
-  kick() {
+  kick(charge = 0) {
     if (this.ctx.player.recovering || this.kickTime < 0.58) return;
     this.lastKick = this.ctx.time;
     const { player: p, map, sfx } = this.ctx;
@@ -54,9 +54,9 @@ export class ZombieManager {
     }
     sfx.play('kick_swing');
     if (!target) return;
-    target.kickAway(fx, fy, running, best);
+    target.kickAway(fx, fy, running, best, charge);
     sfx.play('impact_flesh', { pitch: running ? 0.7 : 0.9 });
-    this.ctx.shake(running ? 0.23 : 0.14);
+    this.ctx.shake((running ? 0.23 : 0.14) + charge * 0.16);
   }
 
   canSpawn(x: number, y: number, name: EnemyName) {

@@ -948,15 +948,15 @@ export class Weapons {
     if (anyHit) hud.hitMarker(anyKill, anyHead);
 
     // feedback: view kick, shake, muzzle flash light + viewmodel boost
-    const adsKick = 1 - this.aimK * 0.35;
     if (def.id === 'smg') {
       // Rise into a rightward pull, sweep left, then settle back toward the right.
       const n = this.burstShots++;
       this.sinceShot = 0;
       const side = n < 3 ? 0.2 : n < 10 ? 1 : n < 21 ? -1 : 0.8;
-      this.climb = Math.min(0.32, this.climb + def.recoil.pitch * adsKick * (n < 7 ? 1 : 0.6));
-      this.drift += def.recoil.yaw * adsKick * side;
+      this.climb = Math.min(0.32, this.climb + def.recoil.pitch * (n < 7 ? 1 : 0.6));
+      this.drift += def.recoil.yaw * side;
     } else {
+      const adsKick = 1 - this.aimK * 0.35;
       this.ctx.kick(def.recoil.pitch * adsKick, rng.range(-1, 1) * def.recoil.yaw * adsKick);
     }
     if (def.shake > 0) this.ctx.shake(def.shake);

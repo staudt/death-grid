@@ -346,7 +346,7 @@ describe('last round auto-reload', () => {
 });
 
 describe('SMG recoil', () => {
-  it('moves successive shots with the sight, reverses drift and settles on the new mouse position', () => {
+  function burst(aiming: boolean) {
     const map = new GameMap(testbed as unknown as LevelData, createBank(textures));
     const ray = vi.spyOn(map, 'raycast3d');
     const player = Object.assign(new Player(), { x: 1.5, y: 1.5 });
@@ -357,9 +357,10 @@ describe('SMG recoil', () => {
       sfx: { play: vi.fn() }, addLight: vi.fn(),
     } as unknown as GameContext);
     let firing = false;
-    const input = { pressed: () => false, isDown: (key: string) => firing && key === 'fire' } as unknown as Input;
+    const input = { pressed: () => false, isDown: (key: string) => key === 'aim' ? aiming : firing && key === 'fire' } as unknown as Input;
     gun.give('smg');
     for (let i = 0; i < 60; i++) gun.update(1 / 60, input);
+    expect(gun.aim).toBe(aiming ? 1 : 0);
     firing = true;
     for (let i = 0; i < 180 && ray.mock.calls.length < 28; i++) gun.update(1 / 60, input);
     const shots = ray.mock.calls;
@@ -379,6 +380,11 @@ describe('SMG recoil', () => {
     for (let i = 0; i < 60; i++) gun.update(1 / 60, input);
     expect(gun.aimPitch).toBeCloseTo(player.pitch, 4);
     expect(gun.aimYaw).toBeCloseTo(player.angle, 4);
+    return shots.map(shot => shot.slice(3, 6));
+  }
+
+  it('matches hip-fire climb, drift and recovery when aiming down sights', () => {
+    expect(burst(true)).toEqual(burst(false));
   });
 });
 

@@ -25,11 +25,11 @@ const burst = await readPose(sharp(Buffer.from(`<svg width="90" height="90" xmln
     <path fill="#ffb426" d="M52 51L41 39 47 42 32 27 55 44 56 37 62 45 67 38 66 49 73 51 66 58 67 65 60 61 56 67 53 60 40 65 48 57 27 51 46 53 43 49Z"/>
     <path fill="#fffbd4" d="M47 43L59 50 58 45 64 51 68 52 65 60 59 62 57 58 49 60 52 56 40 54 54 54Z"/>
   </svg>`)));
-async function hold(angle: number, sightX: number, sightY: number, flash = false) {
+async function hold(angle: number, sightX: number, sightY: number, flash = false, zoom = 1) {
   const a = angle * Math.PI / 180;
-  const gun = await readPose(sharp(closed).rotate(angle, { background: '#00000000' }));
-  const x = Math.round(sightX - 10 * Math.cos(a) - (angle > 0 ? 122 : -3) * Math.sin(a));
-  const y = Math.round(sightY - 3 * Math.cos(a) - (angle > 0 ? 10 : -127) * Math.sin(a));
+  const gun = await readPose(sharp(closed).resize(Math.round(137 * zoom)).rotate(angle, { background: '#00000000' }));
+  const x = Math.round(sightX - zoom * (10 * Math.cos(a) + (angle > 0 ? 122 : -3) * Math.sin(a)));
+  const y = Math.round(sightY - zoom * (3 * Math.cos(a) + (angle > 0 ? 10 : -127) * Math.sin(a)));
   if (!flash) return poses.push({ image: gun, x, y }) - 1;
 
   const image = createImage(gun.width + 60, gun.height + 48);
@@ -40,6 +40,12 @@ async function hold(angle: number, sightX: number, sightY: number, flash = false
 const idle = await hold(10, 276, 156);
 const fire = [await hold(14, 284, 150, true), await hold(22, 298, 142),
   await hold(18, 291, 146), await hold(12, 280, 153), idle];
+// Roll the closed cylinder into view, pause, then return to the idle grip.
+const turn = [idle];
+for (const amount of [0.15, 0.4, 0.7, 0.9, 1]) {
+  turn.push(await hold(10 - 20 * amount, 276 - 7 * amount, 156 + 7 * amount, false, 1 + 0.45 * amount));
+}
+const inspect = [...turn, turn[5], turn[5], turn[5], ...turn.slice().reverse()];
 const tilt = await hold(4, 265, 157);
 const open = [];
 for (let i = 0; i < 4; i++) {
@@ -128,6 +134,7 @@ const atlas: SpriteAtlas = {
   anims: {
     idle: { frames: [[idle]], fps: 1, loop: true },
     fire: { frames: [fire], fps: 15, loop: false },
+    inspect: { frames: [inspect], fps: 13, loop: false },
     reload: { frames: [reload], fps: 12, loop: false },
     ads: { frames: [[ads]], fps: 1, loop: true },
     ads_fire: { frames: [[adsFire]], fps: 15, loop: false },

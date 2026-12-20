@@ -13,6 +13,8 @@ npm run build      # BASE_PATH=/<repo>/ npm run build for GitHub Pages
 
 Vite 8 needs Node 20.19+ or 22.12+.
 
+Play [Freight Loop](http://localhost:5173/?level=freight) for five encounters with 25 Possessed, two Sprinters, two Electricians and a Bruiser. Follow the amber lights through the loading yard and tiled passage. Climb the stairs between the burning barrels, turn left and clear the roof. Walk into the green bay to finish.
+
 ## Level editor
 
 Run `npm run dev` and open [the editor](http://localhost:5173/tools/editor.html?level=testbed). Select a map, click cells or use arrow keys to inspect them, drag to pan and scroll to zoom. **Fit** recenters the grid. **Elevations** shows floor heights and **Entities** toggles markers. Thin walls sit on shared borders and can be inspected from either side.
@@ -35,6 +37,8 @@ In an Explore room, use **Objects** to place an **Encounter trigger** and one or
 
 Place an **Exit trigger** where the player should finish. Every encounter group must have fired and every enemy must be dead before an exit grants victory. The first nonempty **Exit hint** supplies the final HUD instruction for the route. In JSON, use entity types `encounter`, `zombie_spawn` and `exit`, with optional string fields `group` on encounters and spawns and `hint` on exits. Triggers cover their entire cell.
 
+Explore maps can set `enemy` on a `zombie_spawn` in JSON. Choose `walker` (default), `runner`, `brute`, `possessed`, `sprinter`, `electrician` or `bruiser`. The four preview overrides still replace every enemy for that run.
+
 **Catalog** edits shared cell and edge brushes. Select a surface and click a texture to change every use of the brush. Create a new brush for local variations. **Objects** places the player start, enemy spawns, props, pickups and lights. Click an empty spot to place, drag a marker to move, or select one to inspect or remove it. Clear Center for fine positioning.
 
 **3D** toggles the live renderer. Select a grid cell to jump to it. Drag inside the viewport to look, use WASD to fly, Q/E to descend or rise, and Player start to reset. The preview displays geometry, props, pickups and lighting. Use **Playtest** to launch a copy of the current draft with gameplay in a new tab. **Play original** uses the last saved file.
@@ -53,9 +57,9 @@ For changes to input, menus, level loading or gameplay integration, run `npx pla
 
 Run `npm test` to verify fixed views of alley and testbed. If a pixel hash changes, run `npm run snap` and inspect the affected PNGs in `tools/snap-out/`. For intentional visual changes, run `npm test -- tools/scenes.test.ts -u` and commit the reviewed snapshot updates with the change.
 
-Open `/?level=rooftops` for Rooftop Escape. Follow the alley, clear the courtyard, climb the stairs, press E at the striped switch and walk through the door. Restart resets the encounter and door.
+Open `/?level=rooftops` for Rooftop Escape. Follow the alley, clear the courtyard, climb the stairs, press F at the striped switch and walk through the door. Restart resets the encounter and door.
 
-Open `/?level=testbed` to explore without waves. The sliding door sits beside the breakable window. Use E to operate it. In the southeast corner, face the yellow striped panel and press E to open the adjacent door.
+Open `/?level=testbed` to explore without waves. The sliding door sits beside the breakable window. Use F to operate it. In the southeast corner, face the yellow striped panel and press F to open the adjacent door.
 
 ## Controls
 
@@ -63,16 +67,21 @@ Open `/?level=testbed` to explore without waves. The sliding door sits beside th
 |---|---|
 | Move | WASD |
 | Look | Mouse |
-| Fire | LMB |
-| Aim | RMB |
+| Fire or swing machete (one click per swing) | LMB |
+| Aim or block frontal melee with machete | Hold RMB |
 | Reload | R |
+| Inspect shotgun or .38 | I |
 | Sprint | Shift |
 | Crouch | Ctrl or C |
 | Jump | Space |
-| Use / open door | E |
+| Kick / sprint kick | E / Shift + W + E |
+| Use / open door | F |
 | Switch weapon | 1–6 or mouse wheel |
-| Draw .38 revolver | 2 (six rounds, unlimited reserve) |
+| Draw .38 revolver | 2 (starting weapon, six rounds, unlimited reserve) |
+| Draw machete | 1 (available from the start) |
 | Pause | Esc |
+
+The machete sweeps left, sweeps back to the right, then finishes with an overhead chop. Click once per swing. Click again during the swing to queue the next cut or within 0.32 seconds after it ends to continue. A longer pause resets the sequence to the left sweep. Hold RMB with the machete drawn to block melee attacks from the front.
 
 Aim for the head for extra damage. The .38 deals 90 damage up close on a headshot and 36 on a body hit. Leg hits deal 60% damage but push enemies back harder and extend their stagger. Within 1.5 tiles, a leg hit knocks lighter enemies down. Brutes stay on their feet against a single leg shot.
 

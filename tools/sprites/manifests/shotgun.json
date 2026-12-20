@@ -1,6 +1,28 @@
 {
-  "source": "assets/concept/Pixel Art Shotgun Animation Sprite Sheet.png",
+  "source": "assets/sheets/shotgun.png",
   "name": "shotgun",
+  "poseSheet": {
+    "source": "assets/sheets/shotgun-reload.png",
+    "cols": 2, "rows": 2, "inset": 5,
+    "scale": 0.32,
+    "poses": {
+      "reload_start": [
+        { "frame": 2, "cell": 3, "ax": 178, "ay": 106 },
+        { "frame": 3, "cell": 3, "ax": 175, "ay": 138 }
+      ],
+      "reload_insert": [
+        { "frame": 0, "cell": 0, "ax": 174, "ay": 151 },
+        { "frame": 1, "cell": 1, "ax": 174, "ay": 151 },
+        { "frame": 2, "cell": 2, "ax": 174, "ay": 151 },
+        { "frame": 3, "cell": 3, "ax": 174, "ay": 151 }
+      ],
+      "reload_end": [
+        { "frame": 0, "cell": 3, "ax": 175, "ay": 142 },
+        { "frame": 1, "cell": 3, "ax": 178, "ay": 112 }
+      ]
+    }
+  },
+  "key": { "opaqueBelow": 0.12, "transparentAbove": 0.56, "hueTolerance": 45 },
   "mode": "bands",
   "anchor": "viewmodel",
   "directions": 1,
@@ -11,9 +33,9 @@
     [{ "anim": "idle", "count": 4, "fps": 4, "loop": true }],
     [{ "anim": "fire", "count": 8, "fps": 14, "loop": false }],
     [{ "anim": "pump", "count": 8, "fps": 12, "loop": false }],
-    [{ "anim": "reload_start", "count": 4, "fps": 8, "loop": false }],
-    [{ "anim": "reload_insert", "count": 4, "fps": 8, "loop": true }],
-    [{ "anim": "reload_end", "count": 4, "fps": 8, "loop": false }],
+    [{ "anim": "reload_start", "count": 4, "fps": 14, "loop": false }],
+    [{ "anim": "reload_insert", "count": 4, "fps": 10, "loop": true }],
+    [{ "anim": "reload_end", "count": 4, "fps": 13, "loop": false }],
     [
       { "anim": "switch_in", "count": 4, "fps": 12, "loop": false, "align": false },
       { "anim": "switch_out", "count": 4, "fps": 12, "loop": false, "align": false }

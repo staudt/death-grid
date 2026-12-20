@@ -1,0 +1,19 @@
+{
+  "source": "assets/sheets/sprinter-leap.png",
+  "name": "sprinter-leap",
+  "mode": "grid",
+  "anchor": "feet",
+  "anchorX": "torso",
+  "directions": 4,
+  "views": {"source":"assets/sheets/sprinter-views.png","scale":0.39,"poses":{"idle":[0],"charge":[4,5],"leap":[4,5,5,6,7,4],"evade":[7,4,3,0]}},
+  "scale": 0.27,
+  "key": { "opaqueBelow": 0.08, "transparentAbove": 0.52, "hueTolerance": 45 },
+  "grid": { "cols": 6, "rows": 2, "splits": [290,580,873,1184,1495], "inset": 1, "minComponentArea": 12 },
+  "cellAdjustments": { "4,1": { "columns": [1170,1474] }, "5,1": { "columns": [1474,1774] } },
+  "anims": {
+    "idle": { "cells": [[[0,1]]], "fps": 4, "loop": true },
+    "charge": { "cells": [[[0,1],[1,1]]], "fps": 7, "loop": false },
+    "leap": { "cells": [[[0,0],[1,0],[2,0],[3,0],[4,0],[5,0]]], "fps": 9, "loop": false },
+    "evade": { "cells": [[[2,1],[3,1],[4,1],[5,1]]], "fps": 8, "loop": false }
+  }
+}

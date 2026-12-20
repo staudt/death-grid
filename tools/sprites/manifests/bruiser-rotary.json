@@ -1,0 +1,17 @@
+{
+  "source": "assets/sheets/bruiser-hip.png",
+  "name": "bruiser-rotary",
+  "mode": "grid",
+  "anchor": "feet",
+  "anchorX": "torso",
+  "directions": 4,
+  "views": {"source":"assets/sheets/bruiser-views.png","scale":0.51,"poses":{"spinUp":[0,4,4,5,5],"fire":[6,5,6,5],"lower":[5,7]}},
+  "scale": 0.23,
+  "key": {"opaqueBelow":0.08,"transparentAbove":0.52,"hueTolerance":45},
+  "grid": {"cols":2,"rows":2,"inset":1,"minComponentArea":12},
+  "anims": {
+    "spinUp": {"cells":[[[0,0],[0,0],[1,0],[1,0],[1,0]]],"fps":5,"loop":false},
+    "fire": {"cells":[[[1,1],[1,0],[0,1],[1,0]]],"fps":16,"loop":true},
+    "lower": {"cells":[[[1,0],[0,0]]],"fps":5,"loop":false}
+  }
+}

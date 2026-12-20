@@ -26,6 +26,24 @@ export interface Rect {
 
 export type RGB = [number, number, number];
 
+/** Mirror part of a keyed cell, e.g. the legs without swapping weapon hands. */
+export function mirrorRegion(img: RGBA, r: Rect): void {
+  if (r.x < 0 || r.y < 0 || r.x + r.w > img.width || r.y + r.h > img.height) {
+    throw new RangeError('Mirror region outside sprite cell');
+  }
+  for (let y = r.y; y < r.y + r.h; y++) {
+    let left = 4 * (y * img.width + r.x);
+    let right = left + 4 * (r.w - 1);
+    for (; left < right; left += 4, right -= 4) {
+      for (let c = 0; c < 4; c++) {
+        const tmp = img.data[left + c];
+        img.data[left + c] = img.data[right + c];
+        img.data[right + c] = tmp;
+      }
+    }
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Image basics                                                        */
 /* ------------------------------------------------------------------ */
@@ -811,8 +829,24 @@ export interface BandAnim {
 }
 
 export interface Manifest {
+  /** Four-column profile and rear sheet. Pose numbers 0–7 repeat two rows below. */
+  views?: {
+    source: string;
+    scale: number;
+    poses: Record<string, number[]>;
+    cellAdjustments?: Manifest['cellAdjustments'];
+  };
   /** Source PNG, relative to the repo root. */
   source: string;
+  /** Alternate viewmodel cells with explicit anchors for a moving weapon. */
+  poseSheet?: {
+    source: string;
+    cols: number;
+    rows: number;
+    inset: number;
+    scale: number;
+    poses: Record<string, { frame: number; cell: number; ax: number; ay: number }[]>;
+  };
   /** Output name -> public/sprites/<name>.png/json */
   name: string;
   mode: 'grid' | 'bands';
@@ -821,7 +855,27 @@ export interface Manifest {
   scale?: number;
   /** Chroma-key overrides. */
   key?: Partial<KeyOptions>;
-  grid?: { cols: number; rows: number; inset?: number; minComponentArea?: number };
+  /** Use the sheet's own transparency instead of chroma keying. */
+  sourceAlpha?: boolean;
+  /** Extra rows from a grid with the same column count and cell proportions. */
+  appendSheet?: string;
+  grid?: {
+    cols: number;
+    rows: number;
+    inset?: number;
+    minComponentArea?: number;
+    /** Optional pixel positions of the gaps between adjacent columns. */
+    splits?: number[];
+  };
+  /** "col,row" overrides. Bounds are source columns, mirror is cell-local, lift is in output pixels. */
+  cellAdjustments?: Record<string, {
+    anchorX?: number;
+    anchorY?: number;
+    columns?: [number, number];
+    minComponentArea?: number;
+    mirror?: Rect;
+    lift?: number;
+  }>;
   anims?: Record<string, GridAnim>;
   /** bands[bandIndex] = ordered anims that live in that band, left to right. */
   bands?: BandAnim[][];

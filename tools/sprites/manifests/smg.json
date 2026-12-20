@@ -1,0 +1,58 @@
+{
+  "source": "assets/sheets/smg.png",
+  "name": "smg",
+  "mode": "grid",
+  "anchor": "feet",
+  "directions": 1,
+  "scale": 0.45,
+  "key": {"opaqueBelow":0.08,"transparentAbove":0.52,"hueTolerance":45},
+  "grid": {"cols":3,"rows":3,"inset":1,"minComponentArea":18},
+  "cellAdjustments": {
+    "0,0": {"anchorX":334},
+    "1,0": {"anchorX":341},
+    "2,0": {"anchorX":341},
+    "0,1": {"anchorX":360},
+    "1,1": {"anchorX":363},
+    "2,1": {"anchorX":360},
+    "0,2": {"anchorX":360},
+    "1,2": {"anchorX":208,"anchorY":147},
+    "2,2": {"anchorX":208,"anchorY":149}
+  },
+  "anims": {
+    "idle": {
+      "cells": [[[0,0]]],
+      "fps": 1,
+      "loop": true
+    },
+    "fire": {
+      "cells": [[[1,0],[2,0],[0,0]]],
+      "fps": 40,
+      "loop": false
+    },
+    "reload": {
+      "cells": [[[0,0],[0,1],[0,1],[1,1],[1,1],[2,1],[2,1],[0,2],[0,2],[0,0]]],
+      "fps": 7,
+      "loop": false
+    },
+    "switch_in": {
+      "cells": [[[0,0]]],
+      "fps": 1,
+      "loop": false
+    },
+    "switch_out": {
+      "cells": [[[0,0]]],
+      "fps": 1,
+      "loop": false
+    },
+    "ads": {
+      "cells": [[[1,2]]],
+      "fps": 1,
+      "loop": false
+    },
+    "ads_fire": {
+      "cells": [[[2,2]]],
+      "fps": 1,
+      "loop": false
+    }
+  }
+}

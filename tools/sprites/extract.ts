@@ -11,6 +11,8 @@
  *   tools/sprites/out/<name>-overlay-*.png
  */
 import sharp from 'sharp';
+import { extractHud } from './hud';
+import { addRearSight, shotgunSights } from './shotgun';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +45,7 @@ import {
   strokeRect,
   type Manifest,
   type RGBA,
+  mirrorRegion,
 } from './lib';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -113,12 +116,14 @@ function extractGrid(m: Manifest, keyed: RGBA): Extraction {
     const key = `${col},${row}`;
     const hit = cache.get(key);
     if (hit !== undefined) return hit;
-    const x0 = Math.floor((col * keyed.width) / grid.cols);
-    const x1 = Math.floor(((col + 1) * keyed.width) / grid.cols);
+    const adjustment = m.cellAdjustments?.[key];
+    const x0 = adjustment?.columns?.[0] ?? grid.splits?.[col - 1] ?? Math.floor((col * keyed.width) / grid.cols);
+    const x1 = adjustment?.columns?.[1] ?? grid.splits?.[col] ?? Math.floor(((col + 1) * keyed.width) / grid.cols);
     const y0 = Math.floor((row * keyed.height) / grid.rows);
     const y1 = Math.floor(((row + 1) * keyed.height) / grid.rows);
     const sub = cropImage(keyed, { x: x0 + inset, y: y0 + inset, w: x1 - x0 - inset * 2, h: y1 - y0 - inset * 2 });
-    removeSmallComponents(sub, minArea);
+    if (adjustment?.mirror) mirrorRegion(sub, adjustment.mirror);
+    removeSmallComponents(sub, adjustment?.minComponentArea ?? minArea);
     const bb = opaqueBBox(sub);
     if (!bb) {
       warnings.push(`cell (${col},${row}) is empty`);
@@ -132,6 +137,8 @@ function extractGrid(m: Manifest, keyed: RGBA): Extraction {
     if (m.anchorX === 'body') ax = bodyCenterX(img);
     else if (m.anchorX === 'torso') ax = torsoCenterX(img);
     // source-space numbers (relative to the cell origin, before scaling)
+    if (adjustment?.anchorX !== undefined) ax = adjustment.anchorX - bb.x - inset;
+    if (adjustment?.anchorY !== undefined) ay = adjustment.anchorY - bb.y - inset;
     const srcBase = bb.y + inset + ay;
     const srcAx = bb.x + inset + ax;
     if (scale !== 1) {
@@ -139,6 +146,7 @@ function extractGrid(m: Manifest, keyed: RGBA): Extraction {
       ax = Math.round(ax * scale);
       ay = Math.min(img.height - 1, Math.round(ay * scale));
     }
+    ay += adjustment?.lift ?? 0;
     frames.push({ img, ax, ay, srcBase, srcAx });
     cache.set(key, frames.length - 1);
     return frames.length - 1;
@@ -277,7 +285,8 @@ function buildAtlas(m: Manifest, ex: Extraction): { atlas: SpriteAtlas; image: R
     refHeight = Math.max(...ex.frames.map((f) => f.img.height));
   } else {
     const idle = ex.anims.find((a) => a.name === 'idle') ?? ex.anims[0];
-    refHeight = median(idle.frames.flat().map((i) => ex.frames[i].img.height));
+    const reference = m.views ? idle.frames[0] : idle.frames.flat();
+    refHeight = median(reference.map((i) => ex.frames[i].img.height));
   }
   const atlas: SpriteAtlas = {
     name: m.name,
@@ -415,14 +424,110 @@ function printDiagnostics(m: Manifest, ex: Extraction, atlas: SpriteAtlas): void
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
 
+// Keep a common anchor across cells so the receiver stays still as the hand moves.
+async function replacePoses(ex: Extraction, sheet: NonNullable<Manifest['poseSheet']>) {
+  const src = await loadRGBA(resolve(ROOT, sheet.source));
+  const keyed = chromaKeyImage(src, estimateBackground(src));
+  const w = src.width / sheet.cols;
+  const h = src.height / sheet.rows;
+  const cells = [];
+  const originals = [];
+  for (let i = 0; i < sheet.cols * sheet.rows; i++) {
+    const cell = cropImage(keyed, {
+      x: Math.round((i % sheet.cols) * w) + sheet.inset,
+      y: Math.round(Math.floor(i / sheet.cols) * h) + sheet.inset,
+      w: Math.floor(w) - 2 * sheet.inset,
+      h: Math.floor(h) - 2 * sheet.inset,
+    });
+    originals.push(cell);
+    cells.push(scaleNearest(cell, sheet.scale));
+  }
+  for (const [name, poses] of Object.entries(sheet.poses)) {
+    const indices = ex.anims.find(a => a.name === name)?.frames[0];
+    for (const pose of poses) {
+      const index = indices?.[pose.frame];
+      const img = cells[pose.cell];
+      if (index === undefined || !img) throw new Error('Invalid pose for ' + name);
+      ex.frames[index] = { img, ax: pose.ax, ay: pose.ay };
+    }
+  }
+  return originals;
+}
+
+async function addViews(m: Manifest, ex: Extraction, views: NonNullable<Manifest['views']>) {
+  const src = await loadRGBA(resolve(ROOT, views.source));
+  const anims: Manifest['anims'] = {};
+  for (const [name, poses] of Object.entries(views.poses)) {
+    const front = ex.anims.find(a => a.name === name);
+    if (!front || front.frames[0].length !== poses.length || poses.some(i => i < 0 || i > 7)) {
+      throw new Error('Invalid directional poses for ' + name);
+    }
+    anims[name] = {
+      fps: front.fps, loop: front.loop,
+      cells: [0, 2].map(row => poses.map(i => [i % 4, row + Math.floor(i / 4)])),
+    };
+  }
+  const extra = extractGrid({
+    ...m, anims, scale: views.scale, anchorX: 'torso', cellAdjustments: views.cellAdjustments,
+    grid: { cols: 4, rows: 4, inset: 0 },
+  }, chromaKeyImage(src, estimateBackground(src), m.key));
+  if (extra.warnings.length) throw new Error(extra.warnings.join(', '));
+  const offset = ex.frames.length;
+  ex.frames.push(...extra.frames);
+  const mirrored = new Map<number, number>();
+  for (const clip of extra.anims) {
+    const [right, rear] = clip.frames.map(row => row.map(i => i + offset));
+    const left = right.map(i => {
+      const cached = mirrored.get(i);
+      if (cached !== undefined) return cached;
+      const f = ex.frames[i];
+      const img = { ...f.img, data: f.img.data.slice() };
+      mirrorRegion(img, { x: 0, y: 0, w: img.width, h: img.height });
+      const index = ex.frames.push({ ...f, img, ax: img.width - f.ax }) - 1;
+      mirrored.set(i, index);
+      return index;
+    });
+    ex.anims.find(a => a.name === clip.name)!.frames.push(left, rear, right);
+  }
+}
+
 async function runManifest(path: string): Promise<void> {
   const m = JSON.parse(readFileSync(path, 'utf8')) as Manifest;
   console.log(`\n== ${m.name} (${m.mode}, ${m.anchor}) from ${m.source}`);
-  const src = await loadRGBA(resolve(ROOT, m.source));
+  let src = await loadRGBA(resolve(ROOT, m.source));
+  if (m.appendSheet) {
+    const sheet = await loadRGBA(resolve(ROOT, m.appendSheet));
+    // Match the main grid's cell width before stacking additional rows.
+    const extra = scaleNearest(sheet, src.width / sheet.width);
+    const joined = createImage(src.width, src.height + extra.height);
+    joined.data.set(src.data);
+    joined.data.set(extra.data, src.data.length);
+    src = joined;
+  }
   const bg = estimateBackground(src);
   console.log(`  source ${src.width}x${src.height}, bg estimate rgb(${bg.join(',')})`);
-  const keyed = chromaKeyImage(src, bg, m.key);
+  const keyed = m.sourceAlpha ? src : chromaKeyImage(src, bg, m.key);
+  if (m.sourceAlpha) {
+    for (let i = 3; i < keyed.data.length; i += 4) keyed.data[i] = keyed.data[i] >= 128 ? 255 : 0;
+  }
   const ex = m.mode === 'grid' ? extractGrid(m, keyed) : extractBands(m, keyed);
+  if (m.views) await addViews(m, ex, m.views);
+  if (m.poseSheet) {
+    const cells = await replacePoses(ex, m.poseSheet);
+    if (m.name === 'shotgun') {
+      const ids = (name: string) => ex.anims.find(a => a.name === name)!.frames[0];
+      const empty = ids('reload_insert')[3];
+      const { ads, lit } = shotgunSights(cells[3], ex.frames[empty].img, ex.frames[ids('fire')[1]].img);
+      for (const image of new Set(ex.frames.map(f => f.img))) addRearSight(image);
+      for (const [name, img, ay] of [['ads', ads, 0], ['ads_fire', lit, 40]] as const) {
+        const index = ex.frames.push({ img, ax: 72, ay }) - 1;
+        ex.anims.push({ name, frames: [[index]], fps: 1, loop: true });
+      }
+      const lift = ids('reload_start');
+      const inspect = [ids('idle')[0], lift[1], lift[2], lift[3], empty, empty, empty, empty, empty];
+      ex.anims.push({ name: 'inspect', frames: [[...inspect, ...inspect.slice(0, 4).reverse()]], fps: 12, loop: false });
+    }
+  }
   const { atlas, image } = buildAtlas(m, ex);
 
   mkdirSync(PUBLIC_DIR, { recursive: true });
@@ -435,6 +540,8 @@ async function runManifest(path: string): Promise<void> {
 
 async function main(): Promise<void> {
   const arg = process.argv[2];
+  if (!arg || arg === 'hud') await extractHud(ROOT);
+  if (arg === 'hud') return;
   let files: string[];
   if (arg) {
     const direct = existsSync(arg) ? resolve(arg) : join(MANIFEST_DIR, extname(arg) ? arg : `${arg}.json`);

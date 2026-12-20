@@ -14,6 +14,7 @@ import {
   isLabelComponent,
   keyPixel,
   mergeComponents,
+  mirrorRegion,
   shelfPack,
   type Mask,
   type RGB,
@@ -21,6 +22,17 @@ import {
 } from './lib';
 
 const BG: RGB = [250, 2, 250];
+
+it('mirrors only the selected leg pixels, including alpha', () => {
+  const img = createImage(5, 2);
+  img.data.set(Array.from({ length: 40 }, (_, i) => i));
+  const before = img.data.slice();
+  mirrorRegion(img, { x: 1, y: 1, w: 3, h: 1 });
+  expect([...img.data]).toEqual([
+    ...before.slice(0, 24), ...before.slice(32, 36), ...before.slice(28, 32),
+    ...before.slice(24, 28), ...before.slice(36),
+  ]);
+});
 
 function maskFrom(rows: string[]): Mask {
   const h = rows.length,

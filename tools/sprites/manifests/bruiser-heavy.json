@@ -1,0 +1,29 @@
+{
+  "source": "assets/sheets/bruiser-fall.png",
+  "name": "bruiser-heavy",
+  "mode": "grid",
+  "anchor": "feet",
+  "anchorX": "torso",
+  "directions": 1,
+  "scale": 0.345,
+  "key": {"opaqueBelow":0.08,"transparentAbove":0.52,"hueTolerance":45},
+  "grid": {"cols":3,"rows":3,"inset":1,"minComponentArea":12},
+  "cellAdjustments": {
+    "0,0": {"mirror":{"x":0,"y":0,"w":415,"h":415}},
+    "1,0": {"mirror":{"x":0,"y":0,"w":415,"h":415}},
+    "2,0": {"mirror":{"x":0,"y":0,"w":415,"h":415}},
+    "0,1": {"mirror":{"x":0,"y":0,"w":415,"h":415}},
+    "2,1": {"mirror":{"x":0,"y":0,"w":415,"h":415}},
+    "0,2": {"mirror":{"x":0,"y":0,"w":415,"h":415}},
+    "1,2": {"mirror":{"x":0,"y":0,"w":415,"h":415}},
+    "2,2": {"mirror":{"x":0,"y":0,"w":415,"h":415}}
+  },
+  "anims": {
+    "idle": {"cells":[[[0,0]]],"fps":4,"loop":true},
+    "reel": {"cells":[[[1,0],[2,0],[1,0],[0,0]]],"fps":11,"loop":false},
+    "knockdown": {"cells":[[[1,0],[2,0],[0,1],[0,1]]],"fps":12,"loop":false},
+    "down": {"cells":[[[0,1]]],"fps":4,"loop":true},
+    "getUp": {"cells":[[[0,1],[2,1],[2,1],[0,0]]],"fps":8,"loop":false},
+    "death": {"cells":[[[1,0],[2,0],[0,2],[1,2],[2,2]]],"fps":10,"loop":false}
+  }
+}

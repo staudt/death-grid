@@ -1,0 +1,22 @@
+{
+  "source": "assets/sheets/electrician-stalk.png",
+  "name": "electrician-motion",
+  "mode": "grid",
+  "anchor": "feet",
+  "anchorX": "torso",
+  "directions": 4,
+  "views": {"source":"assets/sheets/electrician-views.png","scale":0.33,"poses":{"walk":[1,2,3,1,2,0]}},
+  "scale": 0.28,
+  "key": {"opaqueBelow":0.08,"transparentAbove":0.52,"hueTolerance":45},
+  "grid": {"cols":6,"rows":2,"inset":1,"minComponentArea":12,"splits":[290,590,870,1176,1480]},
+  "anims": {
+    "walk": {"cells":[[[0,0],[1,0],[3,0],[2,0],[4,0],[5,0]]],"fps":7,"loop":true},
+    "reel": {"cells":[[[0,1],[1,1],[1,1],[0,1]]],"fps":11,"loop":false},
+    "knockdown": {"cells":[[[0,1],[1,1],[2,1],[3,1]]],"fps":12,"loop":false},
+    "down": {"cells":[[[3,1]]],"fps":4,"loop":true},
+    "getUp": {"cells":[[[4,1],[4,1],[5,1],[5,1],[2,0]]],"fps":8,"loop":false}
+  },
+  "cellAdjustments": {
+    "2,0": {"columns":[590,892]}
+  }
+}

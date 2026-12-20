@@ -1,0 +1,14 @@
+{
+  "source": "assets/sheets/kick.png",
+  "name": "kick",
+  "mode": "grid",
+  "anchor": "feet",
+  "anchorX": "body",
+  "directions": 1,
+  "scale": 0.25,
+  "key": { "opaqueBelow": 0.08, "transparentAbove": 0.52, "hueTolerance": 45 },
+  "grid": { "cols": 3, "rows": 1, "inset": 1 },
+  "anims": {
+    "kick": { "cells": [[[0,0],[1,0],[1,0],[2,0],[0,0]]], "fps": 16, "loop": false }
+  }
+}

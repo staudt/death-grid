@@ -1,0 +1,78 @@
+{
+  "source": "assets/sheets/sprinter-motion.png",
+  "name": "sprinter-motion",
+  "mode": "grid",
+  "anchor": "feet",
+  "anchorX": "torso",
+  "directions": 4,
+  "views": {"source":"assets/sheets/sprinter-views.png","scale":0.39,"poses":{"run":[1,2,3,1,2,3]},"cellAdjustments":{"2,0":{"lift":5}}},
+  "scale": 0.27,
+  "key": {
+    "opaqueBelow": 0.08,
+    "transparentAbove": 0.52,
+    "hueTolerance": 45
+  },
+  "grid": {
+    "cols": 6,
+    "rows": 2,
+    "inset": 2,
+    "minComponentArea": 12
+  },
+  "cellAdjustments": {
+    "3,0": {
+      "mirror": {
+        "x": 76,
+        "y": 196,
+        "w": 144,
+        "h": 239
+      }
+    },
+    "4,0": {
+      "mirror": {
+        "x": 78,
+        "y": 245,
+        "w": 140,
+        "h": 190
+      }
+    },
+    "5,0": {
+      "mirror": {
+        "x": 78,
+        "y": 191,
+        "w": 138,
+        "h": 244
+      },
+      "lift": 21
+    },
+    "2,0": {
+      "lift": 21
+    }
+  },
+  "anims": {
+    "run": {
+      "cells": [[[0, 0], [1, 0], [5, 0], [3, 0], [4, 0], [2, 0]]],
+      "fps": 14,
+      "loop": true
+    },
+    "reel": {
+      "cells": [[[0, 1], [1, 1], [1, 1], [0, 1]]],
+      "fps": 11,
+      "loop": false
+    },
+    "knockdown": {
+      "cells": [[[0, 1], [1, 1], [2, 1], [3, 1]]],
+      "fps": 12,
+      "loop": false
+    },
+    "down": {
+      "cells": [[[3, 1]]],
+      "fps": 4,
+      "loop": true
+    },
+    "getUp": {
+      "cells": [[[4, 1], [4, 1], [5, 1], [5, 1], [0, 0]]],
+      "fps": 8,
+      "loop": false
+    }
+  }
+}

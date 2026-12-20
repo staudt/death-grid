@@ -3,6 +3,35 @@
 How to prompt ChatGPT image generation for sheets that `npm run sprites` ingests with minimal fuss.
 Pipeline: `assets/sheets/<name>.png` + `tools/sprites/manifests/<name>.json` -> `npm run sprites` -> `public/sprites/<name>.png|json` (format in `src/assets/atlas.ts`).
 
+## Sodium Steps art direction
+
+Use [Sodium Steps](../assets/concept/sodium-steps.png) for the Brazilian hillside alley and the enemy at rest. Keep the warm pool of streetlight on clay brick and patched plaster. Cool highlights on the concrete steps lead the player uphill. Frame the skyline with wires, stacked homes and a blue water tank.
+
+Keep the tilted head, loose shoulders, worn shirt, denim shorts and flip-flops. Give the possessed two distinct bright yellow eyes with pale centers. Keep the glow close to the eyes and leave out Blackout's red fissures.
+
+For fast arcade combat, make the attack readable from the whole silhouette. The [attack preview](../assets/concept/sodium-steps-strike.gif) shows the Possessed raking with bare hands, the Sprinter swinging her facão, the Electrician hurling a charge and an earlier Bruiser hook. The playable Bruiser now uses a front kick with contact on frame three. The other attacks make contact or release on frame four. Keep the original build consistent between poses. Check against brick and shadow at 640×360 before expanding to eight directions.
+
+### Four-way enemy views
+
+The Possessed, Sprinter, Electrician and Bruiser use directions 0 front, 1 screen left, 2 rear and 3 screen right. Reactions, falls, recovery and death keep their single front strip. The legacy zombie keeps its eight views.
+
+Each `*-views.png` is a four-column grid. Rows one and two show the right profile, with idle and three strides followed by four attack poses. Rows three and four repeat the layout from behind. The Bruiser uses a separate `bruiser-boot-views.png` for kicks. In a manifest, `views.poses` maps each front animation tick to a profile cell numbered 0 through 7 in reading order. The extractor takes the rear pose two rows below and mirrors the right profile and anchor for the left view. Keep the contact tick aligned with the front pose. Rebuild with `npm run sprites` and rotate each clip in `/tools/sprites/preview.html`.
+
+### Front movement and damage reactions
+
+Watch the [movement](../assets/concept/sodium-steps-stride.gif) and [knockdown and death](../assets/concept/sodium-steps-knockdown-death.gif) previews. Rebuild with `npm run sprites` and step through frames in `/tools/sprites/preview.html`. Use `-motion` for movement and reactions and `-combat` for attacks and deaths. The Bruiser uses `bruiser-carry` for walking and idle, `bruiser-kick` for the front kick, `bruiser-heavy` for reactions and death, and `bruiser-rotary` for hip fire. The muzzle stays on screen left and aims slightly inward. Keep the Bruiser seated with his boots forward until he starts to get up. Reserve the blood-stained shirt and face-down pose in a pool of blood for death.
+
+| Character | Movement | Poses | FPS |
+|---|---|---|---|
+| Possessed | Uneven shamble with dragging feet and a dropped shoulder | 6 | 5 |
+| Sprinter | Forward sprint with a low facão and two airborne poses | 6 | 14 |
+| Electrician | Low stalking stride, raised shoulders and sparking fingers | 6 | 7 |
+| Bruiser | Side carry | 4 | 6 |
+
+The motion sheets have six columns and two rows facing the camera. Row one holds movement. Keep gear on the same side. The Sprinter's flight frames use a ground anchor below the shoes. Check the extracted animation in playback order when revising the sheets. The Possessed sweeps from screen left to right with normal human fingers. Keep the speed lines on the left behind the hand. His hand crosses a grid boundary during wind-up. The combat manifest uses per-cell column bounds and component filtering to separate neighboring hands.
+
+Row two supplies two reactions. Play `reel` once for a standing hit. For a knockdown play `knockdown` once, hold `down` until recovery starts, then play `getUp` once before resuming movement. Fatal hits switch to the combat sheet's second row and finish face down with the eyes dark.
+
 ## 0. Pipeline status you must know first
 
 Verified against `tools/sprites/lib.ts` (running `keyPixel` on each colour):
@@ -147,7 +176,6 @@ Alignment is by overlap with idle frame 0 (search radius 30 px, flash pixels ign
 
 Other weapons: same file, change `source`, `name` and `bands` (one entry per row, anims in order):
 - pistol: idle 4, fire 5, reload 6, switch_in 4, switch_out 4
-- smg: idle 4, fire 4 (loop), reload 6, switch_in 4, switch_out 4
 - melee: idle 4, swing_1 6 (`align: false`), swing_2 6 (`align: false`), switch_in 4, switch_out 4
 - grenade: idle 4, pull_pin 4, throw 6 (`align: false`), switch_in 4, switch_out 4
 
@@ -161,48 +189,32 @@ Recoil: because alignment cancels baked position shifts, treat the fire frames a
 - Override naming: save `public/textures/<name>.png` and list the name in `public/textures/index.json` (`["brick_red", "tile_white"]`, shape to be confirmed against the loader). Current procedural names in `src/content/procedural.ts`: `brick_red`, `brick_dark`, `concrete`, `concrete_stripe`, `tile_white`, `floor_tile`, `asphalt`, `ceiling`, `door_metal`, `sky_night`. Check that file for newer names before generating.
 - Seam check: offset the image by 50% in both axes in an editor; any visible cross is a seam.
 
-### (d) Props and pickups: grid, 6 x 4, 1536x1024 (cell 256x256)
+### (d) Props and pickups
 
-One prop per cell, bottom-centre anchored (the extractor uses the lowest opaque row). Short loops (burning barrel, blinking light) take consecutive cells. `anchorX: body` centres on the silhouette.
+Run `npm run sprites -- props`. The [manifest](../tools/sprites/manifests/props.json) combines two four-column grids on magenta. The extractor scales the second sheet to match the first sheet's cell width. The editor and game load the same atlas. Check all frames in `/tools/art-preview.html`.
 
-```json
-{
-  "source": "assets/sheets/props.png",
-  "name": "props",
-  "mode": "grid",
-  "anchor": "feet",
-  "anchorX": "body",
-  "directions": 1,
-  "scale": 0.5,
-  "grid": { "cols": 6, "rows": 4, "inset": 8, "minComponentArea": 12 },
-  "anims": {
-    "medkit":    { "cells": [[[0, 0]]], "fps": 1, "loop": false },
-    "barrel":    { "cells": [[[3, 1]]], "fps": 1, "loop": false },
-    "barrel_burning": { "cells": [[[0, 2], [1, 2], [2, 2]]], "fps": 6, "loop": true }
-  }
-}
-```
+| Sheet | Row | Left to right |
+|---|---|---|
+| props.png | 1 | Barrel, crate, sandbags, dumpster |
+| props.png | 2 | Streetlamp, trash bags, fallen body, unused tire |
+| props.png | 3 | Four burning barrel frames at 10 fps |
+| pickups.png | 1 | Medkit, shells, 9mm box, vest |
+| pickups.png | 2 | Red, blue and yellow keycards, unused cartridges |
 
-Add one `anims` entry per cell you want (unused cells are simply not referenced). Pickups should be about 60% of the cell, crates and barrels about 85%.
+Anchor the lamp at its base and the body at its center. The first burning barrel frame sets the scale for all four so the flame can change height without moving the drum.
 
-### (e) HUD portrait (optional): grid, 4 x 2, 1024x512 (cell 256x256)
+### SMG
 
-Head and shoulders, cut out against the key colour (so the HUD can sit it on any panel). Healthy, hurt 1, hurt 2, hurt 3, dead, look left, look right, grin/pickup. Frame 0..7 in reading order.
+Run `npm run sprites -- smg`. The three rows of `smg.png` hold idle, muzzle flash and recoil, then three magazine poses, then charging, aimed idle and aimed fire. The two iron sight poses share a screen-space aim point. Check the slot 4 switch, reload and sustained fire in `/tools/weapon-preview.html#weapon=smg`.
 
-```json
-{
-  "source": "assets/sheets/portrait.png", "name": "portrait", "mode": "grid", "anchor": "feet",
-  "anchorX": "body", "directions": 1, "scale": 0.25,
-  "grid": { "cols": 4, "rows": 2, "inset": 8, "minComponentArea": 12 },
-  "anims": {
-    "healthy": { "cells": [[[0, 0]]], "fps": 1, "loop": false },
-    "hurt_1":  { "cells": [[[1, 0]]], "fps": 1, "loop": false },
-    "hurt_2":  { "cells": [[[2, 0]]], "fps": 1, "loop": false },
-    "hurt_3":  { "cells": [[[3, 0]]], "fps": 1, "loop": false },
-    "dead":    { "cells": [[[0, 1]]], "fps": 1, "loop": false }
-  }
-}
-```
+### (e) Bottom HUD
+
+Run `npm run sprites -- hud` to build the PNGs in `public/sprites/hud/`. Preview at `/tools/ui-preview.html#faces`.
+
+- `assets/sheets/hud-portrait.png` supplies the healthy portrait, glances, grin and grimace from its first two rows. Keep the eyes aligned across expressions.
+- `assets/sheets/hud-damage.png` supplies six 512-pixel square cells in two rows. The first row shows light, moderate and heavy injuries. The second shows critical injuries, death and a wounded grimace. The extractor aligns these with the healthy face and writes them into the last two rows of the 64-pixel runtime atlas.
+- `assets/sheets/hud-items.png` uses four columns and two rows with transparent padding. Put the machete, revolver, shotgun and SMG on top. Put the medical cross, shield, cartridges and shells below.
+- `src/ui/digits.ts` defines the shaded bitmap numerals for counters and slot numbers.
 
 ## 5. Ready-to-paste prompts
 
@@ -290,19 +302,15 @@ Each weapon prompt below uses the same RULES; only the weapon and the row list c
 RULES (shared): First-person weapon viewmodel as in a 90s FPS, seen from behind the weapon, right hand holding it, lower-right of frame, same camera framing in every frame. Gritty pixel art, muted palette, red accents, light from top-left. Sheet 1536x1024 px, flat pure #00FF00 background, one colour, no noise, no grid lines, no labels, no text, no shadows. Frames are in horizontal rows ("bands"), left to right, evenly spaced with at least 40 px of empty background between frames and at least 20 px between rows. Each frame about 230x110 px (forearm and gun body end with a flat horizontal cut at the same y in every frame of the row, as if cropped by the screen bottom). The weapon is a RIGID object: identical scale and proportions in every frame; the grip, the trigger hand and the receiver stay pinned to exactly the same pixel position in every frame of idle, fire, pump and reload. Only parts move that really move (pump slide, bolt, shell, magazine, off-hand, flash). Recoil: barrel lifts slightly, no scaling. Muzzle flash is drawn touching the barrel. No green in the art.
 ```
 
-### 5.7 Shotgun re-do (scale-consistent)
+### 5.7 Shotgun (slot 3)
 
-Attach the old shotgun sheet as the design reference, plus the rules above.
+Run `npm run sprites -- shotgun` to rebuild the atlas and debug previews. The source in `assets/sheets/shotgun.png` is a ChatGPT image edit of the original concept sheet. Use it as the reference for future edits. Keep the same glove, metal highlights and silhouette, with no spare shells or optic. The main sheet has no labels. The manifest replaces the insert row and nearby transition frames with the four raised poses in `assets/sheets/shotgun-reload.png`. They share an anchor during insertion so only the hand moves. See the [two-shell preview](../assets/concept/shotgun-action.gif).
 
-```
-Redraw the attached shotgun viewmodel sprite sheet as a clean production sheet. Keep the exact design (black pump shotgun, red-dot sight, red shells on the side saddle, fingerless black glove, bare forearm), but make it a RIGID object: identical scale and proportions in every frame (the old sheet changed size between rows: fix that). Sheet 1536x1024 px, flat pure #00FF00 background, one colour, no noise, no grid lines, no labels, no text, no shadows. 8 horizontal rows, band pitch 128 px, frames left to right with at least 40 px of empty background between them and at least 20 px between rows; each frame about 230x100 px; the gun and forearm end in a flat cut at the same y in every frame of a row.
-ROWS top to bottom: 1 idle 4 frames (subtle breathing, 1 px sway only); 2 fire 6 frames (1 rest, 2 flash and barrel lift, 3 flash fading, 4-6 settle back; the muzzle flash touches the barrel); 3 pump 6 frames (slide goes back and forward, shell ejects); 4 reload start 4 frames (gun tilts slightly, off hand moves to shell loop); 5 reload insert shell 4 frames (a red shell is pushed into the port); 6 reload end 4 frames (return to ready); 7 switch in 4 frames (gun rises from below the frame to idle position); 8 switch out 4 frames (gun drops down out of frame).
-In rows 1-6 the grip, trigger hand and receiver are pinned to the same pixel position as idle frame 1. Recoil is a small barrel lift only, never a change of size. Straight-on first-person view from behind the gun, no perspective tilt. Hard-edged pixel art, about 28 colours, 1 px dark outline, no anti-aliasing against the background. No green in the art.
-```
+The [inspection and aiming preview](../assets/concept/shotgun-inspect.gif) shows the empty-hand frames used for inspection. The extractor builds `ads` and `ads_fire` from the last raised pose and the first muzzle flash. When replacing the sheet, check the barrel samples in `tools/sprites/shotgun.ts` and verify the brass bead sits between the two ears at screen center.
 
 ### 5.8 Revolver (slot 2)
 
-Run `npx tsx tools/sprites/revolver.ts` to rebuild the atlas and [animation preview](../assets/concept/revolver-action.gif). The three transparent sources are `revolver-idle-grit.png`, `revolver-reload.png` and `revolver-ads.png` in `assets/sheets/`. The script anchors the front sight, stages the loader hand and ejected cases, and derives the switch and recoil poses. Frame 12 of 18 seats the loader. Keep the insertion time in the weapon definition in sync.
+Run `npx tsx tools/sprites/revolver.ts` to rebuild the atlas and [animation preview](../assets/concept/revolver-action.gif). The three transparent sources are `revolver-idle-grit.png`, `revolver-reload.png` and `revolver-ads.png` in `assets/sheets/`. The script anchors the front sight, stages the loader hand and ejected cases, and derives the switch and recoil poses. The [inspection](../assets/concept/revolver-inspect.gif) turns the closed revolver toward the player for a closer look. Frame 12 of 18 seats the loader. Keep the insertion time in the weapon definition in sync.
 
 #### Retired pistol concept
 
@@ -345,23 +353,13 @@ Each tile is a flat, front-on, orthographic, fully opaque texture with NO perspe
 TILES in reading order (row by row): 1 brick_red: red-brown brick with a painted graffiti tag; 2 brick_dark: dark soot-stained brick; 3 concrete: poured concrete with panel seams; 4 concrete_stripe: concrete with a red horizontal band; 5 tile_white: white subway tile, grimy grout; 6 tile_green: white subway tile with a dark-green stripe; 7 floor_tile: worn grey-beige floor tile 16 px squares, blood speckles; 8 asphalt: wet dark asphalt with faint puddle highlights; 9 lab_panel: grey lab wall panels with rivets; 10 lab_panel_hazard: lab panel with a yellow-black hazard stripe at the bottom; 11 lab_panel_red: lab panel with a red band; 12 door_metal: riveted steel door with a hazard stripe and a small window; 13 door_vault: heavy grey door with a red hand wheel (flat, front-on); 14 ceiling: dark ceiling panel with a light-grey grid; 15 grate: metal floor grating; 16 sewer_brick: damp green-grey (muted, not lime) brick.
 ```
 
-### 5.13 Props and pickups sheet
+### 5.13 Props and pickups
 
-```
-Create ONE pixel-art props sheet for a retro 90s first-person shooter (gritty modern zombie outbreak, night, muted palette with red accents): 1536x1024 px, exactly 6 columns x 4 rows of 256x256 px cells, one object per cell, no gutters.
-BACKGROUND: perfectly flat pure #00FF00, one colour, no noise, no grid lines, no borders, no labels, no text, no ground shadow, no floor. No green on the objects.
-CAMERA: straight-on, eye level, orthographic, no top-down tilt, no perspective, light from top-left, warm. Each object stands on the same baseline row (232 px from the cell top), centred horizontally, at least 12 px margin to the cell edges; nothing crosses a cell boundary.
-SCALE: pickups (small items) fill about 55% of the cell height, crates and barrels about 85%, relative size consistent between them.
-CELLS in reading order: 1 medkit (white box, red cross); 2 pistol ammo box; 3 shotgun shells box; 4 SMG magazine box; 5 body armor vest; 6 grenade pickup; 7 red keycard; 8 blue keycard; 9 yellow keycard; 10 brass key; 11 wooden crate; 12 big wooden crate; 13 steel barrel; 14 red explosive barrel; 15-17 burning barrel animation (3 frames, flames change, barrel identical); 18 sandbag stack; 19 floor lamp (lit); 20 dead body on the ground (lying flat); 21 blood pool; 22 shell casing pile; 23 ammo crate (olive military); 24 toxic waste barrel (yellow with a black symbol).
-STYLE: hard-edged pixel art, about 20 colours per object, 1 px dark outline, no anti-aliasing against the background.
-```
+Generate each sheet separately using the four-column layouts in section (d). Use square cells, solid magenta #FF00FF, clear margins and no shadows on the ground. Give each object dark outlines, warm sodium highlights and cool blue shadows. Draw the scenery at eye level. Keep the burning drum fixed and vary the flame tips. Make the health cross, shield, brass rounds, red shells and key symbols large enough to recognize at 24 pixels.
 
-### 5.14 HUD portrait (optional)
+### 5.14 HUD portrait
 
-```
-Create ONE pixel-art HUD portrait sheet for a retro 90s FPS: the hero (short brown hair, stubble, grim determined face) as in the attached concept art HUD. 1024x512 px, exactly 4 columns x 2 rows of 256x256 px cells. Head and shoulders, front view, same size and position in every cell, on a flat pure #00FF00 background, no frame, no text, no grid lines.
-CELLS in reading order: 1 healthy; 2 slightly hurt (scratch); 3 hurt (blood on the face, bruise); 4 badly hurt (swollen eye, heavy blood); 5 dead (eyes closed, head slumped); 6 looking left; 7 looking right; 8 grin (item pickup). Hard-edged pixel art, about 24 colours, light from top-left. No green in the art.
-```
+Create a square, three-by-three pixel-art portrait sheet of the same dark-haired female survivor throughout. Keep her head straight, the eyes aligned, and the scale and warm side lighting consistent. Use a charcoal backdrop with no frames or gutters. In reading order draw neutral, glance left, glance right, grin, pain, light injuries, moderate injuries, heavy injuries and dead with eyes closed.
 
 ## 6. Validation checklist
 
@@ -399,7 +397,7 @@ CELLS in reading order: 1 healthy; 2 slightly hurt (scratch); 3 hurt (blood on t
 
 ## 8. Aim-down-sights (ADS) art
 
-Side-view weapon sprites can't be aimed: their sight isn't on the line to screen center. So ADS switches to a **rear view looking down the sight**. Until you supply art, the engine draws a procedural one (`src/content/adsSight.ts`): a red dot for the shotgun and SMG, iron sights for the pistol.
+Aiming switches to a rear view. The shotgun centers its brass front bead in an open rear notch. The SMG uses a red dot. The shotgun and revolver use atlas frames. The SMG and missing-art fallback use `src/content/adsSight.ts`.
 
 To replace it, add one or two rows to the weapon's sheet and manifest:
 
@@ -410,10 +408,14 @@ Composition: the receiver and hands fill the bottom ~40%, and the sight window s
 
 ```
 Pixel art first-person "aim down sights" view of the [shotgun / SMG / pistol] from the earlier sheet,
-seen from directly behind the gun with the eye aligned to the [holographic red-dot sight / iron sights].
+seen from directly behind the gun with the eye aligned to the [brass bead and rear notch / holographic red-dot sight / iron sights].
 Gloved hands (fingerless gloves, dark jacket sleeves) grip the gun from below. The gun is centered
 horizontally; the sight window/aim point is exactly at the horizontal center, about 45% from the top.
 2 cells side by side, each 512x384 px: cell 1 idle, cell 2 firing (muzzle flash beyond the sight,
 gun nudged up 6 px). Same scale and position in both cells. Flat pure #00FF00 background, no text,
 no grid lines, no shadows. Gritty 90s FPS pixel art, limited palette, hard edges, lit from top-left.
 ```
+
+### Machete
+
+The extractor stacks the transparent 3 by 3 sheets `machete.png` and `machete-slices.png` from `assets/sheets/`. Both anchor coordinates mark the fist in source cell pixels. Use the bottom-right panel of the supplied melee GIF as the motion reference. Frames 40 to 44 sweep left, 44 to 49 sweep right, 49 to 54 finish overhead and 54 to 61 recover. Each frame lasts 90 ms. The shared endpoints keep the hand in place at both reversals. In `src/game/machete.ts`, positions use the panel's 600 by 400 coordinates and angles are radians clockwise from upright. The fourth value is the source sprite's tilt. Keep the keys in sync with the cells in `tools/sprites/manifests/machete.json`. Check motion in the [weapon preview](../tools/weapon-preview.html#weapon=machete).

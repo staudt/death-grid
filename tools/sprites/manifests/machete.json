@@ -1,0 +1,28 @@
+{
+  "source": "assets/sheets/machete.png",
+  "appendSheet": "assets/sheets/machete-slices.png",
+  "name": "machete",
+  "mode": "grid",
+  "anchor": "feet",
+  "directions": 1,
+  "sourceAlpha": true,
+  "scale": 0.4,
+  "grid": { "cols": 3, "rows": 6, "inset": 2, "minComponentArea": 500 },
+  "cellAdjustments": {
+    "0,0": { "anchorX": 225, "anchorY": 324 },
+    "1,1": { "anchorX": 235, "anchorY": 265 },
+    "2,0": { "anchorX": 205, "anchorY": 303 },
+    "2,3": { "anchorX": 180, "anchorY": 163 },
+    "2,2": { "anchorX": 225, "anchorY": 226 },
+    "1,4": { "anchorX": 165, "anchorY": 96 },
+    "0,4": { "anchorX": 340, "anchorY": 143 },
+    "0,2": { "anchorX": 190, "anchorY": 224 }
+  },
+  "anims": {
+    "idle":  {"cells":[[[0,0]]],"fps":1,"loop":true},
+    "left":  {"cells":[[[0,0],[0,0],[1,1],[2,0],[2,0]]],"fps":11.111111,"loop":false},
+    "right": {"cells":[[[2,0],[2,3],[2,3],[1,4],[0,2],[0,2]]],"fps":11.111111,"loop":false},
+    "chop":  {"cells":[[[0,2],[0,2],[0,4],[0,4],[0,2],[0,0]]],"fps":11.111111,"loop":false},
+    "guard": {"cells":[[[2,2]]],"fps":1,"loop":true}
+  }
+}

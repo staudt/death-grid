@@ -20,12 +20,15 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
+| Favela building kit | Done | 15 materials including the hillside sky, editor sky selection and Favela Steps sample |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
 | A Art pipeline & polish | In progress | Matching SMG recoil from the hip and down sights, lower hip position, clear iron sights and inspection playable. Pickup, scenery and SMG sheets complete. Faster close-range shocks, faster tracking minigun bursts and four-way enemy sprites playable. Enemy infighting, charged kicks and stronger sprint and jump kicks playable. Compact bitmap HUD with four visible injury stages playable. Automatic reloads, last-magazine warnings and crowd collision playable. Slot 1 machete supports the three-swing combo, charged chops, sprint attacks and jump attacks. Electrician volleys, Sprinter follow-up attacks, Bruiser hip fire, kick recovery, seated knockdowns and distinct death poses playable in preview. Shotgun iron sights and raised reload, inspection for the shotgun and six-shot .38, default .38, stronger headshot blood spray and cumulative leg knockdowns playable |
 
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Favela building kit.** Open [Favela Steps](http://localhost:5173/tools/editor.html?level=favela) or play `/?level=favela`. Search the Catalog for `favela_`. Selecting a sky changes the entire level. The sample is a walkable material study without enemies or an exit. See the [brush guide](../assets/favela/README.md) for combinations and regeneration.
 
 **Machete attacks.** Hold left mouse for a raised chop, release to strike or right-click to cancel into guard. The meter fills in one second and movement slows while charging. A body hit deals 46 damage with a 35% knockdown chance, 46 and 75% while sprinting, 54 and 95% in midair, or 80 and 100% at full charge. Bruisers resist these knockdown rolls. Leg hits still use the existing trip rules.
 

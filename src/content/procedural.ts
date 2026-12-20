@@ -1123,3 +1123,17 @@ export const textures: TextureCatalog = {
   door_key_yellow: { category: 'edge', create: () => doorKey('door_key_yellow', 24, KEY_YELLOW) },
   sky_night: { category: 'sky', create: () => sky('sky_night', 25) },
 };
+
+// Keep each PNG independently addressable even when running without browser assets.
+const favelaFallbacks: Record<string, string> = {
+  brick: 'brick_red', window_lit: 'brick_red', meter: 'brick_red',
+  plaster: 'concrete', door: 'metal_shutter', window: 'concrete',
+  concrete: 'concrete', ochre: 'concrete', tin: 'metal_shutter', riser: 'concrete',
+  cement: 'sidewalk', wet: 'wet_asphalt', drain: 'asphalt', patio: 'floor_tile',
+  sky: 'sky_night',
+};
+for (const [suffix, fallback] of Object.entries(favelaFallbacks)) {
+  const name = 'favela_' + suffix;
+  const base = textures[fallback];
+  textures[name] = { category: base.category, create: () => ({ ...base.create(), name }) };
+}

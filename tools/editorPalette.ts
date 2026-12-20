@@ -23,7 +23,7 @@ export function createPalette(host: HTMLElement, current: () => LevelDataV2, edi
   paint.textContent = 'Use brush';
   actions.append(add, paint);
   const help = document.createElement('p');
-  help.textContent = 'Choose a texture below to update every use of this brush.';
+  help.textContent = 'Textures update every use of this brush. Skies apply to the whole level.';
   host.append(row, face, options, actions, help);
   const edge = () => group.value === 'edge';
   const defs = (level: LevelDataV2) => edge() ? level.edgeBrushes ?? {} : level.brushes;

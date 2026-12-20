@@ -189,7 +189,10 @@ function catalog() {
   results.replaceChildren();
   const matches = (name: string) => name.includes(filter.value.trim().toLowerCase());
   for (const [name, texture] of Object.entries(pack.textures)) {
-    if (matches(name)) line(results, texture.category, name, name, () => palette.texture(name));
+    if (!matches(name)) continue;
+    if (texture.category === 'sky') {
+      line(results, 'Level sky', name, name, () => edit(level => { level.sky = name; }));
+    } else line(results, texture.category, name, name, () => palette.texture(name));
   }
   for (const type of pack.entities) if (matches(type)) line(results, 'entity', type);
   for (const name of Object.keys(pack.props)) if (matches(name)) line(results, 'prop', name);
@@ -778,6 +781,7 @@ if (matchMedia('(min-width: 1200px) and (min-height: 640px)').matches) {
   el('camera').setAttribute('aria-pressed', 'true');
 }
 load();
+document.body.inert = false;
 new ResizeObserver(() => {
   canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
   canvas.height = Math.round(canvas.clientHeight * devicePixelRatio);

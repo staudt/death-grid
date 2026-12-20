@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "name": "Favela Steps",
+  "mode": "explore",
+  "objective": "Climb the steps to the rooftop patio",
+  "rows": [
+    "BBBBBBBBBBBBBB",
+    "BBBBBBBBBOOOTB",
+    "BBBLBMBHHppppH",
+    "B..ww..abcdppH",
+    "B.wgww.abcdppH",
+    "B..ww..abcdppH",
+    "BSWSDSSHHppppH",
+    "BBBBBBBBBTTTOB",
+    "BBBBBBBBBBBBBB"
+  ],
+  "brushes": {
+    "B": { "side": "favela_brick", "floorZ": 1 },
+    "L": { "side": "favela_window_lit", "floorZ": 1 },
+    "M": { "side": "favela_meter", "floorZ": 1 },
+    "S": { "side": "favela_plaster", "floorZ": 1 },
+    "W": { "side": "favela_window", "floorZ": 1 },
+    "D": { "side": "favela_door", "floorZ": 1 },
+    "H": { "side": "favela_concrete", "floorZ": 1.75 },
+    "O": { "side": "favela_ochre", "floorZ": 2 },
+    "T": { "side": "favela_tin", "floorZ": 2 },
+    ".": { "floor": "favela_cement" },
+    "w": { "floor": "favela_wet" },
+    "g": { "floor": "favela_drain" },
+    "a": { "side": "favela_riser", "floorZ": 0.25 },
+    "b": { "side": "favela_riser", "floorZ": 0.5 },
+    "c": { "side": "favela_riser", "floorZ": 0.75 },
+    "d": { "side": "favela_riser", "floorZ": 1 },
+    "p": { "floor": "favela_patio", "floorZ": 1 }
+  },
+  "defaultFloor": "favela_cement",
+  "defaultCeil": null,
+  "sky": "favela_sky",
+  "ambient": [0.47, 0.53, 0.75],
+  "fog": { "color": [12, 15, 40], "far": 28 },
+  "lights": [
+    { "x": 3.5, "y": 3.15, "radius": 3.6, "color": [1, 0.43, 0.12], "intensity": 1.4 },
+    { "x": 6.9, "y": 4.5, "radius": 4, "color": [0.12, 0.69, 1], "intensity": 1.7 },
+    { "x": 11.5, "y": 2.5, "radius": 3, "color": [1, 0.55, 0.21], "intensity": 0.8, "flicker": 0.03 }
+  ],
+  "entities": [{ "type": "player_start", "x": 1.6, "y": 4.5, "angle": 0 }]
+}

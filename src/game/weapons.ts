@@ -756,9 +756,11 @@ export class Weapons {
   update(dt: number, input: Input, kickTime = Infinity) {
     // The boot retracts at 5/16 s. Bring the gun back over the next 0.17 s.
     const recovery = 0.48;
-    const kicking = kickTime < recovery;
-    const lower = clamp(Math.min(kickTime / 0.09, (recovery - kickTime) / 0.17), 0, 1);
     const p = this.ctx.player;
+    const kicking = p.kneeUp || kickTime < recovery;
+    // Keep the gun down through the first frames of a released charge.
+    const lowerIn = Math.max(this.bootLower, kickTime / 0.09);
+    const lower = p.kneeUp ? 1 : clamp(Math.min(lowerIn, (recovery - kickTime) / 0.17), 0, 1);
     this.bootLower = Math.max(lower * lower * (3 - 2 * lower), p.fallPose ?? 0);
     const sprint = p.sprinting;
 

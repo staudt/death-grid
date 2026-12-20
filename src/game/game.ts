@@ -215,12 +215,14 @@ export class Game {
       this.kickHeld = 0;
       return;
     }
+    let released: number | undefined;
     if (input.released('kick') && (this.kickHeld > 0 || input.pressed('kick'))) {
-      this.zombies.kick(this.kickCharge);
+      released = this.kickCharge;
       this.kickHeld = 0;
     }
     if (!input.isDown('kick')) this.kickHeld = 0;
     else if (this.kickHeld > 0 || input.pressed('kick')) this.kickHeld += dt;
+    return released;
   }
 
   /* ------------------------------------------------------------------ simulation */
@@ -237,9 +239,11 @@ export class Game {
     ctx.time = this.time;
     const p = this.player;
 
+    const kick = this.updateKick(dt);
+    p.kneeUp = this.kickCharge > 0;
     p.update(dt, this.input, this.map, this.weapons.aim > 0.5 ? 0.7 : 1);
     if (this.input.pressed('use')) this.tryUse();
-    this.updateKick(dt);
+    if (kick !== undefined) this.zombies.kick(kick);
     this.map.updateDoors(dt, (door) => {
       if (this.map.occupiesDoor(door, p.x, p.y, PLAYER_RADIUS, p.z, p.crouching ? CROUCH_HEIGHT : STAND_HEIGHT)) return true;
       return this.zombies.zombies.some((z) => z.alive && this.map.occupiesDoor(door, z.x, z.y, z.radius, z.z, z.height));
@@ -481,10 +485,11 @@ export class Game {
     const boot = this.assets.atlases.get('kick');
     if (boot && p.health > 0) {
       const clip = boot.anims.kick;
-      const phase = this.zombies.kickTime * clip.fps;
+      const phase = p.kneeUp ? 0 : this.zombies.kickTime * clip.fps;
       if (phase < clip.frames[0].length) {
         const frame = clip.frames[0][Math.floor(phase)];
-        const drop = Math.max(0, 1 - phase, phase - 4);
+        const rise = p.kneeUp || this.zombies.chargedKick ? 0 : 1 - phase;
+        const drop = Math.max(0, rise, phase - 4);
         drawScreenFrame(v, boot, frame, v.W * 0.48, v.H * (1 + drop * 0.24), v.H / 325);
       }
     }

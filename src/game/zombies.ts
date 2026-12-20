@@ -16,6 +16,7 @@ export class ZombieManager {
   readonly orbs: ElectricOrbs;
   private readonly reeled = new Set<Zombie>();
   private lastKick = -Infinity;
+  chargedKick = false;
 
   constructor(
     private readonly ctx: GameContext,
@@ -33,6 +34,7 @@ export class ZombieManager {
   kick(charge = 0) {
     if (this.ctx.player.recovering || this.kickTime < 0.58) return;
     this.lastKick = this.ctx.time;
+    this.chargedKick = charge > 0;
     const { player: p, map, sfx } = this.ctx;
     const fx = Math.cos(p.angle);
     const fy = Math.sin(p.angle);
@@ -172,6 +174,7 @@ export class ZombieManager {
     this.reeled.clear();
     this.orbs.clear();
     this.lastKick = -Infinity;
+    this.chargedKick = false;
     this.removeWhere(() => true);
   }
 }

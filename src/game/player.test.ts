@@ -44,6 +44,22 @@ describe('player over heights (testbed)', () => {
     expect(p.x).toBeLessThan(1.4);
   });
 
+  it('limits sprint momentum and diagonal movement while the knee is raised', () => {
+    const { p, map } = setup(2.5, 1.5, 0);
+    const sprint = holding('forward', 'right', 'sprint');
+    p.vx = 4.8;
+    p.kneeUp = true;
+    for (let i = 0; i < 15; i++) {
+      p.update(1 / 60, sprint, map);
+      expect(p.sprinting).toBe(false);
+      expect(Math.hypot(p.vx, p.vy)).toBeLessThanOrEqual(0.901);
+    }
+    p.kneeUp = false;
+    p.update(1 / 60, sprint, map);
+    expect(p.sprinting).toBe(true);
+    expect(Math.hypot(p.vx, p.vy)).toBeGreaterThan(0.9);
+  });
+
   it('climbs the stairs one 0.25 step at a time', () => {
     // Stairs at x 2..5: rows 5, 4, 3, 2 = 0.25, 0.5, 0.75, 1.0.
     const { map, p } = setup(3.5, 6.5, NORTH);

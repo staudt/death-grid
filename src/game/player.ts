@@ -44,6 +44,7 @@ export class Player {
   health = 100;
   armor = 0;
   sprinting = false;
+  kneeUp = false;
   crouching = false;
   keys = new Set<string>();
   /** Solid round obstacles (props like barrels, crates). */
@@ -120,8 +121,8 @@ export class Player {
     if (input.isDown('left')) st -= 1;
     if (this.recovering) fw = st = 0;
     const len = Math.hypot(fw, st);
-    this.sprinting = input.isDown('sprint') && fw > 0 && !this.crouching;
-    const maxSpeed = (this.crouching ? CROUCH : this.sprinting ? SPRINT : WALK) * speedMul;
+    this.sprinting = input.isDown('sprint') && fw > 0 && !this.crouching && !this.kneeUp;
+    const maxSpeed = this.kneeUp ? WALK * 0.3 : (this.crouching ? CROUCH : this.sprinting ? SPRINT : WALK) * speedMul;
 
     const ca = Math.cos(this.angle);
     const sa = Math.sin(this.angle);
@@ -142,6 +143,15 @@ export class Player {
     } else if (this.grounded) {
       this.vx = damp(this.vx, 0, FRICTION, dt);
       this.vy = damp(this.vy, 0, FRICTION, dt);
+    }
+
+    // Cut sprint momentum immediately, without weakening external knockback.
+    if (this.kneeUp) {
+      const speed = Math.hypot(this.vx, this.vy);
+      if (speed > maxSpeed) {
+        this.vx *= maxSpeed / speed;
+        this.vy *= maxSpeed / speed;
+      }
     }
 
     const wasGrounded = this.grounded;

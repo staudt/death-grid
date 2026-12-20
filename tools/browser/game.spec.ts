@@ -163,7 +163,18 @@ test('holding E fills the meter and kicks only on release', async ({ page }) => 
   await page.keyboard.down('e');
   const meter = page.locator('.dg-kick-meter');
   await expect(meter).toBeVisible();
+  await page.mouse.down();
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('w');
   await expect(meter).toHaveClass(/full/);
+  const stance = await page.evaluate(() => {
+    const { player, weapons } = window.game;
+    return { raised: player.kneeUp, sprint: player.sprinting, ammo: weapons.hud().ammoMag };
+  });
+  expect(stance).toEqual({ raised: true, sprint: false, ammo: 6 });
+  await page.keyboard.up('w');
+  await page.keyboard.up('Shift');
+  await page.mouse.up();
   expect(await meter.evaluate(el => parseFloat(getComputedStyle(el, '::before').height))).toBeGreaterThan(0);
   expect(await page.evaluate(() => {
     const { zombies, player } = window.game;
@@ -176,6 +187,7 @@ test('holding E fills the meter and kicks only on release', async ({ page }) => 
   })).toBe(true);
   await page.keyboard.up('e');
   await expect(meter).toBeHidden();
+  expect(await page.evaluate(() => window.game.player.kneeUp)).toBe(false);
   const hit = await page.evaluate(() => {
     const target = window.game.zombies.zombies[0];
     return { damage: target.maxHp - target.hp, state: target.state };

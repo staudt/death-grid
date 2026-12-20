@@ -186,7 +186,7 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
     fireInterval: 0.075,
     auto: true,
     reload: 'mag',
-    recoil: { pitch: 0.006, yaw: 0.0035 },
+    recoil: { pitch: 0.015, yaw: 0.0035 },
     range: 40,
     falloff: { start: 0.4, min: 0.45 },
     force: 0.45,
@@ -628,7 +628,7 @@ export class Weapons {
   private climb = 0;
   private drift = 0;
 
-  get aimPitch() { return this.ctx.player.pitch + this.climb; }
+  get aimPitch() { return Math.min(0.6, this.ctx.player.pitch + this.climb); }
   get aimYaw() { return this.ctx.player.angle + this.drift; }
 
   get inspecting() {
@@ -954,7 +954,7 @@ export class Weapons {
       const n = this.burstShots++;
       this.sinceShot = 0;
       const side = n < 3 ? 0.2 : n < 10 ? 1 : n < 21 ? -1 : 0.8;
-      this.climb = Math.min(0.085, this.climb + def.recoil.pitch * adsKick * (n < 7 ? 1 : 0.26));
+      this.climb = Math.min(0.32, this.climb + def.recoil.pitch * adsKick * (n < 7 ? 1 : 0.6));
       this.drift += def.recoil.yaw * adsKick * side;
     } else {
       this.ctx.kick(def.recoil.pitch * adsKick, rng.range(-1, 1) * def.recoil.yaw * adsKick);

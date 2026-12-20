@@ -132,7 +132,7 @@ test('close electrical contact drains health without pushing the player out of r
     for (let i = 0; i < 20; i++) game.update(1 / 60);
     return { x, damage: hp - contact, after: contact - p.health };
   });
-  expect(result).toEqual({ x: 7.5, damage: 20, after: 0 });
+  expect(result).toEqual({ x: 7.5, damage: 28, after: 0 });
 });
 
 test('the Bruiser kick holds fire until the player gets up before the burst', async ({ page }) => {
@@ -299,6 +299,28 @@ test('RELOAD appears above the reticle for the last two rounds and clears on aut
   await expect(ammo).toHaveText('RELOADING');
   await expect(prompt).toBeHidden();
   await expect(ammo).toHaveText('6');
+});
+
+test('last magazine warns above the reticle until ammo is picked up', async ({ page }) => {
+  await page.goto('/?level=testbed');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  await page.evaluate(() => {
+    const guns = window.game.weapons;
+    guns.give('smg');
+    guns['pool'].set('9MM', 0);
+    guns['cores'].find(core => core.def.id === 'smg')!.mag = 8;
+  });
+  await page.waitForFunction(() => window.game.weapons.currentId === 'smg');
+  const prompt = page.locator('.dg-reload-prompt');
+  await expect(prompt).toBeHidden();
+  await page.mouse.down();
+  await expect(prompt).toBeVisible();
+  await expect(prompt).toHaveText('LOW AMMO');
+  await expect(prompt).toHaveText('NO AMMO');
+  await page.mouse.up();
+  await page.evaluate(() => window.game.weapons.addAmmo('9MM', 30));
+  await expect(prompt).not.toHaveText('NO AMMO');
 });
 
 test('start a survival run, walk, pause and restart', async ({ page }) => {

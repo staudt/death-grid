@@ -133,7 +133,8 @@ const ROTARY_PREFERRED = 4;
 const CAST_APPROACH = 1.25;
 const ROTARY_APPROACH = 0.7;
 const SHOCK_REACH = 1.15;
-const SHOCK_INTERVAL = 0.2;
+const SHOCK_WINDUP = 0.15;
+const SHOCK_INTERVAL = 0.14;
 const CAST_WINDUP = 0.54;
 const CAST_COOLDOWN = 2.1;
 // Keep the spread within the player's hit radius even at six tiles.
@@ -624,6 +625,16 @@ export class Zombie implements Actor {
         return;
       }
     }
+    // A nearby rival can interrupt a cast. Let the Electrician retaliate during orb cooldown.
+    const contact = this.preview?.electric && this.canReach && this.inShockRange();
+    if (contact && (this.cooldown <= 0 || this.rival)) {
+      this.enter('attack');
+      this.nextShock = SHOCK_WINDUP;
+      this.cooldown = 0.45;
+      this.moveSpeed = this.vx = this.vy = 0;
+      ctx.sfx.play('electric_charge', { x: this.x, y: this.y });
+      return;
+    }
     const ranged = this.preview?.electric && ready;
     const reach = sprinter ? 1.85 : Math.max(REACH, this.radius + (this.rival?.radius ?? 0) + 0.05);
     if (targetAlive && (ranged || (dist < reach && this.canReach)) && this.cooldown <= 0) {
@@ -949,7 +960,7 @@ export class Zombie implements Actor {
       const p = this.target;
       if (this.preview?.electric) {
         if (this.inShockRange()) {
-          this.nextShock = windup;
+          this.nextShock = this.stateT;
           return this.updateShock();
         }
         // Aim at release on every cast. Once airborne the orb flies straight.
@@ -1112,7 +1123,7 @@ export class Zombie implements Actor {
     if (this.state === 'attack') {
       // The first three poses wind up. Pose four is the simulation's hit tick.
       const frames = preview.combat.anims.attack.frames[dir];
-      if (this.nextShock) return frames[3];
+      if (this.nextShock) return frames[Math.min(3, Math.floor(3 * this.stateT / SHOCK_WINDUP))];
       const windup = this.windup;
       const phase = this.stateT < windup ? this.stateT / windup : 1 + (this.stateT - windup) / this.def.recovery;
       return frames[Math.min(frames.length - 1, Math.floor(phase * 3))];

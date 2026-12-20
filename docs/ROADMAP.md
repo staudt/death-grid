@@ -21,13 +21,15 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
-| A Art pipeline & polish | In progress | SMG burst recoil, lower hip position, clear iron sights and inspection playable. Pickup, scenery and SMG sheets complete. Continuous close-range shocks, faster tracking minigun bursts and four-way enemy sprites playable. Enemy infighting and damaging kicks playable. Compact bitmap HUD with four visible injury stages playable. Automatic reloads, low ammo reminders and crowd collision playable. Slot 1 machete follows the GIF's left sweep, return sweep and overhead finish. Electrician volleys, Sprinter follow-up attacks, Bruiser hip fire, kick recovery, seated knockdowns and distinct death poses playable in preview. Shotgun iron sights and raised reload, inspection for the shotgun and six-shot .38, default .38, stronger headshot blood spray and cumulative leg knockdowns playable |
+| A Art pipeline & polish | In progress | Stronger sustained SMG climb, lower hip position, clear iron sights and inspection playable. Pickup, scenery and SMG sheets complete. Faster close-range shocks, faster tracking minigun bursts and four-way enemy sprites playable. Enemy infighting and damaging kicks playable. Compact bitmap HUD with four visible injury stages playable. Automatic reloads, last-magazine warnings and crowd collision playable. Slot 1 machete follows the GIF's left sweep, return sweep and overhead finish. Electrician volleys, Sprinter follow-up attacks, Bruiser hip fire, kick recovery, seated knockdowns and distinct death poses playable in preview. Shotgun iron sights and raised reload, inspection for the shotgun and six-shot .38, default .38, stronger headshot blood spray and cumulative leg knockdowns playable |
 
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
 
-**SMG handling.** Hold fire to see the initial climb, right pull, left sweep and final right correction. The sight and shots recover together after release. Right-click reduces climb and keeps the sight clear. Press I for the receiver and charging handle inspection. Aim, fire or reload to interrupt it.
+**Combat tuning.** The reticle shows RELOAD with spare ammo, red LOW AMMO for the final seven SMG rounds or two shells without reserves, and NO AMMO when empty. Electricians start contact shocks in 0.15 seconds and repeat every 0.14 seconds. They can shock a nearby rival after reeling during orb cooldown.
+
+**SMG handling.** A full magazine climbs about 31% of the screen from the hip. Hold fire to see the initial climb, right pull, left sweep and final right correction. The sight and shots recover together after release. Right-click reduces climb and keeps the sight clear. Press I for the receiver and charging handle inspection. Aim, fire or reload to interrupt it.
 
 **Freight SMG.** Walk straight ahead from spawn in `/?level=freight`. The 9mm box before the armor vest equips the slot 4 SMG for the receiving fight.
 

@@ -369,7 +369,10 @@ describe('SMG recoil', () => {
     expect(shots[10][4]).toBeGreaterThan(0);
     expect(shots[21][4]).toBeLessThan(0);
     expect(shots[27][4]).toBeGreaterThan(shots[21][4]);
-    expect(gun.aimPitch).toBeGreaterThan(0);
+    expect(gun.aimPitch).toBeGreaterThan(0.27);
+    expect(shots[27][5]).toBeGreaterThan(shots[10][5] * 2);
+    player.pitch = 0.45;
+    expect(gun.aimPitch).toBe(0.6);
     firing = false;
     player.angle = 0.5;
     player.pitch = -0.1;

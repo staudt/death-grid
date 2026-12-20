@@ -529,6 +529,11 @@ describe('Zombie FSM', () => {
     expect(caster['target']).toBe(victim);
     expect(victim.frameFor(6, 1.5)).toBe(combatSheet.anims.attack.frames[2][3]);
     expect(victim.frameFor(caster.x, caster.y)).toBe(combatSheet.anims.attack.frames[0][3]);
+    const beforeShock = victim.hp;
+    const afterSwipe = caster.hp;
+    run(mgr, raw, 0.95);
+    expect(victim.hp).toBeLessThan(beforeShock);
+    expect(caster.hp).toBe(afterSwipe);
     expect(raw.damagePlayer).not.toHaveBeenCalled();
   });
 
@@ -579,7 +584,7 @@ describe('Zombie FSM', () => {
     run(mgr, raw, 0.4);
     raw.player.x = z.x + 0.9;
     expect(raw.damagePlayer).not.toHaveBeenCalled();
-    run(mgr, raw, 1.21);
+    run(mgr, raw, 0.91);
     expect(raw.damagePlayer).toHaveBeenCalledTimes(6);
     expect(raw.damagePlayer).toHaveBeenCalledWith(4, z.x, z.y, 'shock');
     expect(z.frameFor(raw.player.x, raw.player.y)).toBe(combatSheet.anims.attack.frames[0][3]);
@@ -592,7 +597,7 @@ describe('Zombie FSM', () => {
 
   it.each(['cover', 'stagger'])('cuts off a close shock on %s', reason => {
     const { mgr, raw, z } = motionPreview(2.3, 'electric');
-    run(mgr, raw, 0.6);
+    run(mgr, raw, 0.22);
     expect(raw.damagePlayer).toHaveBeenCalledOnce();
     if (reason === 'cover') vi.spyOn(raw.map, 'reachBlocked').mockReturnValue(true);
     else z.hurt(25, { z: 0.5, dirX: -1, dirY: 0, force: 1 });

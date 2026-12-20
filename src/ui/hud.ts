@@ -327,7 +327,11 @@ export class Hud implements HudEvents {
     const na = s.ammoMag < 0 && s.ammoReserve < 0;
     this.toggle('ammoNA', this.ammoBox, 'na', na);
     this.toggle('ammoLow', this.ammoBox, 'low', s.lowAmmo && !na && !melee);
-    this.toggle('reloadPrompt', this.reloadPrompt, 'show', s.lowAmmo && !s.reloading && s.ammoReserve !== 0);
+    const lastMag = s.ammoReserve === 0;
+    const prompt = lastMag ? (s.ammoMag === 0 ? 'NO AMMO' : 'LOW AMMO') : 'RELOAD';
+    this.setText('ammoPrompt', this.reloadPrompt, prompt);
+    this.toggle('lastMag', this.reloadPrompt, 'low', lastMag);
+    this.toggle('reloadPrompt', this.reloadPrompt, 'show', s.lowAmmo && !s.reloading && !melee && !na);
     this.toggle('ammoRel', this.ammoBox, 'reloading', s.reloading);
     let mag: string;
     let res: string;

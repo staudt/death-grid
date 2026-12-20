@@ -56,9 +56,13 @@ export class ZombieManager {
     }
     sfx.play('kick_swing');
     if (!target) return;
-    target.kickAway(fx, fy, running, best, charge);
-    sfx.play('impact_flesh', { pitch: running ? 0.7 : 0.9 });
-    this.ctx.shake((running ? 0.23 : 0.14) + charge * 0.16);
+    // Momentum sets a minimum strength without stacking past a full charge.
+    const jumping = !p.grounded;
+    const momentum = running && jumping ? 0.8 : running || jumping ? 0.6 : 0;
+    const strength = Math.max(charge, momentum);
+    target.kickAway(fx, fy, strength, best);
+    sfx.play('impact_flesh', { pitch: 0.9 - strength * 0.3 });
+    this.ctx.shake(0.14 + strength * 0.16);
   }
 
   canSpawn(x: number, y: number, name: EnemyName) {

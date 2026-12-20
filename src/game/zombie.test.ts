@@ -833,7 +833,7 @@ describe('Zombie FSM', () => {
   it('requires five shotgun pellets from the same tick, even after other impacts', () => {
     const { mgr, raw, z } = motionPreview(3, 'rotary');
     const hit = { force: 0.7, z: 0.4, dirX: -1, dirY: 0, shotgunPellet: true };
-    z.kickAway(-1, 0, true);
+    z.kickAway(-1, 0, 0.6);
     expect(z.state).toBe('pain');
     z.hurt(0, { ...hit, shotgunPellet: false, force: 4 });
     for (let i = 0; i < 4; i++) z.hurt(11, hit);
@@ -1118,18 +1118,34 @@ describe('player kick', () => {
     if (kind === 'walker') expect(z.x - 3.4).toBeGreaterThan(charge === 1 ? 1.5 : 1);
   });
 
-
-  it.each([[false, 'pain'], [true, 'knockdown']] as const)('keeps running relevant at normal reach (sprint %s)', (sprinting, reaction) => {
+  function kickPossessed(sprinting: boolean, jumping: boolean, charge = 0) {
     const { ctx, raw } = mockCtx(['#####'], 2.25, 1.5);
     raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
     ctx.shake = vi.fn();
-    Object.assign(raw.player, { sprinting, vx: sprinting ? 4 : 0 });
+    Object.assign(raw.player, { sprinting, vx: sprinting ? 4 : 0, z: jumping ? 0.3 : 0 });
     const mgr = new ZombieManager(ctx, { kind: 'walker', motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet } });
     const z = mgr.spawn(3.4, 1.5);
     z.state = 'chase';
-    mgr.kick();
-    expect(z.hp).toBe(40);
-    expect(z.state).toBe(reaction);
+    mgr.kick(charge);
+    const reaction = z.state;
+    run(mgr, raw, 0.2);
+    return { damage: z.maxHp - z.hp, reaction, travel: z.x - 3.4 };
+  }
+
+  it('puts sprint and jump kicks between a standing tap and a full charge', () => {
+    const tap = kickPossessed(false, false);
+    const sprint = kickPossessed(true, false);
+    const jump = kickPossessed(false, true);
+    const flying = kickPossessed(true, true);
+    const full = kickPossessed(false, true, 1);
+    expect(tap).toMatchObject({ damage: 20, reaction: 'pain' });
+    expect(sprint).toMatchObject({ damage: 35, reaction: 'knockdown' });
+    expect(jump).toEqual(sprint);
+    expect(flying).toMatchObject({ damage: 40, reaction: 'knockdown' });
+    expect(full).toMatchObject({ damage: 45, reaction: 'knockdown' });
+    expect(sprint.travel).toBeGreaterThan(tap.travel);
+    expect(flying.travel).toBeGreaterThan(sprint.travel);
+    expect(full.travel).toBeGreaterThan(flying.travel);
   });
 
   it('knocks down a close Possessed and kills it in three kicks', () => {

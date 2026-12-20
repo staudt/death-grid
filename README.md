@@ -74,7 +74,8 @@ Open `/?level=testbed` to explore without waves. The sliding door sits beside th
 | Sprint | Shift |
 | Crouch | Ctrl or C |
 | Jump | Space |
-| Kick / sprint kick | Tap E / Shift + W + E |
+| Kick / sprint kick | Tap E / tap E while sprinting forward |
+| Jump kick | Tap E in midair. Sprint into the jump for extra power. |
 | Charged kick | Hold E for one second, then release |
 | Use / open door | F |
 | Switch weapon | 1–6 or mouse wheel |

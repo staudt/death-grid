@@ -20,7 +20,7 @@ The Dead Grid pack in `src/content/index.ts` supplies the game and preview tools
 
 Texture entries pair a category (wall, floor, ceiling, edge or sky) with a generator. Keep registration order stable to preserve numeric IDs. Use `createBank(pack.textures)` for generated textures or `loadAssets(pack, base)` for browser overrides and atlases. The headless snapshot tool reads JSON directly because Vite's glob loader runs only under Vite.
 
-- **Levels:** JSON in `src/content/levels/`. Files are discovered automatically. Formats (v2 with heights and edges, legacy v1) are in `src/world/levelFormat.ts`; `GameMap` (`src/world/map.ts`) loads either. `main.ts` selects a level using `?level=<name>` and defaults to `alley`.
+- **Levels:** JSON in `src/content/levels/`. Files are discovered automatically. Formats (v2 with heights and edges, legacy v1) are in `src/world/levelFormat.ts`; `GameMap` (`src/world/map.ts`) loads either. `main.ts` selects a level using `?level=<name>` and defaults to `mercado`.
 - **Textures:** procedural, in `src/content/procedural.ts`. Override one with `public/textures/<name>.png` and list the name in `public/textures/index.json`.
 - **Sound:** registered in `src/content/sounds.ts` and synthesized in `src/audio/sfx.ts`. Override through `public/sfx/` in the same way.
 - **Sprites:** sheets in `assets/` go through the `tools/sprites` pipeline and land in `public/sprites/`.

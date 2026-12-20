@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 test('inspect a shared door from both sides and find its texture', async ({ page }) => {
-  await page.goto('/tools/editor.html');
+  await page.goto('/tools/editor.html?level=alley');
   await expect(page.locator('h1')).toHaveText('Cell 16, 12');
   await page.getByLabel('Level', { exact: true }).selectOption('testbed');
   await expect(page.locator('#play')).toHaveAttribute('href', '/?level=testbed');

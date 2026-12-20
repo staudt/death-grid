@@ -61,7 +61,7 @@ export const pack: ContentPack = {
   ],
   sounds,
   levels,
-  defaultLevel: 'alley',
+  defaultLevel: 'mercado',
   entities: ['player_start', 'zombie_spawn', 'encounter', 'exit', 'pickup', 'prop'],
   validateLevel(level) {
     const errors = validateLevel(level, 'zombie_spawn');

@@ -13,6 +13,8 @@ npm run build      # BASE_PATH=/<repo>/ npm run build for GitHub Pages
 
 Vite 8 needs Node 20.19+ or 22.12+.
 
+[Moonrise Market](http://localhost:5173/) is the default level. Climb the blue-lit stairs, turn left into the apartment and take the right-hand passage into the market. The 9mm pickup in the passage equips the SMG. Turn right at the coolers, then left into the plaza. Clear all five fights and enter the green garage on the far side. Use `/?level=mercado` for a direct link or `/?level=alley` for the original survival map.
+
 Play [Freight Loop](http://localhost:5173/?level=freight) for five encounters with 25 Possessed, two Sprinters, two Electricians and a Bruiser. Follow the amber lights through the loading yard and tiled passage. Climb the stairs between the burning barrels, turn left and clear the roof. Walk into the green bay to finish.
 
 ## Level editor

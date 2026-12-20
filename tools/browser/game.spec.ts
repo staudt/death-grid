@@ -366,7 +366,7 @@ test('last magazine warns above the reticle until ammo is picked up', async ({ p
 });
 
 test('start a survival run, walk, pause and restart', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?level=alley');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await expect(page.locator('.dg-hud')).toContainText(/Wave 1/i);
   const start = await page.evaluate(() => window.game.player.y);
@@ -423,34 +423,43 @@ test('a switch opens its door until restart', async ({ page }) => {
   expect(await page.evaluate(() => window.game.map.doors[1])).toMatchObject({ locked: true, open: 0 });
 });
 
-test('Freight Loop connects all five fights and the rooftop exit on foot', async ({ page }) => {
-  await page.goto('/?level=freight');
+for (const scenario of [
+  {
+    name: 'Moonrise Market', url: '/', groups: [2, 2, 3, 4, 20], smgAt: 3,
+    path: [[15.5, 18.5], [15.5, 8.5], [26.5, 8.5], [26.5, 14.5], [37.5, 14.5], [37.5, 12.5], [52.5, 12.5]],
+  },
+  {
+    name: 'Freight Loop', url: '/?level=freight', groups: [6, 5, 8, 4, 7], smgAt: 0,
+    path: [[21.5, 21.5], [21.5, 24.5], [36.5, 24.5], [36.5, 7.5], [1.5, 7.5]],
+  },
+]) test(scenario.name + ' connects every fight and the exit on foot', async ({ page }) => {
+  await page.goto(scenario.url);
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(path => {
     const g = window.game;
     const p = g.player;
     const groups: number[] = [];
-    let startingSmg = false;
+    let smgAt = -1;
     // Walk the route through collision and step handling. Resolve each fight at activation.
-    for (const [x, y] of [[21.5, 21.5], [21.5, 24.5], [36.5, 24.5], [36.5, 7.5], [1.5, 7.5]]) {
+    for (const [x, y] of path) {
       for (let step = 0; step < 500 && g.state === 'playing'; step++) {
         const d = Math.hypot(x - p.x, y - p.y);
         if (d < 0.05) break;
         p.moveAndSlide((x - p.x) * 0.1 / d, (y - p.y) * 0.1 / d, g.map);
         g.update(1 / 60);
         if (!g.zombies.aliveCount) continue;
-        if (!groups.length) startingSmg = g.weapons.hud().weapons.some(w => w.slot === 4 && w.owned);
+        if (smgAt < 0 && g.weapons.hud().weapons.every(w => w.owned)) smgAt = groups.length;
         groups.push(g.zombies.aliveCount);
         for (const z of g.zombies.zombies) {
           if (z.alive) z.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
         }
       }
     }
-    return { groups, startingSmg, state: g.state, height: p.groundZ, health: g.zombies.zombies.map(z => z.maxHp) };
-  });
-  expect(result.groups).toEqual([6, 5, 8, 4, 7]);
-  expect(result.startingSmg).toBe(true);
+    return { groups, smgAt, state: g.state, height: p.groundZ, health: g.zombies.zombies.map(z => z.maxHp) };
+  }, scenario.path);
+  expect(result.groups).toEqual(scenario.groups);
+  expect(result.smgAt).toBe(scenario.smgAt);
   expect(result.health).toEqual(expect.arrayContaining([105, 120]));
   expect(result.height).toBe(1);
   expect(result.state).toBe('victory');

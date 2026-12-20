@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
 import { pack } from '../content';
 import { createBank } from '../content/catalog';
+import mercado from '../content/levels/mercado.json';
 import freight from '../content/levels/freight.json';
 import rooftops from '../content/levels/rooftops.json';
 import { GameMap, type LevelDataV2 } from '../world/map';
 import type { EnemyName } from './roster';
+import { FlowField } from './pathing';
 import { Route } from './route';
 
 const bank = createBank(pack.textures);
@@ -41,8 +43,8 @@ it('fires each group once across shared trigger cells and gates the exit on all 
   expect(enemies.aliveCount).toBe(2);
 });
 
-it('covers every walkable approach to each Freight Loop fight', () => {
-  const map = new GameMap(freight as unknown as LevelDataV2, bank);
+it.each([freight, mercado])('covers every walkable approach to each fight in $name', data => {
+  const map = new GameMap(data as unknown as LevelDataV2, bank);
   const triggers = map.entities.filter(e => e.type === 'encounter');
   const start = map.entities.find(e => e.type === 'player_start')!;
   const cell = (e: { x: number; y: number }) => map.idx(Math.floor(e.x), Math.floor(e.y));
@@ -62,6 +64,22 @@ it('covers every walkable approach to each Freight Loop fight', () => {
       expect(reachable.has(cell(exit)), group).toBe(false);
     }
   }
+});
+
+it('gives every Moonrise enemy a path to its fight and fields the whole roster', () => {
+  const map = new GameMap(mercado as unknown as LevelDataV2, bank);
+  const spawns = map.entities.filter(e => e.type === 'zombie_spawn');
+  const field = new FlowField();
+  for (const trigger of map.entities.filter(e => e.type === 'encounter')) {
+    field.update(map, trigger.x, trigger.y, 1);
+    for (const e of spawns.filter(e => e.group === trigger.group)) {
+      expect(Number.isFinite(field.distAt(e.x, e.y)), trigger.group).toBe(true);
+    }
+  }
+  expect(new Set(spawns.map(e => e.enemy))).toEqual(new Set([
+    'walker', 'runner', 'brute', 'possessed', 'sprinter', 'electrician', 'bruiser',
+  ]));
+  expect(spawns.filter(e => e.group === 'plaza' && e.enemy === 'possessed')).toHaveLength(16);
 });
 
 it('spawns the Freight Loop hordes with the possessed and specialist roster', () => {

@@ -12,7 +12,7 @@ describe('Dead Grid content', () => {
   const bank = createBank(pack.textures);
 
   it('resolves URL names and falls back to the default level', () => {
-    expect(selectLevel(null)).toBe(pack.levels.get('alley'));
+    expect(selectLevel(null)).toBe(pack.levels.get('mercado'));
     expect(selectLevel('missing')).toBe(selectLevel(null));
     expect(selectLevel('testbed')).toBe(pack.levels.get('testbed'));
   });

@@ -20,6 +20,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
+| Moonrise Market | Done | Default Explore level with all seven enemy types, four weapons and a 20-enemy plaza finale |
 | Favela building kit | Done | 51 textures, 16 props, three sliding door presets and two walkable examples |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
 | A Art pipeline & polish | In progress | Matching SMG recoil from the hip and down sights, lower hip position, clear iron sights and inspection playable. Pickup, scenery and SMG sheets complete. Faster close-range shocks, faster tracking minigun bursts and four-way enemy sprites playable. Enemy infighting, charged kicks and stronger sprint and jump kicks playable. Compact bitmap HUD with four visible injury stages playable. Automatic reloads, last-magazine warnings and crowd collision playable. Slot 1 machete supports the three-swing combo, charged chops, sprint attacks and jump attacks. Electrician volleys, Sprinter follow-up attacks, Bruiser hip fire, kick recovery, seated knockdowns and distinct death poses playable in preview. Shotgun iron sights and raised reload, inspection for the shotgun and six-shot .38, default .38, stronger headshot blood spray and cumulative leg knockdowns playable |
@@ -27,6 +28,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Moonrise Market.** The default is now [mercado](http://localhost:5173/?level=mercado). Edit it in the [level editor](http://localhost:5173/tools/editor.html?level=mercado). Two enemies meet the player on the steps, two at the landing and three in the apartment. The 9mm pickup equips the SMG before four enemies in the market. The plaza has 16 Possessed, two Sprinters, one Electrician and one Bruiser. Clear all groups and reach the green garage. The earlier survival map remains at `/?level=alley`.
 
 **Favela interiors.** Open [Favela Courtyard](http://localhost:5173/tools/editor.html?level=courtyard) or play `/?level=courtyard`. Start in the living room, turn right for the kitchen and bath or turn around for the lane. Press F at the doors. The bedroom and market face the house. The garage is at the east end. The [brush guide](../assets/favela/README.md) lists room combinations and prop names.
 

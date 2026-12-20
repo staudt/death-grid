@@ -182,11 +182,11 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
     spread: 0.014,
     adsSpreadMul: 0.5,
     moveSpread: 0.02,
-    bloom: { perShot: 0.09, max: 0.05, recover: 1.8 },
+    bloom: { perShot: 0.09, max: 0.026, recover: 1.8 },
     fireInterval: 0.075,
     auto: true,
     reload: 'mag',
-    recoil: { pitch: 0.007, yaw: 0.005 },
+    recoil: { pitch: 0.006, yaw: 0.0035 },
     range: 40,
     falloff: { start: 0.4, min: 0.45 },
     force: 0.45,
@@ -196,7 +196,7 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
     times: { ...NO_TIMES, reload: 1.5 },
     sfx: { fire: 'smg_fire', dry: 'dry_fire', switch: 'weapon_switch', reloadStart: 'weapon_switch', reloadDone: 'weapon_switch' },
     muzzleLight: { ...MUZZLE, radius: 3.6, g: 0.8 },
-    view: { x: 0.95, y: 1.08, scale: 0.0047, adsX: 0.8, adsLift: 0.03, kick: 0.28 },
+    view: { x: 0.95, y: 1.135, scale: 0.0047, adsX: 0.8, adsLift: 0.03, kick: 0.28 },
     startMag: 30,
   },
 ];
@@ -622,6 +622,14 @@ export class Weapons {
 
   private aimK = 0;
   private inspectTime = -1;
+  // Simulation offsets shared by the camera and the next bullet. Mouse input stays independent.
+  private burstShots = 0;
+  private sinceShot = 0;
+  private climb = 0;
+  private drift = 0;
+
+  get aimPitch() { return this.ctx.player.pitch + this.climb; }
+  get aimYaw() { return this.ctx.player.angle + this.drift; }
 
   get inspecting() {
     return this.inspectTime >= 0;
@@ -732,6 +740,7 @@ export class Weapons {
     this.sw = null;
     this.pending = null;
     this.aimK = 0;
+    this.burstShots = this.sinceShot = this.climb = this.drift = 0;
     this.inspectTime = -1;
     this.kickK = 0;
     this.bootLower = 0;
@@ -785,6 +794,14 @@ export class Weapons {
 
     const c = this.cores[this.cur];
     const blocked = kicking || p.recovering;
+    this.sinceShot += dt;
+    if (this.sw || c.def.id !== 'smg') {
+      this.burstShots = this.climb = this.drift = 0;
+    } else if (this.sinceShot > 0.12) {
+      this.burstShots = 0;
+      this.climb = damp(this.climb, 0, 12, dt);
+      this.drift = damp(this.drift, 0, 12, dt);
+    }
     if (blocked) c.clearFireRequest();
     const ready = !sprint && !this.sw && !blocked;
     const fireDown = ready && input.isDown('fire');
@@ -872,7 +889,7 @@ export class Weapons {
     const core = this.cores[this.cur];
     const spread = currentSpread(def, core.bloom, this.aimK, p.speedFrac);
     const eyeZ = p.eyeZ();
-    const baseSlope = (p.pitch * this.vH) / this.vF;
+    const baseSlope = (this.aimPitch * this.vH) / this.vF;
 
     let anyHit = false;
     let anyKill = false;
@@ -882,7 +899,7 @@ export class Weapons {
     let broke = -1;
 
     for (let i = 0; i < def.pellets; i++) {
-      const ang = p.angle + (rng.next() + rng.next() - 1) * spread;
+      const ang = this.aimYaw + (rng.next() + rng.next() - 1) * spread;
       const slope = baseSlope + (rng.next() + rng.next() - 1) * spread * 0.8;
       const dx = Math.cos(ang);
       const dy = Math.sin(ang);
@@ -932,7 +949,16 @@ export class Weapons {
 
     // feedback: view kick, shake, muzzle flash light + viewmodel boost
     const adsKick = 1 - this.aimK * 0.35;
-    this.ctx.kick(def.recoil.pitch * adsKick, rng.range(-1, 1) * def.recoil.yaw * adsKick);
+    if (def.id === 'smg') {
+      // Rise into a rightward pull, sweep left, then settle back toward the right.
+      const n = this.burstShots++;
+      this.sinceShot = 0;
+      const side = n < 3 ? 0.2 : n < 10 ? 1 : n < 21 ? -1 : 0.8;
+      this.climb = Math.min(0.085, this.climb + def.recoil.pitch * adsKick * (n < 7 ? 1 : 0.26));
+      this.drift += def.recoil.yaw * adsKick * side;
+    } else {
+      this.ctx.kick(def.recoil.pitch * adsKick, rng.range(-1, 1) * def.recoil.yaw * adsKick);
+    }
     if (def.shake > 0) this.ctx.shake(def.shake);
     this.kickK = Math.min(1.4, this.kickK + def.view.kick);
     this.flash = 1;
@@ -1046,11 +1072,23 @@ export class Weapons {
     py -= rk * H * (def.view.reloadLift ?? 0.06) - this.insertK * 3 * s;
     px -= rk * H * (def.view.reloadShift ?? 0.03) + this.insertK * 1.5 * s;
 
+    let roll = blade?.roll;
+    let zoom = 1;
     if (inspect) {
       const t = this.inspectTime * inspect.fps / inspect.frames[0].length;
       const lift = Math.sin(Math.PI * t);
-      px -= H * lift * (0.12 + 0.04 * Math.sin(2 * Math.PI * t));
-      py -= H * lift * 0.095;
+      if (def.id === 'smg') {
+        // Bring the receiver across the screen, roll it outward, then check the charging handle.
+        const turn = Math.sin(2 * Math.PI * t);
+        px -= H * lift * (0.36 + 0.07 * turn);
+        py -= H * lift * 0.08;
+        roll = lift * (-0.24 + 0.08 * turn);
+        if (frame !== atlas.anims.idle.frames[0][0]) py += H * 0.055;
+        zoom += 0.23 * lift;
+      } else {
+        px -= H * lift * (0.12 + 0.04 * Math.sin(2 * Math.PI * t));
+        py -= H * lift * 0.095;
+      }
     }
 
     px = Math.round(px);
@@ -1065,10 +1103,11 @@ export class Weapons {
     }
     for (let i = 0; i < 3; i++) this.litNow[i] = damp(this.litNow[i], this.light[i], 7, dt);
     this.flash = Math.max(0, this.flash - dt * 13);
-    for (let i = 0; i < 3; i++) this.out[i] = 0.3 + 0.8 * this.litNow[i] + this.flash * (i === 2 ? 0.5 : 0.8);
+    const glint = def.id === 'smg' ? this.flash * (1 - 0.7 * aimE) : this.flash;
+    for (let i = 0; i < 3; i++) this.out[i] = 0.3 + 0.8 * this.litNow[i] + glint * (i === 2 ? 0.5 : 0.8);
 
     const poseScale = scale * (blade?.scale ?? 1) * (1 + rk * (def.view.reloadZoom ?? 0));
-    if (aimE < 0.97) drawScreenFrame(view, atlas, frame, px, py, poseScale, this.out, true, blade?.roll);
+    if (aimE < 0.97) drawScreenFrame(view, atlas, frame, px, py, poseScale * zoom, this.out, true, roll);
     if (aimE > 0.01) this.renderAds(view, atlas, def, aimE, kick);
   }
 
@@ -1083,7 +1122,8 @@ export class Weapons {
     // Rise in from below; recoil pushes the sight up and slightly right, sway is damped.
     const ox = this.swayX * 0.35 + kick * 3 * u;
     const oy = ((1 - aimE) * 0.75 + this.bootLower * 0.55) * H - kick * 16 * u + this.swayY * 0.35;
-    const adsAnim = atlas.anims[this.flash > 0.3 && atlas.anims.ads_fire ? 'ads_fire' : 'ads'];
+    // Keep the SMG sight ring clear at full auto. The muzzle light and receiver glint still flash.
+    const adsAnim = atlas.anims[def.id !== 'smg' && this.flash > 0.3 && atlas.anims.ads_fire ? 'ads_fire' : 'ads'];
     if (adsAnim) {
       const f = adsAnim.frames[0];
       const idx = f[Math.min(f.length - 1, Math.floor((1 - this.flash) * f.length))];

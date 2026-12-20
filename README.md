@@ -70,7 +70,7 @@ Open `/?level=testbed` to explore without waves. The sliding door sits beside th
 | Fire or swing machete (one click per swing) | LMB |
 | Aim or block frontal melee with machete | Hold RMB |
 | Reload | R |
-| Inspect shotgun or .38 | I |
+| Inspect .38, shotgun or SMG | I |
 | Sprint | Shift |
 | Crouch | Ctrl or C |
 | Jump | Space |

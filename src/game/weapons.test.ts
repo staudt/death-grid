@@ -1,8 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { makeRng } from '../core/rng';
+import type { Input } from '../input/input';
+import { GameMap, type LevelData } from '../world/map';
+import { createBank } from '../content/catalog';
+import { textures } from '../content/procedural';
+import testbed from '../content/levels/testbed.json';
+import { Player } from './player';
 import {
   AmmoPool,
   WEAPON_DEFS,
   WeaponCore,
+  Weapons,
   damageFalloff,
   rayCircle,
   reloadPose,
@@ -11,7 +19,7 @@ import {
   type WeaponDef,
   type WeaponEvent,
 } from './weapons';
-import type { Actor } from './types';
+import type { Actor, GameContext } from './types';
 
 const def = (id: string): WeaponDef => WEAPON_DEFS.find((d) => d.id === id)!;
 const IDLE: WeaponCmd = { fire: false, fireHeld: false, reload: false };
@@ -334,6 +342,40 @@ describe('last round auto-reload', () => {
     expect(core.phase).toBe('idle');
     expect(core.mag).toBe(0);
     expect(run(core, 0.1, FIRE)).toEqual(['dry']);
+  });
+});
+
+describe('SMG recoil', () => {
+  it('moves successive shots with the sight, reverses drift and settles on the new mouse position', () => {
+    const map = new GameMap(testbed as unknown as LevelData, createBank(textures));
+    const ray = vi.spyOn(map, 'raycast3d');
+    const player = Object.assign(new Player(), { x: 1.5, y: 1.5 });
+    const rng = makeRng(7);
+    vi.spyOn(rng, 'next').mockReturnValue(0.5); // center the random spread
+    const gun = new Weapons({
+      player, map, rng, actors: [], effects: { impact: vi.fn(), shell: vi.fn() },
+      sfx: { play: vi.fn() }, addLight: vi.fn(),
+    } as unknown as GameContext);
+    let firing = false;
+    const input = { pressed: () => false, isDown: (key: string) => firing && key === 'fire' } as unknown as Input;
+    gun.give('smg');
+    for (let i = 0; i < 60; i++) gun.update(1 / 60, input);
+    firing = true;
+    for (let i = 0; i < 180 && ray.mock.calls.length < 28; i++) gun.update(1 / 60, input);
+    const shots = ray.mock.calls;
+    expect(shots).toHaveLength(28);
+    expect(shots[0][5]).toBe(0);
+    expect(shots[10][5]).toBeGreaterThan(shots[1][5]);
+    expect(shots[10][4]).toBeGreaterThan(0);
+    expect(shots[21][4]).toBeLessThan(0);
+    expect(shots[27][4]).toBeGreaterThan(shots[21][4]);
+    expect(gun.aimPitch).toBeGreaterThan(0);
+    firing = false;
+    player.angle = 0.5;
+    player.pitch = -0.1;
+    for (let i = 0; i < 60; i++) gun.update(1 / 60, input);
+    expect(gun.aimPitch).toBeCloseTo(player.pitch, 4);
+    expect(gun.aimYaw).toBeCloseTo(player.angle, 4);
   });
 });
 

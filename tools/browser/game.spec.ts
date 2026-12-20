@@ -197,14 +197,16 @@ test('a low .38 hit trips a nearby walker and a headshot finishes it after recov
   expect(await page.evaluate(() => window.game.zombies.zombies[0].hp)).toBeCloseTo(38.4 - 90);
 });
 
-for (const slot of [2, 3]) {
+for (const slot of [2, 3, 4]) {
   test(`slot ${slot} inspection is cosmetic and yields immediately to aiming and firing`, async ({ page }) => {
     await page.goto('/?level=testbed');
     await page.getByRole('button', { name: 'Click to start' }).click();
     await page.waitForFunction(() => window.game.state === 'playing');
-    if (slot === 3) {
-      await page.keyboard.press('3');
-      await page.waitForFunction(() => window.game.weapons.hud().weapons.some(w => w.slot === 3 && w.active));
+    const ammo = slot === 4 ? 30 : 6;
+    if (slot !== 2) {
+      if (slot === 4) await page.evaluate(() => window.game.weapons.give('smg'));
+      else await page.keyboard.press('3');
+      await page.waitForFunction(id => window.game.weapons.hud().weapons.some(w => w.slot === id && w.active), slot);
       await page.waitForTimeout(350);
     }
     const inspect = async () => {
@@ -213,7 +215,7 @@ for (const slot of [2, 3]) {
     };
     await inspect();
     await page.waitForFunction(() => !window.game.weapons.inspecting);
-    expect(await page.evaluate(() => window.game.weapons.hud().ammoMag)).toBe(6);
+    expect(await page.evaluate(() => window.game.weapons.hud().ammoMag)).toBe(ammo);
     await inspect();
     await page.mouse.down({ button: 'right' });
     await page.waitForFunction(() => window.game.weapons.aim > 0.5);
@@ -221,7 +223,7 @@ for (const slot of [2, 3]) {
     await page.mouse.up({ button: 'right' });
     await inspect();
     await page.mouse.down();
-    await page.waitForFunction(() => window.game.weapons.hud().ammoMag === 5);
+    await page.waitForFunction(start => window.game.weapons.hud().ammoMag < start, ammo);
     expect(await page.evaluate(() => window.game.weapons.inspecting)).toBe(false);
     await page.mouse.up();
   });

@@ -205,7 +205,7 @@ Anchor the lamp at its base and the body at its center. The first burning barrel
 
 ### SMG
 
-Run `npm run sprites -- smg`. The three rows of `smg.png` hold idle, muzzle flash and recoil, then three magazine poses, then charging, aimed idle and aimed fire. The two iron sight poses share a screen-space aim point. Check the slot 4 switch, reload and sustained fire in `/tools/weapon-preview.html#weapon=smg`.
+Run `npm run sprites -- smg`. The three rows of `smg.png` hold idle, muzzle flash and recoil, then three magazine poses, then charging, aimed idle and aimed fire. The two iron sight poses share a screen-space aim point. During aimed fire the game keeps the idle sight visible and lights the receiver. Inspection uses the idle and charging handle poses with a continuous lift, roll and zoom. Check the slot 4 switch, reload and sustained fire in `/tools/weapon-preview.html#weapon=smg`.
 
 ### (e) Bottom HUD
 
@@ -397,7 +397,7 @@ Create a square, three-by-three pixel-art portrait sheet of the same dark-haired
 
 ## 8. Aim-down-sights (ADS) art
 
-Aiming switches to a rear view. The shotgun centers its brass front bead in an open rear notch. The SMG uses a red dot. The shotgun and revolver use atlas frames. The SMG and missing-art fallback use `src/content/adsSight.ts`.
+Aiming switches to a rear view. The shotgun centers its brass front bead in an open rear notch. The SMG uses a ring and post. All three guns use atlas frames with `src/content/adsSight.ts` as a fallback.
 
 To replace it, add one or two rows to the weapon's sheet and manifest:
 

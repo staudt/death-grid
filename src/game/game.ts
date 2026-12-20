@@ -415,8 +415,8 @@ export class Game {
     const cam = this.cam;
     cam.x = lerp(p.prevX, p.x, alpha);
     cam.y = lerp(p.prevY, p.y, alpha);
-    cam.angle = p.angle + this.recoilYaw + shakeYaw;
-    cam.pitch = clamp(p.pitch + this.recoilPitch + shakePitch, -0.6, 0.6);
+    cam.angle = this.weapons.aimYaw + this.recoilYaw + shakeYaw;
+    cam.pitch = clamp(this.weapons.aimPitch + this.recoilPitch + shakePitch, -0.6, 0.6);
     cam.z = p.health > 0 ? p.eyeZ() : Math.max(0.12, p.eyeZ() - 0.3);
     const fov = (this.settings.fov * Math.PI) / 180;
     cam.fov = fov * (1 - this.weapons.aim * 0.25) * (p.sprinting ? 1.05 : 1);

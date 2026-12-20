@@ -55,52 +55,6 @@ export function bitmapEl(rows: string[], cls = '', pal: Record<string, string> =
 
 /* ------------------------------ icon bitmaps ------------------------------ */
 
-export const ICON_CROSS = [
-  '..kkkk..',
-  '..krrk..',
-  'kkkrrkkk',
-  'krrrrrrk',
-  'krrrrrrk',
-  'kkkrrkkk',
-  '..krrk..',
-  '..kkkk..',
-];
-
-export const ICON_SHIELD = [
-  'kkkkkkkkk',
-  'kllllmmmk',
-  'klwlllmmk',
-  'kllllmmmk',
-  'kllllmmmk',
-  '.klllmmk.',
-  '.kmllmmk.',
-  '..kmmmk..',
-  '...kmk...',
-  '....k....',
-];
-
-export const ICON_SHELL = [
-  '.kkk.kkk.',
-  'krrrkrrrk',
-  'krrrkrrrk',
-  'kRRRkRRRk',
-  'kRRRkRRRk',
-  'kyyykyyyk',
-  'kYYYkYYYk',
-  '.kkk.kkk.',
-];
-
-export const ICON_BULLET = [
-  '..kk..',
-  '.kyyk.',
-  '.kyyk.',
-  'kkyykk',
-  'kyYYyk',
-  'kyYYyk',
-  'kYYYYk',
-  'kkkkkk',
-];
-
 export const ICON_KEY = [
   '.kkkk....',
   'kyyyyk...',
@@ -111,54 +65,6 @@ export const ICON_KEY = [
 ];
 
 export const WEAPON_ICONS: Record<string, string[]> = {
-  revolver: [
-    '........kk....k..',
-    '.kkkkkkkkkkkkkk..',
-    '.kllllllkllllmk..',
-    '.kmmmmmmkmdmdmkk.',
-    '.kkkkkkkkmdmdmbk.',
-    '.......kkkkkkkBk.',
-    '........k..k.kbBk',
-    '.........kkkkkbBk',
-    '.............kbBk',
-    '.............kkkk',
-  ],
-  pistol: [
-    '................',
-    '.kkkkkkkkkkkkk..',
-    '.klllllllllllmk.',
-    '.kmmmmmmmmmmmdk.',
-    '.kkkkkkkkkkkkk..',
-    '.....kdmmk......',
-    '.....kdmdk......',
-    '.....kbBbk......',
-    '....kbBbbk......',
-    '....kkkkkk......',
-  ],
-  shotgun: [
-    '......................',
-    '.......kkkkkkkkkkkkkkk',
-    '.......klllllllllllllk',
-    '.......kmmmmmmmmmmmmmk',
-    'kkkkkkkkkkkkkkkkkkkkkk',
-    'kBBBBbbkdmmdkbBBBbkkk.',
-    'kBBbbbbkkkkkkbbbbbk...',
-    '.kbbbbbkddkkkkkkkk....',
-    '..kkkkkkkkk...........',
-    '......................',
-  ],
-  smg: [
-    '.....................',
-    '....kkkkkkkkkkkkk....',
-    '....kllllllllllmkkkk.',
-    'kkkkkmmmmmmmmmmmdddk.',
-    'kBBkkkkkkkkkkkkkkkkk.',
-    'kBBbkddmmddk..kddk...',
-    '.kkkkkkkkkk...kddk...',
-    '.........kdk..kddk...',
-    '.........kdk..kkkk...',
-    '..........kk.........',
-  ],
   rifle: [
     '.........................',
     '..........kk.kkkkkkkkkk..',
@@ -181,20 +87,6 @@ export const WEAPON_ICONS: Record<string, string[]> = {
     '.kGGGGGk.',
     '..kkkkk..',
   ],
-  melee: [
-    '..............kk',
-    '.............kwk',
-    '............kwlk',
-    '...........kwlk.',
-    '..........kwlk..',
-    '.........kwlk...',
-    '........kwlk....',
-    '..kk...kmlk.....',
-    '.kbbkkkkdk......',
-    'kbBbbkkk........',
-    '.kbbk...........',
-    '..kk............',
-  ],
   medkit: [
     '..kkkkkk..',
     '.k......k.',
@@ -214,6 +106,17 @@ export const WEAPON_ICONS: Record<string, string[]> = {
     '.kkkkkkkk.',
   ],
 };
+
+/** Raster inventory sprites. The UI preview also has a few legacy bitmap-only items. */
+export function hudIcon(key: string, cls: string) {
+  if (key === 'pistol') key = 'revolver';
+  if (WEAPON_ICONS[key]) return bitmapEl(WEAPON_ICONS[key], cls);
+  const image = document.createElement('img');
+  image.className = cls;
+  image.alt = '';
+  image.src = import.meta.env.BASE_URL + 'sprites/hud/' + key + '.png';
+  return image;
+}
 
 export function weaponIconKey(name: string, slot: number): string {
   const n = name.toLowerCase();

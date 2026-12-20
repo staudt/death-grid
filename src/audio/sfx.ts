@@ -291,6 +291,22 @@ const SYNTH: Record<SfxName, Spec> = {
     },
   },
 
+  minigun_spin: {
+    variants: 1,
+    make: (sr, r) => {
+      const motor = osc(sr, 'saw');
+      const whine = osc(sr, 'sine');
+      const bearing = new Biquad();
+      return gen(sr, 1, (t) => {
+        const rpm = 1 - (1 - t) ** 2;
+        const teeth = (0.5 + 0.5 * Math.cos(2 * Math.PI * (6 * t + 19 * t * t))) ** 4;
+        const clatter = bearing.set('bp', sr, 1250 + 1500 * rpm, 1.3).process(r.sym());
+        return ss(t * 30) * ss((1 - t) * 25) * (motor(52 + 140 * rpm) * 0.25 +
+          whine(145 + 670 * rpm) * 0.19 + clatter * (0.2 + teeth * 1.4));
+      });
+    },
+  },
+
   smg_fire: {
     variants: 1,
     make: (sr, r) => {
@@ -386,6 +402,68 @@ const SYNTH: Record<SfxName, Spec> = {
         const n = nb.set('bp', sr, 1400, 1.5).process(r.sym()) * 0.6;
         const env = Math.min(1, t / 0.005) * Math.exp(-t / 0.12);
         return Math.tanh((src * 0.6 + form * 0.8 + n) * 3.2) * env;
+      });
+    },
+  },
+
+  machete_swing: {
+    variants: 3,
+    make: (sr, r) => {
+      const air = new Biquad();
+      const edge = osc(sr, 'sine');
+      return gen(sr, 0.22, (t) => {
+        const u = t / 0.22;
+        const rush = air.set('bp', sr, 300 + 2400 * (1 - u) ** 2, 0.9).process(r.sym());
+        return (rush + edge(1650 - 1050 * u) * 0.045) * Math.sin(Math.PI * u) ** 2;
+      });
+    },
+  },
+
+  kick_swing: {
+    variants: 1,
+    make: (sr, r) => {
+      const air = new Biquad();
+      return gen(sr, 0.18, (t) => {
+        const u = t / 0.18;
+        return air.set('bp', sr, 800 - 600 * u, 0.8).process(r.sym()) * Math.sin(Math.PI * u);
+      });
+    },
+  },
+
+  electric_charge: {
+    variants: 1,
+    make: (sr, r) => {
+      const buzz = osc(sr, 'saw');
+      return gen(sr, 0.36, (t) => {
+        const u = t / 0.36;
+        const tone = buzz(95 + 360 * u * u);
+        return (tone * 0.45 + r.sym() * 0.12) * ss(u * 4) * ss((1 - u) * 15);
+      });
+    },
+  },
+
+  electric_release: {
+    variants: 1,
+    make: (sr, r) => {
+      const crack = new Biquad();
+      const snap = osc(sr, 'sine');
+      return gen(sr, 0.24, (t) => {
+        const sweep = Math.exp(-t * 30);
+        const noise = crack.set('bp', sr, 700 + 3800 * sweep, 1).process(r.sym());
+        return Math.tanh(3 * noise + snap(75 + 830 * sweep)) * Math.exp(-t * 17);
+      });
+    },
+  },
+
+  electric_impact: {
+    variants: 3,
+    make: (sr, r) => {
+      const snap = new Biquad();
+      const thump = osc(sr, 'sine');
+      return gen(sr, 0.3, (t) => {
+        const fizz = snap.set('bp', sr, 1300 + 2700 * Math.exp(-t * 22), 1.4).process(r.sym());
+        const arc = Math.exp(-t * 20) + 0.45 * Math.exp(-Math.abs(t - 0.065) * 125);
+        return Math.tanh(fizz * arc * 5 + thump(62 + 180 * Math.exp(-t * 44)) * Math.exp(-t * 17));
       });
     },
   },

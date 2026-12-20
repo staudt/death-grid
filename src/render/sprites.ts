@@ -179,10 +179,38 @@ export function drawScreenFrame(
   light: [number, number, number] = [1, 1, 1],
   /** Repeat the frame's last row down to the screen bottom (viewmodels whose forearm/stock ends in a flat cut). */
   extendBottom = false,
+  roll = 0,
 ) {
   const f = at.frames[frameIdx];
   if (!f) return;
   const { W, H, buf } = v;
+  if (roll) {
+    // Inverse sample a rigid viewmodel around its atlas anchor. Increment the
+    // source coordinates along each scanline to keep trig out of the pixel loop.
+    const c = Math.cos(roll);
+    const s = Math.sin(roll);
+    const cx = (f.w / 2 - f.ax) * scale;
+    const cy = (f.h / 2 - f.ay) * scale;
+    const mx = px + cx * c - cy * s;
+    const my = py + cx * s + cy * c;
+    const rx = (f.w * Math.abs(c) + f.h * Math.abs(s)) * scale / 2;
+    const ry = (f.w * Math.abs(s) + f.h * Math.abs(c)) * scale / 2;
+    const x0 = Math.max(0, Math.floor(mx - rx));
+    const x1 = Math.min(W, Math.ceil(mx + rx));
+    const y1 = Math.min(H, Math.ceil(my + ry));
+    const du = c / scale;
+    const dv = s / scale;
+    for (let y = Math.max(0, Math.floor(my - ry)); y < y1; y++) {
+      let u = f.ax + (x0 + 0.5 - px) * du + (y + 0.5 - py) * dv;
+      let v = f.ay - (x0 + 0.5 - px) * dv + (y + 0.5 - py) * du;
+      for (let x = x0; x < x1; x++, u += du, v -= dv) {
+        if (u < 0 || v < 0 || u >= f.w || v >= f.h) continue;
+        const pixel = at.pixels[(f.y + (v | 0)) * at.pw + f.x + (u | 0)];
+        if (pixel >>> 24 >= 128) buf[y * W + x] = shade(pixel, light[0], light[1], light[2], 0, 0, 0, 0);
+      }
+    }
+    return;
+  }
   const left = px - f.ax * scale;
   const top = py - f.ay * scale;
   const x0 = Math.max(0, Math.ceil(left));

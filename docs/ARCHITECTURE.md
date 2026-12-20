@@ -24,7 +24,7 @@ Texture entries pair a category (wall, floor, ceiling, edge or sky) with a gener
 - **Textures:** procedural, in `src/content/procedural.ts`. Override one with `public/textures/<name>.png` and list the name in `public/textures/index.json`.
 - **Sound:** registered in `src/content/sounds.ts` and synthesized in `src/audio/sfx.ts`. Override through `public/sfx/` in the same way.
 - **Sprites:** sheets in `assets/` go through the `tools/sprites` pipeline and land in `public/sprites/`.
-- **Props:** procedural, in `src/content/props.ts`.
+- **Props and pickups** share `public/sprites/props.png` and its JSON atlas. World sizes, collision and lighting live in `src/content/props.ts`.
 - **Dev pages** (`/tools/*.html`) preview sprites, textures and props, UI, weapons and sfx. Use them to check visual changes.
 
 ## System boundaries

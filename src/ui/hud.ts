@@ -1,7 +1,8 @@
 import './ui.css';
 import type { HudEvents } from '../game/types';
 import type { GameMap } from '../world/map';
-import { bitmapEl, ICON_BULLET, ICON_CROSS, ICON_KEY, ICON_SHELL, ICON_SHIELD, PAL, WEAPON_ICONS, weaponIconKey } from './pixel';
+import { bitmapEl, hudIcon, ICON_KEY, PAL, weaponIconKey } from './pixel';
+import { setDigits } from './digits';
 import { damageState, drawPortrait, PORTRAIT_SIZE, type Expression } from './portrait';
 
 export interface HudState {
@@ -19,7 +20,7 @@ export interface HudState {
   lowAmmo: boolean;
   player: { x: number; y: number; angle: number };
   enemies: { x: number; y: number }[]; // for the minimap
-  interactHint?: string; // e.g. "[E] Open door"
+  interactHint?: string; // e.g. "[F] Open door"
 }
 
 const MM_SIZE = 96; // minimap canvas pixels (scaled up crisply by CSS)
@@ -46,6 +47,7 @@ interface DamageArc {
 
 export class Hud implements HudEvents {
   private readonly host: HTMLElement;
+  private readonly reloadPrompt: HTMLElement;
   private readonly crosshair: HTMLElement;
   private readonly hitMark: HTMLElement;
   private readonly vignette: HTMLElement;
@@ -102,6 +104,7 @@ export class Hud implements HudEvents {
 
     // crosshair
     this.crosshair = el('div', 'dg-ch', host);
+    this.reloadPrompt = el('div', 'dg-reload-prompt', this.crosshair, 'RELOAD');
     for (const d of ['t', 'b', 'l', 'r']) el('i', `dg-tick ${d}`, this.crosshair);
     el('i', 'dg-dot', this.crosshair);
     this.hitMark = el('div', 'dg-hm', this.crosshair);
@@ -146,25 +149,25 @@ export class Hud implements HudEvents {
     pc.height = PORTRAIT_SIZE;
     this.portraitCtx = pc.getContext('2d')!;
 
-    const vitals = el('div', 'dg-panel dg-vitals', bar);
+    const vitals = el('div', 'dg-vitals', bar);
     this.hpBox = el('div', 'dg-stat dg-hp', vitals);
-    this.hpBox.appendChild(bitmapEl(ICON_CROSS, 'dg-stat-icon'));
+    this.hpBox.appendChild(hudIcon('cross', 'dg-stat-icon'));
     this.hpNum = el('span', 'dg-num', this.hpBox, '100');
     el('div', 'dg-vsep', vitals);
     this.apBox = el('div', 'dg-stat dg-ap', vitals);
-    this.apBox.appendChild(bitmapEl(ICON_SHIELD, 'dg-stat-icon'));
+    this.apBox.appendChild(hudIcon('shield', 'dg-stat-icon'));
     this.apNum = el('span', 'dg-num', this.apBox, '0');
 
-    const weapons = el('div', 'dg-panel dg-weapons', bar);
+    const weapons = el('div', 'dg-weapons', bar);
     for (let i = 1; i <= 6; i++) {
       const root = el('div', 'dg-slot', weapons);
-      el('span', 'dg-slot-n', root, String(i));
+      setDigits(el('span', 'dg-slot-n', root), String(i));
       const icon = el('div', 'dg-slot-icon', root);
       const cnt = el('span', 'dg-slot-cnt', root);
       this.slotEls.push({ root, icon, cnt, key: '' });
     }
 
-    this.ammoBox = el('div', 'dg-panel dg-ammo', bar);
+    this.ammoBox = el('div', 'dg-ammo', bar);
     this.ammoIcon = el('div', 'dg-ammo-icon', this.ammoBox);
     const at = el('div', 'dg-ammo-text', this.ammoBox);
     const nums = el('div', 'dg-ammo-nums', at);
@@ -272,7 +275,8 @@ export class Hud implements HudEvents {
   private setText(key: string, node: HTMLElement, text: string) {
     if (this.cache[key] === text) return;
     this.cache[key] = text;
-    node.textContent = text;
+    if (key === 'hp' || key === 'ap' || key === 'ammoMag' || key === 'ammoRes') setDigits(node, text);
+    else node.textContent = text;
   }
 
   private toggle(key: string, node: HTMLElement, cls: string, on: boolean) {
@@ -303,7 +307,7 @@ export class Hud implements HudEvents {
       slot.root.classList.toggle('empty', !w);
       slot.icon.replaceChildren();
       if (w) {
-        const icon = bitmapEl(WEAPON_ICONS[weaponIconKey(w.name, w.slot)], 'dg-wicon');
+        const icon = hudIcon(weaponIconKey(w.name, w.slot), 'dg-wicon');
         slot.icon.appendChild(icon);
         slot.root.title = w.name;
       }
@@ -313,18 +317,24 @@ export class Hud implements HudEvents {
 
   private updateAmmo(s: HudState) {
     const shells = /shell|gauge|buck/i.test(s.ammoType);
-    const iconKey = shells ? 'shell' : 'bullet';
+    const melee = s.ammoType === '' ? s.weapons.find((weapon) => weapon.active)?.name : undefined;
+    const iconKey = melee ? 'melee' : shells ? 'shell' : 'bullet';
     if (this.cache.ammoIcon !== iconKey) {
       this.cache.ammoIcon = iconKey;
-      this.ammoIcon.replaceChildren(bitmapEl(shells ? ICON_SHELL : ICON_BULLET, 'dg-ammo-pix'));
+      this.ammoIcon.replaceChildren(hudIcon(iconKey, 'dg-ammo-pix'));
     }
+    this.toggle('ammoMelee', this.ammoBox, 'melee', !!melee);
     const na = s.ammoMag < 0 && s.ammoReserve < 0;
     this.toggle('ammoNA', this.ammoBox, 'na', na);
-    this.toggle('ammoLow', this.ammoBox, 'low', s.lowAmmo && !na);
+    this.toggle('ammoLow', this.ammoBox, 'low', s.lowAmmo && !na && !melee);
+    this.toggle('reloadPrompt', this.reloadPrompt, 'show', s.lowAmmo && !s.reloading && s.ammoReserve !== 0);
     this.toggle('ammoRel', this.ammoBox, 'reloading', s.reloading);
     let mag: string;
     let res: string;
-    if (na) {
+    if (melee) {
+      mag = melee;
+      res = '';
+    } else if (na) {
       mag = '--';
       res = '';
     } else if (s.ammoMag >= 0) {
@@ -353,7 +363,7 @@ export class Hud implements HudEvents {
     }
     // score / kills
     this.setText('score', this.scoreBox, `SCORE ${String(Math.max(0, Math.floor(s.score))).padStart(6, '0')}   KILLS ${s.kills}`);
-    // interact hint (with a keycap for "[E]")
+    // interact hint (with a keycap for "[F]")
     const hint = s.interactHint ?? '';
     if (this.cache.hint !== hint) {
       this.cache.hint = hint;

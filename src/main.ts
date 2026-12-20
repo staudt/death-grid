@@ -1,5 +1,5 @@
 import './style.css';
-import { pack, selectLevel } from './content';
+import { loadEnemies, pack, selectLevel } from './content';
 import { loadAssets } from './content/catalog';
 import { Sfx } from './audio/sfx';
 import { startLoop } from './core/loop';
@@ -16,7 +16,8 @@ const level = playtest ? JSON.parse(playtest) as ReturnType<typeof selectLevel> 
 
 async function boot() {
   const app = document.getElementById('app')!;
-  const problems = pack.validateLevel(toV2(level));
+  const data = toV2(level);
+  const problems = pack.validateLevel(data);
   if (problems.length) {
     app.textContent = [level.name, ...problems].join(' - ');
     return;
@@ -35,7 +36,11 @@ async function boot() {
   document.addEventListener('visibilitychange', () => sfx.setHidden(document.hidden));
   const hud = new Hud(app);
   hud.setVisible(false);
-  const assets = await loadAssets(pack, import.meta.env.BASE_URL);
+  const base = import.meta.env.BASE_URL;
+  const [common, enemies] = await Promise.all([
+    loadAssets(pack, base), loadEnemies(data, params.get('enemy'), base),
+  ]);
+  const assets = { ...common, ...enemies };
 
   let game: Game;
   const menus = new Menus(app, settings, {
@@ -86,6 +91,21 @@ async function boot() {
     if (!input.locked && game.state === 'paused' && !menus.visible) input.requestLock();
   });
 
+  // Repeatable, nonlethal hits for reviewing the front-view studies at game scale.
+  if (assets.enemyPreview) {
+    window.addEventListener('keydown', (event) => {
+      if (game.state !== 'playing' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.code !== 'KeyJ' && event.code !== 'KeyK') return;
+      const force = event.code === 'KeyK' ? 4 : 1;
+      for (const enemy of game.zombies.zombies) {
+        if (!enemy.alive || enemy.state === 'spawning') continue;
+        const dx = enemy.x - game.player.x;
+        const dy = enemy.y - game.player.y;
+        const d = Math.hypot(dx, dy) || 1;
+        enemy.hurt(0, { z: 0.5, force, dirX: dx / d, dirY: dy / d });
+      }
+    });
+  }
   menus.show('title');
 
   // FPS readout (dev aid)

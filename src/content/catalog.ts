@@ -12,7 +12,6 @@ export interface ContentPack {
   textures: TextureCatalog;
   edgePresets: Record<string, EdgeBrushDef>;
   props: Record<string, PropInfo>;
-  createPropAtlas(): LoadedAtlas;
   sprites: readonly { name: string; optional?: boolean }[];
   sounds: readonly SfxName[];
   levels: ReadonlyMap<string, LevelData>;
@@ -38,6 +37,5 @@ export async function loadAssets(pack: ContentPack, base: string) {
       if (!optional) console.warn(`Sprite atlas "${name}" missing - run npm run sprites`);
     }
   }
-  atlases.set('props', pack.createPropAtlas());
   return { bank, atlases, props: pack.props };
 }

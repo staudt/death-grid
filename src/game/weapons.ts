@@ -5,6 +5,7 @@ import { placeholderAtlas } from '../content/placeholderGuns';
 import { drawScreenFrame, type LoadedAtlas } from '../render/sprites';
 import type { View } from '../render/view';
 import type { GameMap } from '../world/map';
+import { Machete } from './machete';
 import type { Player } from './player';
 import type { Actor, GameContext, SfxName } from './types';
 
@@ -86,6 +87,19 @@ const NO_TIMES = { pump: 0, reloadStart: 0, reloadInsert: 0, reloadEnd: 0, reloa
 
 export const WEAPON_DEFS: readonly WeaponDef[] = [
   {
+    id: 'machete', slot: 1, name: 'MACHETE', atlas: 'machete',
+    damage: 46, range: 1.4, force: 1.8,
+    ammoType: '', magSize: 0, reserveMax: 0, startMag: 0,
+    pellets: 0, spread: 0, adsSpreadMul: 1, moveSpread: 0,
+    bloom: { perShot: 0, max: 0, recover: 0 },
+    fireInterval: 0.5, auto: false, reload: 'mag',
+    recoil: { pitch: 0, yaw: 0 }, falloff: { start: 1, min: 1 }, shake: 0,
+    anims: { idle: 'idle' }, times: NO_TIMES,
+    sfx: { fire: 'machete_swing', dry: 'dry_fire', switch: 'weapon_switch' },
+    muzzleLight: { r: 0, g: 0, b: 0, radius: 0, ttl: 0 },
+    view: { x: 0.5, y: 1, scale: 0.0056, adsX: 0, adsLift: 0, kick: 0 },
+  },
+  {
     id: 'pistol',
     slot: 2,
     name: '.38 REVOLVER',
@@ -153,7 +167,7 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
     times: { pump: 0.56, reloadStart: 0.28, reloadInsert: 0.42, reloadEnd: 0.3, reload: 0, switchIn: 0.3, switchOut: 0.2, insertAt: 0.55 },
     sfx: { fire: 'shotgun_fire', pump: 'shotgun_pump', insert: 'shell_insert', dry: 'dry_fire', switch: 'weapon_switch' },
     muzzleLight: { ...MUZZLE, radius: 4.5, r: 1.9, g: 1.0, b: 0.35 },
-    view: { x: 0.95, y: 1.08, scale: 0.0047, adsX: 0.72, adsLift: 0.03, kick: 1, reloadLift: 0.14, reloadShift: 0.07 },
+    view: { x: 0.95, y: 1.08, scale: 0.0047, adsX: 0.72, adsLift: 0.03, kick: 1, reloadLift: 0.115, reloadShift: 0.08, reloadZoom: 0.06 },
     startMag: 6,
   },
   {
@@ -257,7 +271,7 @@ export function tracePellet(
     if (!a.alive) continue;
     const t = rayCircle(ox, oy, dx, dy, a.x, a.y, a.radius);
     if (t === null || t >= bestT) continue;
-    const z = eyeZ + slope * t - (a.z ?? 0);
+    const z = eyeZ + slope * t - (a.z ?? 0) - (a.lift ?? 0);
     if (z < 0 || z > (a.hitHeight ?? a.height)) continue;
     best = a;
     bestT = t;
@@ -385,12 +399,16 @@ export class WeaponCore {
     }
   }
 
+  clearFireRequest() {
+    this.pendingFire = false;
+    this.fireBuf = 0;
+  }
+
   /** Abort whatever is happening (weapon switch). Shells already loaded stay loaded. */
   cancel() {
     this.phase = 'idle';
     this.t = 0;
-    this.pendingFire = false;
-    this.fireBuf = 0;
+    this.clearFireRequest();
     this.reloadBuf = 0;
     this.inserted = false;
   }
@@ -455,7 +473,7 @@ export class WeaponCore {
         if (def.times.pump > 0) {
           this.enter('pump');
           ev.push('pump');
-        } else this.enter('idle');
+        } else this.finishShot(ev);
         this.t = over;
         return true;
       }
@@ -463,7 +481,7 @@ export class WeaponCore {
         const d = this.duration('pump');
         if (this.t < d) return false;
         const over = this.t - d;
-        this.enter('idle');
+        this.finishShot(ev);
         this.t = over;
         return true;
       }
@@ -517,6 +535,14 @@ export class WeaponCore {
       default:
         return false;
     }
+  }
+
+  private finishShot(ev: WeaponEvent[]) {
+    if (this.mag === 0 && this.canReload()) {
+      this.clearFireRequest();
+      this.reloadBuf = 0;
+      this.beginReload(ev);
+    } else this.enter('idle');
   }
 
   private beginReload(ev: WeaponEvent[]) {
@@ -590,7 +616,16 @@ export class Weapons {
   private events: WeaponEvent[] = [];
   private atlasCache = new Map<string, LoadedAtlas>();
 
+  private readonly machete = new Machete();
+  get blocking() { return this.machete.blocking; }
+  get swinging() { return this.machete.swinging; }
+
   private aimK = 0;
+  private inspectTime = -1;
+
+  get inspecting() {
+    return this.inspectTime >= 0;
+  }
 
   // viewmodel state
   private time = 0;
@@ -599,6 +634,7 @@ export class Weapons {
   private pendDx = 0;
   private pendDy = 0;
   private kickK = 0;
+  private bootLower = 0;
   private flash = 0;
   private sprintK = 0;
   /** 0..1 reload pose (gun raised toward the center). */
@@ -658,7 +694,7 @@ export class Weapons {
       ammoReserve: c.reserve,
       ammoType: d.ammoType,
       reloading: c.reloading && !this.sw,
-      lowAmmo: c.mag <= Math.max(1, Math.floor(d.magSize * 0.25)),
+      lowAmmo: d.magSize > 0 && c.mag <= Math.max(2, Math.floor(d.magSize * 0.25)),
       weapons: this.defs.map((w, i) => ({ slot: w.slot, name: w.name, owned: this.owned[i], active: i === this.cur })),
     };
   }
@@ -683,19 +719,22 @@ export class Weapons {
     }
   }
 
-  /** New game: revolver + shotgun, shotgun active, 6 + 24 shells. */
+  /** New game: start with the .38 drawn and a loaded shotgun in slot 3. */
   reset() {
     const caps: Record<string, number> = {};
     for (const d of this.defs) if (d.reserveMax >= 0) caps[d.ammoType] = Math.max(caps[d.ammoType] ?? 0, d.reserveMax);
     this.pool = new AmmoPool(caps);
     this.cores = this.defs.map((d) => new WeaponCore(d, this.pool));
-    this.owned = this.defs.map((d) => d.id === 'pistol' || d.id === 'shotgun');
-    this.cur = this.defs.findIndex((d) => d.id === 'shotgun');
+    this.machete.reset();
+    this.owned = this.defs.map((d) => d.id === 'machete' || d.id === 'pistol' || d.id === 'shotgun');
+    this.cur = this.defs.findIndex((d) => d.id === 'pistol');
     this.pool.set('SHELLS', START_SHELLS);
     this.sw = null;
     this.pending = null;
     this.aimK = 0;
+    this.inspectTime = -1;
     this.kickK = 0;
+    this.bootLower = 0;
     this.flash = 0;
     this.sprintK = 0;
     this.reloadK = 0;
@@ -705,8 +744,13 @@ export class Weapons {
 
   /* ------------------------------------- update -------------------------------------- */
 
-  update(dt: number, input: Input) {
+  update(dt: number, input: Input, kickTime = Infinity) {
+    // The boot retracts at 5/16 s. Bring the gun back over the next 0.17 s.
+    const recovery = 0.48;
+    const kicking = kickTime < recovery;
+    const lower = clamp(Math.min(kickTime / 0.09, (recovery - kickTime) / 0.17), 0, 1);
     const p = this.ctx.player;
+    this.bootLower = Math.max(lower * lower * (3 - 2 * lower), p.fallPose ?? 0);
     const sprint = p.sprinting;
 
     // weapon selection requests
@@ -740,9 +784,20 @@ export class Weapons {
     } else if (this.pending === this.cur) this.pending = null;
 
     const c = this.cores[this.cur];
-    const fireDown = input.isDown('fire') && !sprint && !this.sw;
-    const fireEdge = (input.pressed('fire') || (fireDown && !this.prevFire)) && !sprint && !this.sw;
+    const blocked = kicking || p.recovering;
+    if (blocked) c.clearFireRequest();
+    const ready = !sprint && !this.sw && !blocked;
+    const fireDown = ready && input.isDown('fire');
+    const fireEdge = ready && (input.pressed('fire') || (fireDown && !this.prevFire));
     this.prevFire = fireDown;
+
+    if (c.def.id === 'machete') {
+      this.aimK = 0;
+      this.inspectTime = -1;
+      if (!ready) this.machete.reset();
+      else this.machete.update(this.ctx, c.def, dt, input.pressed('fire'), input.isDown('aim'), this.vH / this.vF);
+      return;
+    }
 
     if (!this.sw) {
       this.events.length = 0;
@@ -752,8 +807,15 @@ export class Weapons {
       c.bloom = Math.max(0, c.bloom - c.def.bloom.recover * dt);
     }
 
-    // ADS: not while sprinting, reloading or switching
-    const wantAim = input.isDown('aim') && !sprint && !this.sw && !c.reloading;
+    const wantAim = ready && input.isDown('aim') && !c.reloading;
+    // Inspection is cosmetic. Normal weapon input always takes priority.
+    if (!ready || wantAim || fireDown || fireEdge || input.pressed('reload') || c.phase !== 'idle') {
+      this.inspectTime = -1;
+    } else if (this.inspecting || input.pressed('inspect')) {
+      const anim = this.ctx.atlases.get(c.def.atlas)?.anims.inspect;
+      this.inspectTime = this.inspecting ? this.inspectTime + dt : 0;
+      if (!anim || this.inspectTime * anim.fps >= anim.frames[0].length) this.inspectTime = -1;
+    }
     this.aimK = damp(this.aimK, wantAim ? 1 : 0, 16, dt);
     if (Math.abs(this.aimK - (wantAim ? 1 : 0)) < 0.002) this.aimK = wantAim ? 1 : 0;
   }
@@ -835,13 +897,17 @@ export class Weapons {
         const zone = a.hitZone?.(zf) ?? 'body';
         const head = zone === 'head';
         const fall = damageFalloff(r.t, def.range, def.falloff.start, def.falloff.min);
-        const headBonus = def.headMultiplier ?? 2;
+        const headBonus = (def.pellets > 1 ? a.pelletHeadMultiplier : undefined) ?? def.headMultiplier ?? 2;
         const dmg = def.damage * fall * (head ? headBonus : zone === 'legs' ? 0.6 : 1);
-        const killed = a.hurt(dmg, { z: zf, force: def.force * fall, dirX: dx, dirY: dy });
+        const killed = a.hurt(dmg, {
+          z: zf, force: def.force * fall, dirX: dx, dirY: dy, shotgunPellet: def.id === 'shotgun',
+        });
         anyHit = true;
         anyKill ||= killed;
+        // One pronounced spray per shot, even if several pellets hit the head.
+        const spray = head && !anyHead ? 12 : 2;
         anyHead ||= head;
-        effects.blood(hx, hy, r.z, dx, dy, clamp(def.damage / 12, 0.5, 1.6) * (head ? 1.5 : 1));
+        effects.blood(hx, hy, r.z, dx, dy, spray);
         if (head && !fleshSfx) {
           sfx.play('headshot', { x: hx, y: hy });
           fleshSfx = true;
@@ -917,7 +983,11 @@ export class Weapons {
       key = st.key;
       progress = st.progress;
     }
-    const frame = pickFrame(atlas, def.anims[key], progress, this.time, def.idleLoop);
+    const blade = def.id === 'machete' ? this.machete.pose() : undefined;
+    const inspect = this.inspecting ? atlas.anims.inspect : undefined;
+    const frame = inspect
+      ? inspect.frames[0][Math.floor(this.inspectTime * inspect.fps)]
+      : pickFrame(atlas, blade?.anim ?? def.anims[key], blade?.progress ?? progress, this.time, def.idleLoop);
 
     // Layout
     const scale = H * def.view.scale;
@@ -930,6 +1000,12 @@ export class Weapons {
     const aimE = aim * aim * (3 - 2 * aim);
     let px = W * def.view.x;
     let py = H * def.view.y + H * 0.8 * aimE;
+
+    if (blade) {
+      px += blade.x * W;
+      py += (blade.y - 1) * H;
+    }
+    if (this.sw && (blade || def.id === 'smg')) py += H * (key === 'switchOut' ? progress : 1 - progress);
 
     // walk bob: figure-8 locked to the player's step phase
     const ph = player.bobPhase;
@@ -961,7 +1037,7 @@ export class Weapons {
     py += kick * -2.5 * s;
 
     // keep the stock/arm hanging off the bottom edge
-    py = Math.max(py, H);
+    if (!blade) py = Math.max(py, H);
 
     // reload pose: raise the gun and pull it toward the center (bottom rows are extended below)
     this.reloadK = damp(this.reloadK, this.sw ? 0 : reloadPose(core), 12, dt);
@@ -970,8 +1046,15 @@ export class Weapons {
     py -= rk * H * (def.view.reloadLift ?? 0.06) - this.insertK * 3 * s;
     px -= rk * H * (def.view.reloadShift ?? 0.03) + this.insertK * 1.5 * s;
 
+    if (inspect) {
+      const t = this.inspectTime * inspect.fps / inspect.frames[0].length;
+      const lift = Math.sin(Math.PI * t);
+      px -= H * lift * (0.12 + 0.04 * Math.sin(2 * Math.PI * t));
+      py -= H * lift * 0.095;
+    }
+
     px = Math.round(px);
-    py = Math.round(py);
+    py = Math.round(py + this.bootLower * H * (blade ? 0.95 : 0.55));
 
     // lighting: sampled world light, softened and floored so the gun never vanishes in the dark
     if (!this.lightInit) {
@@ -984,8 +1067,8 @@ export class Weapons {
     this.flash = Math.max(0, this.flash - dt * 13);
     for (let i = 0; i < 3; i++) this.out[i] = 0.3 + 0.8 * this.litNow[i] + this.flash * (i === 2 ? 0.5 : 0.8);
 
-    const poseScale = scale * (1 + rk * (def.view.reloadZoom ?? 0));
-    if (aimE < 0.97) drawScreenFrame(view, atlas, frame, px, py, poseScale, this.out, true);
+    const poseScale = scale * (blade?.scale ?? 1) * (1 + rk * (def.view.reloadZoom ?? 0));
+    if (aimE < 0.97) drawScreenFrame(view, atlas, frame, px, py, poseScale, this.out, true, blade?.roll);
     if (aimE > 0.01) this.renderAds(view, atlas, def, aimE, kick);
   }
 
@@ -999,7 +1082,7 @@ export class Weapons {
     const u = H / 360;
     // Rise in from below; recoil pushes the sight up and slightly right, sway is damped.
     const ox = this.swayX * 0.35 + kick * 3 * u;
-    const oy = (1 - aimE) * H * 0.75 - kick * 16 * u + this.swayY * 0.35;
+    const oy = ((1 - aimE) * 0.75 + this.bootLower * 0.55) * H - kick * 16 * u + this.swayY * 0.35;
     const adsAnim = atlas.anims[this.flash > 0.3 && atlas.anims.ads_fire ? 'ads_fire' : 'ads'];
     if (adsAnim) {
       const f = adsAnim.frames[0];
@@ -1007,7 +1090,7 @@ export class Weapons {
       drawScreenFrame(view, atlas, idx, W / 2 + ox, H / 2 + oy, H * def.view.scale, this.out);
       return;
     }
-    const kind: SightKind = def.id === 'pistol' ? 'iron' : def.id === 'shotgun' ? 'reddot_wide' : 'reddot';
+    const kind: SightKind = def.id === 'pistol' ? 'iron' : def.id === 'shotgun' ? 'barrel' : 'reddot';
     drawAdsSight(view, { kind, ox, oy, light: this.out, flash: this.flash, time: this.time });
   }
 }

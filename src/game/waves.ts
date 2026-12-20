@@ -1,9 +1,11 @@
 import type { GameContext } from './types';
+import type { EnemyName } from './roster';
 import { zombieHeight, type ZombieKind } from './zombie';
 
 /** What the wave director needs from the zombie system. */
 export interface Spawner {
-  spawn(x: number, y: number, kind: ZombieKind): unknown;
+  canSpawn?(x: number, y: number, kind: EnemyName): boolean;
+  spawn(x: number, y: number, kind: EnemyName): unknown;
   readonly aliveCount: number;
 }
 
@@ -82,6 +84,7 @@ export class WaveDirector {
     if (this.toSpawn > 0 && this.spawnTimer <= 0 && this.spawner.aliveCount < def.maxAlive) {
       const kind = this.pickKind(def);
       const p = this.pickSpawn(kind);
+      if (!p) return;
       this.spawner.spawn(p.x, p.y, kind);
       this.toSpawn--;
       this.spawnTimer = def.interval * (0.6 + this.ctx.rng.next() * 0.8);
@@ -129,9 +132,10 @@ export class WaveDirector {
     const { player, map, rng } = this.ctx;
     const eye = player.eyeZ();
     const target = zombieHeight(kind) * 0.9;
-    let best = this.spawnPoints[0];
+    let best: { x: number; y: number } | undefined;
     let bestScore = -Infinity;
     for (const p of this.spawnPoints) {
+      if (this.spawner.canSpawn?.(p.x, p.y, kind) === false) continue;
       const d = Math.hypot(p.x - player.x, p.y - player.y);
       const seen = map.lineOfSight(player.x, player.y, p.x, p.y, eye, map.floorAt(p.x, p.y) + target);
       const score = (d < 4 ? -100 : 0) + (seen ? -10 : 0) + rng.next() * 5 + Math.min(d, 12) * 0.3;

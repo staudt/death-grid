@@ -7,11 +7,20 @@ import testbed from '../content/levels/testbed.json';
 import { GameMap, type LevelData } from '../world/map';
 import { FlowField } from './pathing';
 import type { GameContext } from './types';
-import { Zombie } from './zombie';
-import type { Input } from '../input/input';
-import { Player } from './player';
-import { Weapons } from './weapons';
+import { Zombie, type EnemyPreview } from './zombie';
 import { ZombieManager } from './zombies';
+import type { Input } from '../input/input';
+import sprinterMotion from '../../public/sprites/sprinter-motion.json';
+import sprinterLeap from '../../public/sprites/sprinter-leap.json';
+import { tracePellet, Weapons } from './weapons';
+import possessed from '../../public/sprites/possessed-motion.json';
+import combatSheet from '../../public/sprites/possessed-combat.json';
+import { Player } from './player';
+import { Game } from './game';
+import heavySheet from '../../public/sprites/bruiser-heavy.json';
+import bootSheet from '../../public/sprites/bruiser-kick.json';
+import carrySheet from '../../public/sprites/bruiser-carry.json';
+import rotarySheet from '../../public/sprites/bruiser-rotary.json';
 
 /** Minimal GameMap stand-in built from ASCII rows: '#' wall, 'D' closed door, 'L' locked door. */
 function makeMap(rows: string[]) {
@@ -234,6 +243,30 @@ function run(mgr: ZombieManager, ctx: { time: number }, secs: number, dt = 1 / 6
   }
 }
 
+describe('player melee guard', () => {
+  it.each([
+    [0, 'melee', true, true],
+    [Math.PI, 'melee', true, false],
+    [Math.PI / 2, 'melee', true, false],
+    [0, undefined, true, false],
+    [0, 'shock', true, false],
+    [0, 'melee', false, false],
+  ] as const)('checks bearing %f, source %s and guard %s', (bearing, source, blocking, blocked) => {
+    const player = Object.assign(new Player(), { x: 0, y: 0, angle: 0, health: 100, armor: 10 });
+    const game: Game = Object.assign(Object.create(Game.prototype), {
+      state: 'playing', player, weapons: { blocking },
+      recoilPitch: 0, recoilYaw: 0, trauma: 0,
+      post: { damage: 0, aberration: 0 }, hud: { damageFrom: vi.fn() }, sfx: { play: vi.fn() },
+    });
+    const push = vi.spyOn(player, 'pushFrom');
+    expect(Boolean(game['damagePlayer'](10, Math.cos(bearing), Math.sin(bearing), source))).toBe(blocked);
+    expect(player.health).toBe(blocked ? 100 : 96);
+    expect(player.armor).toBe(blocked ? 10 : 4);
+    expect(push).toHaveBeenCalledTimes(blocked || source === 'shock' ? 0 : 1);
+    expect(game.sfx.play).toHaveBeenCalledWith(...(blocked ? ['impact_wall', { pitch: 1.25 }] as const : ['player_hurt'] as const));
+  });
+});
+
 describe('Zombie FSM', () => {
   const room = ['###########', '#.........#', '#.........#', '#.........#', '###########'];
 
@@ -250,8 +283,6 @@ describe('Zombie FSM', () => {
     const tap = (action: string) => gun.update(1 / 60, {
       pressed: (key: string) => key === action, isDown: () => false,
     } as unknown as Input);
-    tap('slot2');
-    for (let i = 0; i < 36; i++) tap('');
     // Aim at the cylinder's near surface using the default 640x360 projection.
     raw.player.pitch = (z.z + height * z.height - raw.player.eyeZ()) * 320 / (360 * (distance - z.radius));
     expect(Math.abs(raw.player.pitch)).toBeLessThan(0.45);
@@ -267,6 +298,10 @@ describe('Zombie FSM', () => {
     expect(head.raw.sfx.play).toHaveBeenCalledWith('headshot', expect.anything());
     const torso = revolverHit(0.765);
     expect(torso.z.hp).toBeCloseTo(60 - 36);
+    const surviving = revolverHit(0.86, 2, 'brute');
+    expect(surviving.z.alive).toBe(true);
+    expect(surviving.raw.effects.blood.mock.calls[0][5]).toBeGreaterThan(torso.raw.effects.blood.mock.calls[0][5]);
+    expect(head.raw.effects.blood.mock.calls[0][5]).toBe(20);
     expect(torso.hitMarker).toHaveBeenCalledWith(false, false);
     torso.z.hurt(30, { z: 0.765, force: 1, dirX: 1, dirY: 0 });
     expect(torso.raw.onKill).toHaveBeenCalledWith(torso.z, false);
@@ -296,6 +331,594 @@ describe('Zombie FSM', () => {
     expect(z.state).toBe('chase');
     expect(revolverHit(0.26, 1.51).z.state).toBe('pain');
     expect(revolverHit(0.26, 1.3, 'brute').z.state).toBe('pain');
+  });
+
+  function sprinterPreview() {
+    const { ctx, raw } = mockCtx(room, 9.5, 6.5);
+    raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
+    Object.assign(raw.player, { z: 0, angle: Math.PI, pitch: 0, speedFrac: 0 });
+    Object.assign(raw, { shake: vi.fn(), kick: vi.fn(), hud: { hitMarker: vi.fn() } });
+    const motion = { ...mockAtlas(), ...sprinterMotion };
+    const leap = { ...mockAtlas(), ...sprinterLeap };
+    const mgr = new ZombieManager(ctx, { kind: 'runner', motion, combat: mockAtlas(), leap });
+    const z = mgr.spawn(8.5, 6.5);
+    run(mgr, raw, 0.65);
+    return { mgr, raw, z, ctx };
+  }
+
+  function equipShotgun(ctx: GameContext) {
+    const gun = new Weapons(ctx);
+    for (let tick = 0; tick < 36; tick++) {
+      gun.update(1 / 60, {
+        pressed: (key: string) => tick === 0 && key === 'slot3', isDown: () => false,
+      } as unknown as Input);
+    }
+    expect(gun.hud().ammoType).toBe('SHELLS');
+    return gun;
+  }
+
+  it('uses the standing leg multiplier for the entire blast that starts a fall', () => {
+    const { ctx, raw, z } = sprinterPreview();
+    raw.player.eyeZ = () => 0.16;
+    const gun = equipShotgun(ctx);
+    gun.update(1 / 60, { pressed: (key: string) => key === 'fire', isDown: () => false } as unknown as Input);
+    expect(z.state).toBe('knockdown');
+    expect(z.hp).toBeCloseTo(120 - 8 * 11 * 0.6);
+  });
+
+  it.each([0.6, 0.36])('takes two close shotgun blasts at aim height %f', eye => {
+    const { ctx, raw, z } = sprinterPreview();
+    raw.player.eyeZ = () => eye;
+    const gun = equipShotgun(ctx);
+    const fire = { pressed: (key: string) => key === 'fire', isDown: () => false } as unknown as Input;
+    const idle = { pressed: () => false, isDown: () => false } as unknown as Input;
+    gun.update(1 / 60, fire);
+    expect(z.hp).toBeCloseTo(eye === 0.6 ? 10 : 32);
+    for (let i = 0; i < 60; i++) gun.update(1 / 60, idle);
+    gun.update(1 / 60, fire);
+    expect(z.alive).toBe(false);
+  });
+
+  it.each([[0.75, 1], [1, 0]])('checks a strafe of %f against the locked slash', (offset, hits) => {
+    const { mgr, raw, z } = sprinterPreview();
+    run(mgr, raw, 0.4);
+    expect(z.state).toBe('leap');
+    raw.player.y += offset;
+    run(mgr, raw, 0.4);
+    expect(raw.damagePlayer).toHaveBeenCalledTimes(hits);
+  });
+
+  it.each([1, 2, 3])('re-aims for %i follow-ups after a dodge, then evades', count => {
+    const { mgr, raw, z } = sprinterPreview();
+    const roll = vi.spyOn(raw.rng, 'int').mockReturnValue(count);
+    run(mgr, raw, 0.4);
+    raw.player.y += 1;
+    run(mgr, raw, 0.62);
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+    expect(roll).toHaveBeenCalledWith(1, 3);
+    for (let i = 1; i <= count; i++) {
+      expect(z.state).toBe('leap');
+      run(mgr, raw, 0.7);
+      expect(raw.damagePlayer).toHaveBeenCalledTimes(i);
+    }
+    expect(roll).toHaveBeenCalledOnce();
+    expect(z.state).toBe('evade');
+  });
+
+  it.each([0, 1])('allows %i extra slashes after a successful opener', count => {
+    const { mgr, raw, z } = sprinterPreview();
+    const roll = vi.spyOn(raw.rng, 'int').mockReturnValue(count);
+    run(mgr, raw, 1.1 + 0.7 * count);
+    expect(roll).toHaveBeenCalledWith(0, 1);
+    expect(raw.damagePlayer).toHaveBeenCalledTimes(1 + count);
+    expect(z.state).toBe('evade');
+  });
+
+  it('kicks a leaping sprinter into a second one who reels without falling or taking damage', () => {
+    const { mgr, raw, z } = sprinterPreview();
+    run(mgr, raw, 0.5);
+    expect(z.lift).toBeGreaterThan(0);
+    const second = mgr.spawn(z.x - 0.6, z.y);
+    second.state = 'chase';
+    mgr.kick();
+    run(mgr, raw, 1 / 60);
+    expect(z.state).toBe('knockdown');
+    expect(second.state).toBe('pain');
+    expect(second.hp).toBe(second.maxHp);
+  });
+
+  function motionPreview(playerX = 5.5, weapon?: 'rotary' | 'electric') {
+    const { ctx, raw } = mockCtx(room, playerX, 1.5);
+    raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
+    const motion = { ...mockAtlas(), ...(weapon === 'rotary' ? heavySheet : possessed) };
+    const combat = weapon === 'rotary' ? motion : { ...mockAtlas(), ...combatSheet };
+    const rotary = weapon === 'rotary' ? { ...mockAtlas(), ...rotarySheet } : undefined;
+    const boot = rotary ? { ...mockAtlas(), ...bootSheet } : undefined;
+    const carry = rotary ? { ...mockAtlas(), ...carrySheet } : undefined;
+    const mgr = new ZombieManager(ctx, { kind: rotary ? 'brute' : 'walker', motion, combat, rotary, boot, carry, electric: weapon === 'electric' });
+    const z = mgr.spawn(1.4, 1.5);
+    run(mgr, raw, 0.62);
+    return { mgr, raw, z, ctx };
+  }
+
+  it.each([
+    ['electric', 1.4, 2], ['electric', 3, 2], ['electric', 6, 3],
+    ['rotary', 2, 3], ['rotary', 6, 4],
+  ] as const)('drops %s at %f tiles after %i .38 leg hits', (weapon, distance, count) => {
+    const { ctx, raw, z, mgr } = motionPreview(1.4 + distance, weapon);
+    Object.assign(raw, { shake: vi.fn(), kick: vi.fn(), hud: { hitMarker: vi.fn() } });
+    raw.player.angle = Math.PI;
+    raw.player.eyeZ = () => 0.16;
+    const gun = new Weapons(ctx);
+    for (let shot = 1; shot <= count; shot++) {
+      // Keep range fixed across shots despite shove and movement.
+      z.x = 1.4;
+      z.y = 1.5;
+      for (let tick = 0; tick < 22; tick++) {
+        gun.update(1 / 60, {
+          pressed: (key: string) => tick === 0 && key === 'fire', isDown: () => false,
+        } as unknown as Input);
+        run(mgr, raw, 1 / 60);
+      }
+      expect(z.hp).toBeCloseTo(z.maxHp - shot * 21.6);
+      expect(['knockdown', 'down'].includes(z.state)).toBe(shot === count);
+    }
+    run(mgr, raw, 0.3);
+    expect(z.state).toBe('down');
+  });
+
+  it('counts only leg hits and clears the accumulated damage on a fall', () => {
+    const { mgr, raw, z } = motionPreview(4, 'rotary');
+    const low = { z: 0.2, force: 1, dirX: -1, dirY: 0 };
+    z.hurt(50, low);
+    z.hurt(20, { ...low, z: 0.5 });
+    expect(z.state).toBe('pain');
+    z.hurt(15, low);
+    expect(z.state).toBe('knockdown');
+    run(mgr, raw, 2.5);
+    z.hurt(15, low);
+    expect(z.state).toBe('pain');
+  });
+
+  it('shows four views of the same stride, then a single front-facing hit reaction', () => {
+    const { mgr, raw, z } = motionPreview();
+    run(mgr, raw, 0.25);
+    z.facing = 0;
+    const walk = possessed.anims.walk.frames;
+    const phase = walk[0].indexOf(z.frameFor(z.x + 1, z.y));
+    expect(phase).toBeGreaterThanOrEqual(0);
+    expect(z.frameFor(z.x, z.y - 1)).toBe(walk[1][phase]);
+    expect(z.frameFor(z.x - 1, z.y)).toBe(walk[2][phase]);
+    expect(z.frameFor(z.x, z.y + 1)).toBe(walk[3][phase]);
+    z.hurt(15, { z: 0.5, force: 1, dirX: -1, dirY: 0 });
+    expect(z.frameFor(z.x - 1, z.y)).toBe(possessed.anims.reel.frames[0][0]);
+  });
+
+  it('plays a full melee swing and deals damage only on the contact pose', () => {
+    const { mgr, raw, z } = motionPreview(2.05);
+    const seen = new Set<number>();
+    for (let i = 0; i < 50; i++) {
+      if (z.state === 'attack') seen.add(z.frameFor(2, 1));
+      run(mgr, raw, 1 / 60);
+      if (raw.damagePlayer.mock.calls.length && seen.size < 4) {
+        expect(z.frameFor(2, 1)).toBe(combatSheet.anims.attack.frames[0][3]);
+      }
+    }
+    expect([...seen]).toEqual(combatSheet.anims.attack.frames[0]);
+    expect(raw.damagePlayer).toHaveBeenCalledOnce();
+  });
+
+  it('intercepts an orb, drops, then fights its caster instead of pursuing the player', () => {
+    const { ctx, raw } = mockCtx(room, 6, 1.5);
+    raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
+    const variant = { kind: 'walker' as const, motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet } };
+    const mgr = new ZombieManager(ctx, undefined, new Map<'electrician' | 'possessed', EnemyPreview>([
+      ['electrician', { ...variant, electric: true }], ['possessed', variant],
+    ]));
+    const caster = mgr.spawn(1.5, 1.5, 'electrician');
+    const victim = mgr.spawn(3, 1.5, 'possessed');
+    run(mgr, raw, 1.5);
+    expect(victim.hp).toBeLessThan(victim.maxHp);
+    expect(['knockdown', 'down']).toContain(victim.state);
+    expect(victim['target']).toBe(caster);
+    expect(caster['target']).toBe(raw.player);
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+    for (let i = 0; i < 600 && caster.hp === caster.maxHp; i++) run(mgr, raw, 1 / 60);
+    expect(caster.hp).toBeLessThan(caster.maxHp);
+    expect(caster.state).toBe('pain');
+    expect(caster['target']).toBe(victim);
+    expect(victim.frameFor(6, 1.5)).toBe(combatSheet.anims.attack.frames[2][3]);
+    expect(victim.frameFor(caster.x, caster.y)).toBe(combatSheet.anims.attack.frames[0][3]);
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+  });
+
+  it('a Bruiser round reels the enemy in front of the player', () => {
+    const { mgr, raw } = motionPreview(4, 'rotary');
+    run(mgr, raw, 0.5);
+    const blocker = mgr.spawn(2.8, 1.5);
+    blocker.state = 'chase';
+    run(mgr, raw, 0.13);
+    expect(blocker.hp).toBe(blocker.maxHp - 3);
+    expect(blocker.state).toBe('pain');
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+  });
+
+  it('can clip an off-axis bystander without switching the gun away from the player', () => {
+    const { mgr, raw, z } = motionPreview(13.6, 'rotary');
+    run(mgr, raw, 1.39);
+    expect(raw.addLight).toHaveBeenCalledTimes(2);
+    raw.addLight.mockClear();
+    raw.damagePlayer.mockClear();
+    const bystander = mgr.spawn(9, 2.1);
+    bystander.state = 'chase';
+    vi.spyOn(raw.rng, 'range').mockImplementation((_min, max) => max);
+    run(mgr, raw, 0.065);
+    expect(raw.addLight).toHaveBeenCalledOnce();
+    expect(bystander.hp).toBeLessThan(bystander.maxHp);
+    expect(bystander['target']).toBe(z);
+    expect(z['target']).toBe(raw.player);
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+  });
+
+  it('retaliates in melee, then returns to the player without awarding an infighting kill', () => {
+    const { mgr, raw, z } = motionPreview(5.5);
+    const enemy = mgr.spawn(3, 1.5);
+    enemy.state = 'chase';
+    enemy.hitByEnemy(z, 12, { z: 0.5, dirX: 1, dirY: 0, force: 0.9 });
+    expect(enemy.state).toBe('pain');
+    run(mgr, raw, 10);
+    expect(mgr.aliveCount).toBe(1);
+    expect(raw.onKill).not.toHaveBeenCalled();
+    run(mgr, raw, 6);
+    expect(raw.damagePlayer).toHaveBeenCalled();
+  });
+
+  it('holds the contact pose and shocks repeatedly until the player backs away', () => {
+    const { mgr, raw, z } = motionPreview(4, 'electric');
+    const launch = vi.spyOn(mgr.orbs, 'launch');
+    run(mgr, raw, 0.4);
+    raw.player.x = z.x + 0.9;
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+    run(mgr, raw, 1.21);
+    expect(raw.damagePlayer).toHaveBeenCalledTimes(6);
+    expect(raw.damagePlayer).toHaveBeenCalledWith(4, z.x, z.y, 'shock');
+    expect(z.frameFor(raw.player.x, raw.player.y)).toBe(combatSheet.anims.attack.frames[0][3]);
+    raw.player.x += 1;
+    run(mgr, raw, 0.3);
+    expect(raw.damagePlayer).toHaveBeenCalledTimes(6);
+    expect(z.state).toBe('chase');
+    expect(launch).not.toHaveBeenCalled();
+  });
+
+  it.each(['cover', 'stagger'])('cuts off a close shock on %s', reason => {
+    const { mgr, raw, z } = motionPreview(2.3, 'electric');
+    run(mgr, raw, 0.6);
+    expect(raw.damagePlayer).toHaveBeenCalledOnce();
+    if (reason === 'cover') vi.spyOn(raw.map, 'reachBlocked').mockReturnValue(true);
+    else z.hurt(25, { z: 0.5, dirX: -1, dirY: 0, force: 1 });
+    run(mgr, raw, 0.3);
+    expect(raw.damagePlayer).toHaveBeenCalledOnce();
+    expect(raw.sfx.play).not.toHaveBeenCalledWith('electric_release', expect.anything());
+  });
+
+  it('shocks a nearby rival without pushing it away or launching an orb', () => {
+    const { mgr, raw, z } = motionPreview(5, 'electric');
+    const rival = mgr.spawn(z.x + 0.9, z.y);
+    z.hitByEnemy(rival, 1, { z: 0.5, force: 0, dirX: 0, dirY: 0 });
+    const launch = vi.spyOn(mgr.orbs, 'launch');
+    for (let i = 0; i < 210; i++) z.update(1 / 60, [z, rival]);
+    expect(rival.maxHp - rival.hp).toBeGreaterThanOrEqual(12);
+    expect(rival['target']).toBe(z);
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+    expect(launch).not.toHaveBeenCalled();
+  });
+
+  it('telegraphs the electrical throw and releases it on the contact pose', () => {
+    const { mgr, raw, z } = motionPreview(4, 'electric');
+    run(mgr, raw, 0.45);
+    expect(raw.addLight).toHaveBeenCalledTimes(2);
+    expect(raw.sfx.play).toHaveBeenCalledWith('electric_charge', expect.anything());
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+    run(mgr, raw, 0.12);
+    expect(z.frameFor(4, 1.5)).toBe(combatSheet.anims.attack.frames[0][3]);
+    expect(raw.sfx.play).toHaveBeenCalledWith('electric_release', expect.anything());
+    expect(z.hp).toBe(105);
+    run(mgr, raw, 0.2);
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+    run(mgr, raw, 0.15);
+    expect(raw.damagePlayer).toHaveBeenCalledOnce();
+    expect(raw.sfx.play).toHaveBeenCalledWith('electric_impact', expect.anything());
+  });
+
+  it.each([1, 2])('re-aims at release for each of %i extra orbs, then pauses', count => {
+    const { mgr, raw, z } = motionPreview(4, 'electric');
+    const roll = vi.spyOn(raw.rng, 'int').mockReturnValue(count);
+    const launch = vi.spyOn(mgr.orbs, 'launch');
+    for (let i = 0; i <= count; i++) {
+      run(mgr, raw, i === 0 ? 0.35 : 0.6);
+      expect(z.state).toBe('attack');
+      raw.player.y = i % 2 ? 1.5 : 2;
+      run(mgr, raw, 0.25);
+      expect(launch).toHaveBeenCalledTimes(i + 1);
+      expect(launch.mock.calls[i][3]).toBeCloseTo(Math.atan2(raw.player.y - z.y, raw.player.x - z.x));
+    }
+    run(mgr, raw, 1);
+    expect(roll).toHaveBeenCalledWith(1, 2);
+    expect(launch).toHaveBeenCalledTimes(count + 1);
+    expect(z.state).toBe('chase');
+  });
+
+  it('alternates a small spread around a stationary player and centers the next opener', () => {
+    const { mgr, raw } = motionPreview(4, 'electric');
+    vi.spyOn(raw.rng, 'int').mockReturnValue(2);
+    const launch = vi.spyOn(mgr.orbs, 'launch');
+    run(mgr, raw, 2.7);
+    const angles = launch.mock.calls.map(call => call[3]);
+    expect(angles[0]).toBeCloseTo(0);
+    expect(angles[1]).toBeGreaterThan(0);
+    expect(angles[2]).toBeCloseTo(-angles[1]);
+    expect(raw.damagePlayer).toHaveBeenCalledTimes(3);
+    run(mgr, raw, 1.8);
+    const [x, y, , angle] = launch.mock.calls[3];
+    expect(angle).toBeCloseTo(Math.atan2(raw.player.y - y, raw.player.x - x), 6);
+  });
+
+  it('moves an orb at 7.03125 tiles per second and continues a volley beyond six tiles', () => {
+    const { mgr, raw } = motionPreview(4, 'electric');
+    const launch = vi.spyOn(mgr.orbs, 'launch');
+    run(mgr, raw, 0.6);
+    raw.player.x = 8.5;
+    const ray = vi.spyOn(raw.map, 'raycast3d');
+    mgr.orbs.update(0.1);
+    expect(ray.mock.calls[0][6]).toBeCloseTo(0.703125, 6);
+    run(mgr, raw, 1);
+    expect(launch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['electric', 'rotary'] as const)('%s approaches briefly, then shoots across the testbed', weapon => {
+    const { mgr, raw, z } = motionPreview(13.6, weapon);
+    const start = z.x;
+    run(mgr, raw, 0.5);
+    expect(z.state).toBe('chase');
+    expect(z.x).toBeGreaterThan(start);
+    run(mgr, raw, 1);
+    expect(z.state).toBe('attack');
+    expect(raw.player.x - z.x).toBeGreaterThan(10);
+    run(mgr, raw, 3);
+    expect(raw.damagePlayer).toHaveBeenCalled();
+    if (weapon === 'rotary') expect(raw.damagePlayer.mock.calls.length).toBeLessThan(raw.addLight.mock.calls.length);
+  });
+
+  it.each(['electric', 'rotary'] as const)('%s needs a fresh approach after losing sight', weapon => {
+    const { mgr, raw, z } = motionPreview(13.6, weapon);
+    run(mgr, raw, 0.5);
+    const sight = vi.spyOn(raw.map, 'lineOfSight').mockReturnValue(false);
+    run(mgr, raw, 0.6);
+    expect(z.state).toBe('chase');
+    sight.mockRestore();
+    run(mgr, raw, 0.6);
+    expect(z.state).toBe('chase');
+    run(mgr, raw, 0.9);
+    expect(z.state).toBe('attack');
+  });
+
+  it('lets the player sidestep a released orb and keeps it flying after the caster dies', () => {
+    const { mgr, raw, z } = motionPreview(8.5, 'electric');
+    z.x = 4;
+    run(mgr, raw, 0.9);
+    expect(raw.sfx.play).toHaveBeenCalledWith('electric_release', expect.anything());
+    z.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
+    raw.player.y += 1;
+    run(mgr, raw, 1);
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+    expect(raw.sfx.play).not.toHaveBeenCalledWith('electric_impact', expect.anything());
+    run(mgr, raw, 2);
+    expect(raw.sfx.play).toHaveBeenCalledWith('electric_impact', expect.anything());
+  });
+
+  it('stops an orb at a closed testbed door even in a single long step', () => {
+    const { mgr, raw } = motionPreview();
+    Object.assign(raw.player, { x: 5.5, y: 10.5, z: 0 });
+    mgr.orbs.launch(8.5, 10.5, 0.45, Math.PI, 0, 12);
+    mgr.orbs.update(1);
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+    expect(raw.sfx.play).toHaveBeenCalledWith('electric_impact', expect.objectContaining({ x: expect.any(Number) }));
+  });
+
+  it('carries an orb beyond twelve tiles across the open north corridor', () => {
+    const { mgr, raw } = motionPreview(13.7);
+    mgr.orbs.launch(1.2, 1.5, 0.45, 0, 0, 12);
+    mgr.orbs.update(2);
+    expect(raw.damagePlayer).toHaveBeenCalledOnce();
+  });
+
+  it('returns fire promptly when a rival interrupts the burst', () => {
+    const { mgr, raw, z } = motionPreview(4, 'rotary');
+    run(mgr, raw, 0.8);
+    const rival = mgr.spawn(2.8, 1.5);
+    z.hitByEnemy(rival, 12, { z: 0.5, force: 0.9, dirX: -1, dirY: 0 });
+    expect(z.state).toBe('pain');
+    raw.damagePlayer.mockClear();
+    run(mgr, raw, 1.25);
+    expect(z['target']).toBe(rival);
+    expect(rival.hp).toBeLessThan(rival.maxHp);
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+  });
+
+  it('keeps most of a distant burst on target through repeated short sidesteps', () => {
+    const { mgr, raw } = motionPreview(13.6, 'rotary');
+    run(mgr, raw, 1.2);
+    for (let tick = 0; tick < 120; tick++) {
+      raw.player.y += tick % 30 < 15 ? 0.05 : -0.05;
+      run(mgr, raw, 1 / 60);
+    }
+    expect(raw.addLight.mock.calls.length).toBeGreaterThan(24);
+    expect(raw.damagePlayer.mock.calls.length).toBeGreaterThan(raw.addLight.mock.calls.length * 0.6);
+  });
+
+  it('audibly spins up before a four-second burst and checks cover again during the burst', () => {
+    const { mgr, raw, z } = motionPreview(4, 'rotary');
+    run(mgr, raw, 0.5);
+    expect(raw.sfx.play).toHaveBeenCalledWith('minigun_spin', expect.anything());
+    expect(z.state).toBe('attack');
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+    run(mgr, raw, 0.13);
+    expect(raw.damagePlayer).toHaveBeenCalledOnce();
+    vi.spyOn(raw.map, 'lineOfSight').mockReturnValue(false);
+    run(mgr, raw, 4.5);
+    expect(raw.addLight).toHaveBeenCalledTimes(56);
+    expect(z.state).toBe('chase');
+    expect(raw.damagePlayer).toHaveBeenCalledOnce();
+  });
+
+  it('interrupts fire to kick, reels a bystander and leaves time to strafe after getting up', () => {
+    const { mgr, raw, z } = motionPreview(4, 'rotary');
+    run(mgr, raw, 1.1);
+    raw.addLight.mockClear();
+    raw.damagePlayer.mockClear();
+    const p = raw.player;
+    p.x = z.x + 0.8;
+    const other = mgr.spawn(p.x + 1.2, p.y);
+    other.state = 'chase';
+    run(mgr, raw, 0.25);
+    expect(z.frameFor(p.x, p.y)).toBe(bootSheet.anims.kick.frames[0][2]);
+    expect(p.recovering).toBe(true);
+    const idle = { pressed: () => false, isDown: () => false } as unknown as Input;
+    const right = { pressed: () => false, isDown: (key: string) => key === 'right' } as unknown as Input;
+    const tick = (input: Input) => {
+      p.update(1 / 60, input, raw.map);
+      run(mgr, raw, 1 / 60);
+    };
+    for (let i = 0; i < 12; i++) tick(idle);
+    expect(other.state).toBe('pain');
+    expect(other.hp).toBe(other.maxHp);
+    expect(p.eyeZ()).toBeLessThan(0.3);
+    for (let i = 0; i < 38; i++) tick(idle);
+    expect(p.recovering).toBe(false);
+    expect(p.x).toBeGreaterThan(z.x + 2.5);
+    expect(raw.addLight).not.toHaveBeenCalled();
+    expect(raw.damagePlayer).toHaveBeenCalledOnce();
+    for (let i = 0; i < 33; i++) tick(right);
+    expect(raw.addLight).toHaveBeenCalled();
+    expect(p.y).toBeGreaterThan(z.y + 0.2);
+  });
+
+  it('does not knock the player down on a blocked Bruiser kick', () => {
+    const { mgr, raw, z } = motionPreview(4, 'rotary');
+    run(mgr, raw, 1.1);
+    raw.damagePlayer.mockClear().mockReturnValue(true);
+    raw.player.x = z.x + 0.8;
+    run(mgr, raw, 0.25);
+    expect(raw.damagePlayer).toHaveBeenCalledWith(12, z.x, z.y, 'melee');
+    expect(raw.player.recovering).toBe(false);
+  });
+
+  it.each([[2, 'knockdown'], [2.1, 'pain']] as const)(
+    'checks Bruiser knockdown for a full shotgun blast at %f tiles', (distance, expected) => {
+      const { ctx, raw, z } = motionPreview(1.4 + distance, 'rotary');
+      Object.assign(raw, { shake: vi.fn(), kick: vi.fn(), hud: { hitMarker: vi.fn() } });
+      raw.player.angle = Math.PI;
+      const gun = equipShotgun(ctx);
+      const fire = { pressed: (key: string) => key === 'fire', isDown: () => false } as unknown as Input;
+      gun.update(1 / 60, fire);
+      expect(z.hp).toBeLessThan(z.maxHp);
+      expect(z.state).toBe(expected);
+    });
+
+  it('requires five shotgun pellets from the same tick, even after other impacts', () => {
+    const { mgr, raw, z } = motionPreview(3, 'rotary');
+    const hit = { force: 0.7, z: 0.4, dirX: -1, dirY: 0, shotgunPellet: true };
+    z.kickAway(-1, 0, true);
+    expect(z.state).toBe('pain');
+    z.hurt(0, { ...hit, shotgunPellet: false, force: 4 });
+    for (let i = 0; i < 4; i++) z.hurt(11, hit);
+    expect(z.state).toBe('pain');
+    run(mgr, raw, 1 / 60);
+    for (let i = 0; i < 4; i++) z.hurt(11, hit);
+    expect(z.state).toBe('pain');
+    z.hurt(11, hit);
+    expect(z.state).toBe('knockdown');
+    run(mgr, raw, 0.45);
+    expect(z.state).toBe('down');
+    const seated = heavySheet.anims.down.frames[0][0];
+    expect(z.frameFor(3, 1.5)).toBe(seated);
+    expect(heavySheet.anims.knockdown.frames[0].at(-1)).toBe(seated);
+    expect(heavySheet.anims.getUp.frames[0][0]).toBe(seated);
+    expect(z.hitHeight / z.height).toBeCloseTo(0.79, 1);
+    z.hurt(999, hit);
+    expect(z.frameFor(3, 1.5)).toBe(heavySheet.anims.death.frames[0][2]);
+    run(mgr, raw, 0.35);
+    expect(z.frameFor(3, 1.5)).toBe(heavySheet.anims.death.frames[0].at(-1));
+  });
+
+  it('tracks a small sidestep and stops firing on knockdown', () => {
+    const { mgr, raw, z } = motionPreview(4, 'rotary');
+    run(mgr, raw, 0.35);
+    raw.player.y += 0.4;
+    run(mgr, raw, 0.28);
+    expect(raw.addLight).toHaveBeenCalledOnce();
+    expect(raw.damagePlayer).toHaveBeenCalledOnce();
+    raw.player.x = z.x + 1.5;
+    for (let i = 0; i < 5; i++) z.hurt(11, { force: 0.7, z: 0.4, dirX: -1, dirY: 0, shotgunPellet: true });
+    run(mgr, raw, 0.7);
+    expect(z.state).toBe('down');
+    expect(raw.addLight).toHaveBeenCalledOnce();
+  });
+
+  it('tracks just behind full strafe during fire and catches up when the player stops', () => {
+    const { mgr, raw, z } = motionPreview(4, 'rotary');
+    run(mgr, raw, 1.1);
+    for (let i = 0; i < 10; i++) {
+      raw.player.y += 3 / 60;
+      run(mgr, raw, 1 / 60);
+    }
+    const bearing = Math.atan2(raw.player.y - z.y, raw.player.x - z.x);
+    expect(z.facing).toBeGreaterThan(0.93 * bearing);
+    expect(z.facing).toBeLessThan(0.99 * bearing);
+    run(mgr, raw, 0.15);
+    expect(z.facing).toBeCloseTo(bearing);
+  });
+
+  it('combines pellets within a tick, stays inside walls and recovers from a knockdown', () => {
+    const { mgr, raw, z } = motionPreview();
+    const pellet = { z: 0.4, force: 0.7, dirX: -1, dirY: 0 };
+    z.hurt(11, pellet);
+    run(mgr, raw, 0.05);
+    z.hurt(11, pellet);
+    expect(z.state).toBe('chase');
+    z.hurt(11, pellet);
+    expect(z.state).toBe('knockdown');
+    run(mgr, raw, 0.45);
+    expect(z.state).toBe('down');
+    expect(z.x).toBeGreaterThanOrEqual(1.25);
+    expect(z.x).toBeLessThan(1.4);
+    const trace = (height: number) => tracePellet(raw.map, [z], 3.5, 1.5, height, -1, 0, 0, 4);
+    expect(trace(0.6).actor).toBeUndefined();
+    expect(trace(0.1).actor).toBe(z);
+    run(mgr, raw, 0.65);
+    expect(z.state).toBe('getUp');
+    run(mgr, raw, 0.65);
+    expect(z.state).toBe('chase');
+    expect(z.hitHeight).toBe(z.height);
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+  });
+
+  it('reels on a light hit and stays on the ground after a lethal follow-up', () => {
+    const { mgr, raw, z } = motionPreview();
+    const hit = { z: 0.4, force: 1, dirX: -1, dirY: 0 };
+    z.hurt(22, hit);
+    expect(z.state).toBe('pain');
+    run(mgr, raw, 0.4);
+    expect(z.state).toBe('chase');
+    z.hurt(10, { ...hit, force: 4 });
+    run(mgr, raw, 0.4);
+    const death = combatSheet.anims.death.frames[0];
+    expect(z.hurt(100, hit)).toBe(true);
+    expect(z.frameFor(5, 1)).toBe(death[3]);
+    run(mgr, raw, 2);
+    expect(z.frameFor(5, 1)).toBe(death[5]);
+    expect(z.state).toBe('dead');
+    expect(raw.onKill).toHaveBeenCalledOnce();
   });
 
   it('spawns, chases, attacks, damages the player once per swing, and returns to chase', () => {
@@ -409,6 +1032,38 @@ describe('Zombie FSM', () => {
     expect(reached).toBe(true);
   });
 
+  it.each(['pain', 'knockdown', 'down', 'getUp'] as const)('steers around a living %s body without moving it', state => {
+    const { ctx } = mockCtx(room, 7, 2.5);
+    const mgr = new ZombieManager(ctx);
+    const body = mgr.spawn(5, 2.5, 'brute');
+    body.state = state;
+    const runner = mgr.spawn(4.3, 2.5, 'runner');
+    runner.state = 'chase';
+    // Freeze the blocker in this pose while the pursuer completes its detour.
+    for (let frame = 0; frame < 150; frame++) {
+      ctx.time += 1 / 60;
+      runner.update(1 / 60, mgr.zombies);
+      expect(Math.hypot(body.x - runner.x, body.y - runner.y)).toBeGreaterThanOrEqual(body.radius + runner.radius - 1e-8);
+    }
+    expect(runner.x).toBeGreaterThan(body.x + body.radius);
+  });
+
+  it('waits in a choke point until a downed enemy dies, including for spawns', () => {
+    const { ctx } = mockCtx(['#########', '#.......#', '#########'], 6.5, 1.5);
+    const mgr = new ZombieManager(ctx);
+    const body = mgr.spawn(4, 1.5);
+    body.state = 'down';
+    const runner = mgr.spawn(3.4, 1.5, 'runner');
+    runner.state = 'chase';
+    for (let frame = 0; frame < 90; frame++) runner.update(1 / 60, mgr.zombies);
+    expect(runner.x).toBeLessThan(4);
+    expect(mgr.canSpawn(4.4, 1.5, 'walker')).toBe(false);
+    body.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
+    expect(mgr.canSpawn(4.4, 1.5, 'walker')).toBe(true);
+    run(mgr, ctx, 2);
+    expect(runner.x).toBeGreaterThan(4.5);
+  });
+
   it('keeps zombies from stacking on each other', () => {
     const { ctx, raw } = mockCtx(room, 9, 2.5);
     const mgr = new ZombieManager(ctx);
@@ -418,7 +1073,7 @@ describe('Zombie FSM', () => {
     const zs = mgr.zombies;
     for (let i = 0; i < zs.length; i++)
       for (let j = i + 1; j < zs.length; j++) minD = Math.min(minD, Math.hypot(zs[i].x - zs[j].x, zs[i].y - zs[j].y));
-    expect(minD).toBeGreaterThan(0.25);
+    expect(minD).toBeGreaterThanOrEqual(0.6 - 1e-8);
   });
 
   it('exposes Zombie as an Actor with kind stats', () => {
@@ -435,6 +1090,47 @@ describe('Zombie FSM', () => {
     mgr.collectSprites(out, 0, 0);
     expect(out.length).toBe(2);
     expect(out[0].tint).toBeDefined();
+  });
+});
+
+describe('player kick', () => {
+  it.each([[false, 'pain'], [true, 'knockdown']] as const)('keeps running relevant at normal reach (sprint %s)', (sprinting, reaction) => {
+    const { ctx, raw } = mockCtx(['#####'], 2.25, 1.5);
+    raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
+    ctx.shake = vi.fn();
+    Object.assign(raw.player, { sprinting, vx: sprinting ? 4 : 0 });
+    const mgr = new ZombieManager(ctx, { kind: 'walker', motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet } });
+    const z = mgr.spawn(3.4, 1.5);
+    z.state = 'chase';
+    mgr.kick();
+    expect(z.hp).toBe(40);
+    expect(z.state).toBe(reaction);
+  });
+
+  it('knocks down a close Possessed and kills it in three kicks', () => {
+    const { ctx, raw } = mockCtx(['#####'], 2.25, 1.5);
+    raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
+    ctx.shake = vi.fn();
+    const variant = { kind: 'walker' as const, motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet } };
+    const mgr = new ZombieManager(ctx, undefined, new Map([['possessed', variant]]));
+    const z = mgr.spawn(3, 1.5, 'possessed');
+    z.state = 'chase';
+    mgr.kick();
+    expect(z.hp).toBe(40);
+    expect(z.state).toBe('knockdown');
+
+    raw.time += 1;
+    mgr.kick();
+    expect(z.hp).toBe(40);
+
+    for (const hp of [20, 0]) {
+      raw.time += 1;
+      z.state = 'chase';
+      mgr.kick();
+      expect(z.hp).toBe(hp);
+    }
+    expect(z.state).toBe('dead');
+    expect(raw.onKill).toHaveBeenCalledExactlyOnceWith(z, false);
   });
 });
 

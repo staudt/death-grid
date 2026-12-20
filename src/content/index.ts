@@ -1,8 +1,34 @@
-import { validateLevel, type LevelData } from '../world/levelFormat';
+import { isEnemy, isSpecial, type Special } from '../game/roster';
+import { validateLevel, type LevelDataV2, type LevelData } from '../world/levelFormat';
 import type { ContentPack } from './catalog';
 import { textures } from './procedural';
-import { createPropAtlas, PROP_INFO } from './props';
+import { PROP_INFO } from './props';
 import { sounds } from './sounds';
+import { loadAtlas } from '../render/sprites';
+
+/** The preview override replaces the entire roster, including named encounters. */
+export async function loadEnemies(level: LevelDataV2, override: string | null, base: string) {
+  if (isSpecial(override)) return { enemyPreview: await loadEnemy(override, base) };
+  const names = new Set<Special>();
+  for (const e of [...level.entities, ...Object.values(level.brushes).map(b => b.entity)]) {
+    if (e?.type === 'zombie_spawn' && isSpecial(e.enemy)) names.add(e.enemy);
+  }
+  const entries = await Promise.all([...names].map(async name => [name, await loadEnemy(name, base)] as const));
+  return { roster: new Map(entries) };
+}
+
+async function loadEnemy(name: Special, base: string) {
+  const [motion, combat, rotary, leap, carry, boot] = await Promise.all([
+    loadAtlas(base, name === 'bruiser' ? 'bruiser-heavy' : name + '-motion'),
+    name === 'bruiser' ? undefined : loadAtlas(base, name + '-combat'),
+    name === 'bruiser' ? loadAtlas(base, 'bruiser-rotary') : undefined,
+    name === 'sprinter' ? loadAtlas(base, 'sprinter-leap') : undefined,
+    name === 'bruiser' ? loadAtlas(base, 'bruiser-carry') : undefined,
+    name === 'bruiser' ? loadAtlas(base, 'bruiser-kick') : undefined,
+  ]);
+  const kind = name === 'sprinter' ? 'runner' : name === 'bruiser' ? 'brute' : 'walker';
+  return { motion, combat: combat ?? motion, kind, rotary, leap, carry, boot, electric: name === 'electrician' } as const;
+}
 
 const files = import.meta.glob<LevelData>('./levels/*.json', { eager: true, import: 'default' });
 const levels = new Map(Object.entries(files).map(([path, level]) => [path.slice('./levels/'.length, -5), level]));
@@ -21,12 +47,14 @@ export const pack: ContentPack = {
     'Sliding door': { tex: 'door_safe', door: {} },
   },
   props: PROP_INFO,
-  createPropAtlas,
   sprites: [
+    { name: 'props' },
     { name: 'zombie' },
+    { name: 'kick' },
+    { name: 'machete' },
     { name: 'shotgun' },
     { name: 'revolver' },
-    { name: 'smg', optional: true },
+    { name: 'smg' },
   ],
   sounds,
   levels,
@@ -36,7 +64,7 @@ export const pack: ContentPack = {
     const errors = validateLevel(level, 'zombie_spawn');
     const groups = new Set<string>();
     const spawns = new Set<string>();
-    const check = (e: { type?: unknown; group?: unknown }, x: number, y: number) => {
+    const check = (e: { type?: unknown; group?: unknown; enemy?: unknown }, x: number, y: number) => {
       if (e.type !== 'encounter' && e.type !== 'exit' && e.type !== 'zombie_spawn') return;
       if (e.type !== 'zombie_spawn' && level.mode !== 'explore') errors.push(e.type + ' requires Explore mode');
       if (level.mode !== 'explore') return;
@@ -44,6 +72,9 @@ export const pack: ContentPack = {
         errors.push(e.type + ' outside the map at ' + x + ', ' + y);
       }
       if (e.type === 'exit') return;
+      if (e.type === 'zombie_spawn' && e.enemy !== undefined && !isEnemy(e.enemy)) {
+        errors.push('Unknown enemy at ' + x + ', ' + y);
+      }
       if (e.group !== undefined && typeof e.group !== 'string') {
         errors.push(e.type + ' group must be a string');
         return;

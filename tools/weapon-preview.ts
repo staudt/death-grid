@@ -23,7 +23,9 @@ try {
   console.warn('shotgun atlas missing, using placeholder', e);
 }
 
+atlases.set('machete', await loadAtlas('/', 'machete'));
 atlases.set('revolver', await loadAtlas('/', 'revolver'));
+atlases.set('smg', await loadAtlas('/', 'smg'));
 
 const counters = { kick: 0, shake: 0, shells: 0, lights: 0, sfx: [] as string[] };
 const player = new Player();
@@ -97,6 +99,7 @@ const api = {
     pressedSet.add(a);
   },
   hold(a: string, on: boolean) {
+    if (on && !down.has(a)) pressedSet.add(a);
     if (on) down.add(a);
     else down.delete(a);
     refresh();
@@ -132,10 +135,15 @@ function btn(label: string, fn: () => void, key?: string) {
 btn('Fire', () => api.press('fire'));
 btn('Hold fire', () => api.hold('fire', !down.has('fire')), 'fire');
 btn('Reload', () => api.press('reload'));
-btn('Aim', () => api.hold('aim', !down.has('aim')), 'aim');
+btn('Inspect (I)', () => api.press('inspect'));
+window.addEventListener('keydown', e => {
+  if (e.code === 'KeyI' && !e.repeat) api.press('inspect');
+});
+btn('Aim / Block', () => api.hold('aim', !down.has('aim')), 'aim');
 btn('Walk', () => api.walk(!walking), 'walk');
 btn('Sprint', () => api.sprint(!sprinting), 'sprint');
 btn('Sway', () => api.sway(!swayOn), 'sway');
+btn('1 machete', () => api.press('slot1'));
 btn('2 .38 revolver', () => api.press('slot2'));
 btn('3 shotgun', () => api.press('slot3'));
 btn('4 smg', () => api.press('slot4'));
@@ -152,7 +160,7 @@ function refresh() {
 // hash flags
 if (params.has('weapon')) {
   weapons.give(params.get('weapon')!);
-  api.press(`slot${{ pistol: 2, revolver: 2, shotgun: 3, smg: 4 }[params.get('weapon')!] ?? 3}`);
+  api.press(`slot${{ machete: 1, pistol: 2, revolver: 2, shotgun: 3, smg: 4 }[params.get('weapon')!] ?? 3}`);
 }
 if (params.has('aim')) api.hold('aim', true);
 if (params.has('walk')) api.walk(true);

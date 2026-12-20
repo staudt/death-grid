@@ -3,6 +3,7 @@ import type { Input } from '../input/input';
 import { CROUCH_HEIGHT, STAND_HEIGHT, STEP_UP, type GameMap } from '../world/map';
 
 export const PLAYER_RADIUS = 0.22;
+const GET_UP = 0.8;
 const WALK = 3.0;
 const SPRINT = 4.8;
 const CROUCH = 1.6;
@@ -22,6 +23,9 @@ export class Player {
   prevY = 2.5;
   vx = 0;
   vy = 0;
+  private recovery = 0;
+  private pushX = 0;
+  private pushY = 0;
   angle = 0;
   /** Fraction of screen height; + = look up. */
   pitch = 0;
@@ -47,13 +51,34 @@ export class Player {
   /** Speed 0..1 relative to sprint, for weapon sway. */
   speedFrac = 0;
 
+  get recovering() {
+    return this.recovery > 0;
+  }
+
+  get fallingBack() {
+    return this.recovery > GET_UP - 0.38;
+  }
+
+  get fallPose() {
+    const t = clamp(Math.min((GET_UP - this.recovery) / 0.18, this.recovery / 0.34), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  knockBackFrom(x: number, y: number) {
+    const angle = Math.atan2(this.y - y, this.x - x);
+    this.vx = this.vy = 0;
+    this.pushX = 12 * Math.cos(angle);
+    this.pushY = 12 * Math.sin(angle);
+    this.recovery = GET_UP;
+  }
+
   get grounded() {
     return this.z <= this.groundZ + 1e-4 && this.vz <= 0;
   }
 
   /** Eye height (world z) including crouch, jump, step easing and bob. */
   eyeZ() {
-    return this.z + this.eyeBase + this.land + Math.sin(this.bobPhase * 2) * 0.018 * this.bobAmount;
+    return this.z + this.eyeBase * (1 - 0.65 * this.fallPose) + this.land + Math.sin(this.bobPhase * 2) * 0.018 * this.bobAmount;
   }
 
   look(dx: number, dy: number, sens: number) {
@@ -61,7 +86,22 @@ export class Player {
     this.pitch = clamp(this.pitch - dy * sens * 0.6, -0.45, 0.45);
   }
 
+  /** Separate from voluntary movement so a hit doesn't trigger footsteps or sprint bob. */
+  pushFrom(x: number, y: number, damage: number) {
+    const dx = this.x - x;
+    const dy = this.y - y;
+    const distance = Math.hypot(dx, dy);
+    if (distance < 1e-5 || damage <= 0) return;
+    const impulse = Math.min(5, damage * 0.32, 1.6 + damage * 0.15);
+    this.pushX += dx / distance * impulse;
+    this.pushY += dy / distance * impulse;
+    const scale = Math.min(1, 5 / Math.hypot(this.pushX, this.pushY));
+    this.pushX *= scale;
+    this.pushY *= scale;
+  }
+
   update(dt: number, input: Input, map: GameMap, speedMul = 1) {
+    this.recovery = Math.max(0, this.recovery - dt);
     this.prevX = this.x;
     this.prevY = this.y;
 
@@ -78,6 +118,7 @@ export class Player {
     if (input.isDown('back')) fw -= 1;
     if (input.isDown('right')) st += 1;
     if (input.isDown('left')) st -= 1;
+    if (this.recovering) fw = st = 0;
     const len = Math.hypot(fw, st);
     this.sprinting = input.isDown('sprint') && fw > 0 && !this.crouching;
     const maxSpeed = (this.crouching ? CROUCH : this.sprinting ? SPRINT : WALK) * speedMul;
@@ -104,7 +145,10 @@ export class Player {
     }
 
     const wasGrounded = this.grounded;
-    this.moveAndSlide(this.vx * dt, this.vy * dt, map);
+    this.moveAndSlide((this.vx + this.pushX) * dt, (this.vy + this.pushY) * dt, map);
+    const drag = this.fallingBack ? 5 : 10;
+    this.pushX = damp(this.pushX, 0, drag, dt);
+    this.pushY = damp(this.pushY, 0, drag, dt);
 
     // Steps: snap the feet to small rises and drops, and let the camera ease after them.
     this.groundZ = this.space.floor;
@@ -115,7 +159,7 @@ export class Player {
       this.vz = Math.max(0, this.vz);
     }
 
-    if (input.pressed('jump') && this.grounded && !this.crouching) this.vz = JUMP_V;
+    if (!this.recovering && input.pressed('jump') && this.grounded && !this.crouching) this.vz = JUMP_V;
     if (!this.grounded || this.vz > 0) {
       this.z += this.vz * dt;
       this.vz -= GRAVITY * dt;
@@ -146,10 +190,10 @@ export class Player {
     const r = PLAYER_RADIUS;
     const nx = this.x + dx;
     if (!this.collides(nx, this.y, r, map)) this.x = nx;
-    else this.vx = 0;
+    else this.vx = this.pushX = 0;
     const ny = this.y + dy;
     if (!this.collides(this.x, ny, r, map)) this.y = ny;
-    else this.vy = 0;
+    else this.vy = this.pushY = 0;
   }
 
   private collides(x: number, y: number, r: number, map: GameMap) {

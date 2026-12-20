@@ -2,7 +2,7 @@
 import { createParticleAtlas } from '../src/game/effects';
 import { pack } from '../src/content';
 import { createBank } from '../src/content/catalog';
-import type { LoadedAtlas } from '../src/render/sprites';
+import { loadAtlas, type LoadedAtlas } from '../src/render/sprites';
 
 const root = document.getElementById('root')!;
 
@@ -84,5 +84,5 @@ function showAtlas(title: string, at: LoadedAtlas) {
   });
 }
 
-showAtlas('Props (feet at bottom-centre)', pack.createPropAtlas());
+showAtlas('Props and pickups', await loadAtlas(import.meta.env.BASE_URL, 'props'));
 showAtlas('Particles / decals', createParticleAtlas());

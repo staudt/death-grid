@@ -4,7 +4,7 @@ import type { Input } from '../input/input';
 import { Presenter, type PostParams } from '../render/postfx';
 import { type PropInfo, propLights, propSprite } from '../content/props';
 import { renderWorld } from '../render/raycaster';
-import { renderSprites, type LoadedAtlas, type WorldSprite } from '../render/sprites';
+import { drawScreenFrame, renderSprites, type LoadedAtlas, type WorldSprite } from '../render/sprites';
 import type { TextureBank } from '../render/texture';
 import { View, type Camera } from '../render/view';
 import { Rain } from '../render/weather';
@@ -19,8 +19,12 @@ import { Route } from './route';
 import { WaveDirector } from './waves';
 import { Weapons } from './weapons';
 import { ZombieManager } from './zombies';
+import type { Special } from './roster';
+import type { EnemyPreview } from './zombie';
 
 export interface Assets {
+  enemyPreview?: EnemyPreview;
+  roster?: ReadonlyMap<Special, EnemyPreview>;
   bank: TextureBank;
   props: Record<string, PropInfo>;
   atlases: Map<string, LoadedAtlas>;
@@ -174,10 +178,10 @@ export class Game {
         // A little of the kick stays (muzzle climb), the rest recovers.
         this.player.pitch = clamp(this.player.pitch + pitch * 0.15, -0.45, 0.45);
       },
-      damagePlayer: (dmg, fx, fy) => this.damagePlayer(dmg, fx, fy),
+      damagePlayer: (dmg, fx, fy, source) => this.damagePlayer(dmg, fx, fy, source),
       onKill: (a, headshot) => this.onKill(a, headshot),
     };
-    this.zombies = new ZombieManager(this.ctx);
+    this.zombies = new ZombieManager(this.ctx, this.assets.enemyPreview, this.assets.roster);
     this.route = level.mode === 'explore' && this.map.entities.some(e => e.type === 'encounter' || e.type === 'exit')
       ? new Route(this.map, this.zombies) : undefined;
     this.weapons = new Weapons(this.ctx);
@@ -213,11 +217,12 @@ export class Game {
 
     p.update(dt, this.input, this.map, this.weapons.aim > 0.5 ? 0.7 : 1);
     if (this.input.pressed('use')) this.tryUse();
+    if (this.input.pressed('kick') && !this.weapons.blocking && !this.weapons.swinging) this.zombies.kick();
     this.map.updateDoors(dt, (door) => {
       if (this.map.occupiesDoor(door, p.x, p.y, PLAYER_RADIUS, p.z, p.crouching ? CROUCH_HEIGHT : STAND_HEIGHT)) return true;
       return this.zombies.zombies.some((z) => z.alive && this.map.occupiesDoor(door, z.x, z.y, z.radius, z.z, z.height));
     });
-    this.weapons.update(dt, this.input);
+    this.weapons.update(dt, this.input, this.zombies.kickTime);
     this.zombies.update(dt);
     this.effects.update(dt);
     this.waves?.update(dt);
@@ -266,10 +271,10 @@ export class Game {
   }
 
   private doorHint({ door: d, isSwitch }: { door: Door; isSwitch: boolean }) {
-    if (isSwitch) return d.locked ? '[E] Activate switch' : 'Switch activated';
+    if (isSwitch) return d.locked ? '[F] Activate switch' : 'Switch activated';
     if (d.switched) return d.locked ? 'Find the switch' : undefined;
-    if (d.locked && !(d.key && this.player.keys.has(d.key))) return `[E] Locked (${d.key ?? '?'} key)`;
-    return d.open >= 1 || d.dir > 0 ? '[E] Close door' : '[E] Open door';
+    if (d.locked && !(d.key && this.player.keys.has(d.key))) return `[F] Locked (${d.key ?? '?'} key)`;
+    return d.open >= 1 || d.dir > 0 ? '[F] Close door' : '[F] Open door';
   }
 
   private useTarget() {
@@ -280,17 +285,29 @@ export class Game {
     if (linked) return { door: linked, isSwitch: true };
   }
 
-  private damagePlayer(dmg: number, fx: number, fy: number) {
+  private damagePlayer(dmg: number, fx: number, fy: number, source?: 'melee' | 'shock') {
     const p = this.player;
     if (this.state !== 'playing' || p.health <= 0) return;
+    const bearing = Math.atan2(fy - p.y, fx - p.x);
+    if (source === 'melee' && this.weapons.blocking && Math.cos(bearing - p.angle) >= Math.SQRT1_2) {
+      this.sfx.play('impact_wall', { pitch: 1.25 });
+      this.recoilPitch = clamp(this.recoilPitch - 0.025, -0.1, 0.1);
+      return true;
+    }
     const absorbed = Math.min(p.armor, dmg * 0.6);
     p.armor -= absorbed;
     p.health = Math.max(0, p.health - (dmg - absorbed));
-    this.post.damage = Math.min(1, this.post.damage + dmg / 25);
-    this.post.aberration = Math.min(1, this.post.aberration + 0.6);
-    this.hud.damageFrom(Math.atan2(fy - p.y, fx - p.x));
+    if (source !== 'shock') p.pushFrom(fx, fy, dmg);
+    const strength = clamp(dmg / 25, 0, 1);
+    const impact = Math.min(1, dmg / 8);
+    // Temporary view kick away from the blow. Leave the player's aim unchanged.
+    this.recoilPitch = clamp(this.recoilPitch - 0.035 * impact - 0.035 * strength, -0.1, 0.1);
+    this.recoilYaw = clamp(this.recoilYaw - Math.sin(bearing - p.angle) * 0.045 * impact, -0.08, 0.08);
+    this.post.damage = Math.min(1, this.post.damage + 0.18 * impact + strength);
+    this.post.aberration = Math.min(1, this.post.aberration + 0.6 * impact);
+    this.hud.damageFrom(bearing);
     this.sfx.play('player_hurt');
-    this.trauma = Math.min(1, this.trauma + 0.35);
+    this.trauma = Math.min(1, this.trauma + 0.36 * impact + 0.25 * strength);
     this.streak = 0;
     if (p.health <= 0) {
       this.sfx.play('player_death');
@@ -410,6 +427,7 @@ export class Game {
       const f = 0.8 + Math.sin(this.time * 11 + l.phase) * 0.1 * l.flicker + Math.sin(this.time * 27 + l.phase * 3) * 0.08 * l.flicker;
       this.dynLights.push({ x: l.x, y: l.y, radius: l.radius, r: l.r * f, g: l.g * f, b: l.b * f });
     }
+    this.zombies.orbs.collectLights(this.dynLights);
     for (const l of this.transient) {
       const k = clamp(l.ttl / l.maxTtl, 0, 1);
       this.dynLights.push({ x: l.x, y: l.y, radius: l.radius, r: l.r * k, g: l.g * k, b: l.b * k });
@@ -438,6 +456,16 @@ export class Game {
     v.lightAt(cam.x, cam.y, tmpLight);
     this.weapons.setLight([Math.min(1.6, tmpLight[0] + 0.15), Math.min(1.6, tmpLight[1] + 0.15), Math.min(1.6, tmpLight[2] + 0.15)]);
     if (p.health > 0) this.weapons.render(v, p, frameDt);
+    const boot = this.assets.atlases.get('kick');
+    if (boot && p.health > 0) {
+      const clip = boot.anims.kick;
+      const phase = this.zombies.kickTime * clip.fps;
+      if (phase < clip.frames[0].length) {
+        const frame = clip.frames[0][Math.floor(phase)];
+        const drop = Math.max(0, 1 - phase, phase - 4);
+        drawScreenFrame(v, boot, frame, v.W * 0.48, v.H * (1 + drop * 0.24), v.H / 325);
+      }
+    }
 
     // Audio listener + ambience (rain louder outdoors)
     this.sfx.setListener(cam.x, cam.y, p.angle);

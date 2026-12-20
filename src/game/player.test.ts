@@ -27,6 +27,23 @@ function walk(p: Player, map: GameMap, seconds: number, input = holding('forward
 const NORTH = -Math.PI / 2;
 
 describe('player over heights (testbed)', () => {
+  it('pushes away from a hit, settles without footsteps and stops at walls', () => {
+    const { p, map } = setup(2.5, 1.5, 0);
+    p.pushFrom(3.5, 1.5, 12);
+    walk(p, map, 0.6, holding());
+    expect(p.x).toBeLessThan(2.25);
+    expect(p.x).toBeGreaterThan(2);
+    expect(p.bobPhase).toBe(0);
+    const settled = p.x;
+    walk(p, map, 0.3, holding());
+    expect(p.x).toBeCloseTo(settled, 2);
+    p.x = 1.4;
+    for (let i = 0; i < 5; i++) p.pushFrom(2, 1.5, 25);
+    walk(p, map, 0.4, holding());
+    expect(p.x).toBeGreaterThanOrEqual(1 + PLAYER_RADIUS);
+    expect(p.x).toBeLessThan(1.4);
+  });
+
   it('climbs the stairs one 0.25 step at a time', () => {
     // Stairs at x 2..5: rows 5, 4, 3, 2 = 0.25, 0.5, 0.75, 1.0.
     const { map, p } = setup(3.5, 6.5, NORTH);

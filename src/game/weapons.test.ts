@@ -238,9 +238,9 @@ describe('magazine weapons', () => {
   it('reloads all six chambers together and keeps seated rounds through a switch', () => {
     const core = new WeaponCore(def('pistol'), new AmmoPool({}));
     expect(core.mag).toBe(6);
-    for (let i = 0; i < 6; i++) expect(run(core, 0.4, FIRE)).toEqual(['fire']);
+    for (let i = 0; i < 5; i++) expect(run(core, 0.4, FIRE)).toEqual(['fire']);
+    expect(run(core, 0.4, FIRE)).toEqual(['fire', 'reloadStart']);
     expect(core.mag).toBe(0);
-    expect(run(core, 0.6, FIRE)).toEqual(['reloadStart']);
     core.cancel();
     expect(core.mag).toBe(0);
     expect(run(core, 1.1, { ...IDLE, reload: true })).toEqual(['reloadStart', 'insert']);
@@ -307,18 +307,33 @@ describe('magazine weapons', () => {
     expect(core.mag).toBe(6);
     expect(pool.amount('9MM')).toBe(20);
   });
+});
 
-  it('firing an empty mag auto-reloads when there is reserve', () => {
-    const pool = new AmmoPool({ '9MM': 180 });
-    pool.set('9MM', 60);
-    const core = new WeaponCore(def('smg'), pool, 1);
-    const ev = run(core, 3, FIRE, { fire: false, fireHeld: false, reload: false });
-    expect(ev).toContain('fire');
-    // trigger released after the first step; mag is now 0, press again to trigger the auto-reload
-    const ev2 = run(core, 3, FIRE);
-    expect(ev2).toContain('reloadStart');
-    expect(ev2).toContain('reloadDone');
-    expect(core.mag).toBe(30);
+describe('last round auto-reload', () => {
+  it.each(WEAPON_DEFS.filter((weapon) => weapon.magSize > 0))(
+    'starts reloading the $name as soon as its final shot cycles',
+    (weapon) => {
+      const pool = new AmmoPool({ [weapon.ammoType]: weapon.magSize });
+      pool.set(weapon.ammoType, weapon.magSize);
+      const core = new WeaponCore(weapon, pool, 1);
+      expect(run(core, 1 / 120, FIRE)).toEqual(['fire']);
+      expect(core.mag).toBe(0);
+      expect(core.phase).toBe('fire');
+      expect(run(core, 1)).toEqual(weapon.times.pump > 0 ? ['pump', 'reloadStart'] : ['reloadStart']);
+      expect(core.reloading).toBe(true);
+      const events = run(core, 5);
+      expect(events).toContain('reloadDone');
+      expect(events).not.toContain('fire');
+      expect(core.mag).toBe(weapon.magSize);
+    },
+  );
+
+  it('finishes an empty shotgun cycle quietly when the reserve is depleted', () => {
+    const { core } = shotgun(1, 0);
+    expect(run(core, 1, FIRE, { ...IDLE, fireHeld: true })).toEqual(['fire', 'pump']);
+    expect(core.phase).toBe('idle');
+    expect(core.mag).toBe(0);
+    expect(run(core, 0.1, FIRE)).toEqual(['dry']);
   });
 });
 

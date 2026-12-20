@@ -7,7 +7,7 @@ import type { GameMap } from '../src/world/map';
 import alley from '../src/content/levels/alley.json';
 import { loadSettings } from '../src/game/settings';
 import { Hud, type HudState } from '../src/ui/hud';
-import { drawPortrait, type PortraitPose } from '../src/ui/portrait';
+import { drawPortrait, PORTRAIT_SIZE, type PortraitPose } from '../src/ui/portrait';
 import { Menus, type MenuScreen } from '../src/ui/menus';
 
 const app = document.getElementById('app')!;
@@ -143,7 +143,7 @@ window.addEventListener('hashchange', () => applyView(location.hash));
 applyView(location.hash || '#hud');
 (window as unknown as Record<string, unknown>).preview = { hud, menus, state, actions };
 
-/* #faces: portrait gallery at 6x */
+/* #faces: portrait gallery at 3x */
 if (location.hash === '#faces') {
   const wrap = document.createElement('div');
   wrap.style.cssText = 'position:fixed;inset:0;background:#222;z-index:50;display:flex;flex-wrap:wrap;gap:10px;padding:10px;align-content:flex-start';
@@ -155,7 +155,7 @@ if (location.hash === '#faces') {
   poses.push({ damage: 4, look: 0, expr: 'neutral', dead: true });
   for (const p of poses) {
     const c = document.createElement('canvas');
-    c.width = c.height = 32;
+    c.width = c.height = PORTRAIT_SIZE;
     c.style.cssText = 'width:192px;height:192px;image-rendering:pixelated';
     drawPortrait(c.getContext('2d')!, p);
     wrap.appendChild(c);

@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 import { pack } from '../content';
 import { createBank } from '../content/catalog';
+import freight from '../content/levels/freight.json';
 import rooftops from '../content/levels/rooftops.json';
 import { GameMap, type LevelDataV2 } from '../world/map';
+import type { EnemyName } from './roster';
 import { Route } from './route';
 
 const bank = createBank(pack.textures);
@@ -39,6 +41,55 @@ it('fires each group once across shared trigger cells and gates the exit on all 
   expect(enemies.aliveCount).toBe(2);
 });
 
+it('covers every walkable approach to each Freight Loop fight', () => {
+  const map = new GameMap(freight as unknown as LevelDataV2, bank);
+  const triggers = map.entities.filter(e => e.type === 'encounter');
+  const start = map.entities.find(e => e.type === 'player_start')!;
+  const cell = (e: { x: number; y: number }) => map.idx(Math.floor(e.x), Math.floor(e.y));
+  // Blocking any one trigger strip must disconnect the start from every exit.
+  for (const group of new Set(triggers.map(e => e.group))) {
+    const blocked = new Set(triggers.filter(e => e.group === group).map(cell));
+    const reachable = new Set([cell(start)]);
+    for (const i of reachable) {
+      const x = i % map.w;
+      const y = Math.floor(i / map.w);
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        const next = map.idx(nx, ny);
+        if (!blocked.has(next) && map.canStep(x, y, nx, ny)) reachable.add(next);
+      }
+    }
+    for (const exit of map.entities.filter(e => e.type === 'exit')) {
+      expect(reachable.has(cell(exit)), group).toBe(false);
+    }
+  }
+});
+
+it('spawns the Freight Loop hordes with the possessed and specialist roster', () => {
+  const data = freight as unknown as LevelDataV2;
+  expect(pack.validateLevel(data)).toEqual([]);
+  const map = new GameMap(data, bank);
+  const spawned: EnemyName[] = [];
+  const route = new Route(map, {
+    aliveCount: 0,
+    spawn(_x, _y, enemy) {
+      if (enemy !== undefined) spawned.push(enemy);
+    },
+  });
+  const roster = {
+    receiving: ['possessed', 'possessed', 'possessed', 'possessed', 'possessed', 'possessed'],
+    dispatch: ['possessed', 'possessed', 'possessed', 'possessed', 'possessed'],
+    substation: ['electrician', 'possessed', 'possessed', 'possessed', 'possessed', 'possessed', 'possessed', 'sprinter'],
+    gantry: ['possessed', 'possessed', 'possessed', 'sprinter'],
+    roof: ['bruiser', 'electrician', 'possessed', 'possessed', 'possessed', 'possessed', 'possessed'],
+  };
+  for (const [group, enemies] of Object.entries(roster)) {
+    const trigger = map.entities.find(e => e.type === 'encounter' && e.group === group)!;
+    route.update(trigger.x, trigger.y);
+    expect(spawned.splice(0).sort(), group).toEqual(enemies);
+  }
+  expect(map.entities.some(e => e.type === 'prop' && e.name === 'dead_body')).toBe(false);
+});
+
 it('checks brush and explicit route markers before play', () => {
   const data = level();
   expect(pack.validateLevel(data)).toEqual([]);
@@ -46,4 +97,17 @@ it('checks brush and explicit route markers before play', () => {
   expect(pack.validateLevel(data)).toContain('Encounter needs an enemy spawn in group yard');
   data.mode = 'waves';
   expect(pack.validateLevel(data)).toContain('exit requires Explore mode');
+});
+
+it('retries occupied encounter markers after the player leaves the trigger', () => {
+  const map = new GameMap(level(), bank);
+  const enemies = { aliveCount: 0, canSpawn: () => false, spawn() { this.aliveCount++; } };
+  const route = new Route(map, enemies);
+  route.update(4.5, 4.5);
+  expect(enemies.aliveCount).toBe(0);
+  expect(route.update(17.5, 4.5)).toBe('blocked');
+  enemies.canSpawn = () => true;
+  route.update(17.5, 4.5);
+  route.update(17.5, 4.5);
+  expect(enemies.aliveCount).toBe(2);
 });

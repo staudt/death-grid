@@ -1,16 +1,16 @@
 import { pack } from '../src/content';
 import { propLights, propSprite } from '../src/content/props';
 import { renderWorld } from '../src/render/raycaster';
-import { renderSprites, type WorldSprite } from '../src/render/sprites';
+import { loadAtlas, renderSprites, type WorldSprite } from '../src/render/sprites';
 import type { TextureBank } from '../src/render/texture';
 import { View } from '../src/render/view';
 import { type DynamicLight, GameMap } from '../src/world/map';
 
-export function createPreview(canvas: HTMLCanvasElement, bank: TextureBank, onMove: () => void) {
+export async function createPreview(canvas: HTMLCanvasElement, bank: TextureBank, onMove: () => void) {
   const view = new View(480, 270);
   const pixels = new ImageData(new Uint8ClampedArray(view.buf.buffer as ArrayBuffer), view.W, view.H);
   const ctx = canvas.getContext('2d')!;
-  const atlas = pack.createPropAtlas();
+  const atlas = await loadAtlas(import.meta.env.BASE_URL, 'props');
   const cam = { x: 0, y: 0, z: 0.6, pitch: 0, angle: 0, fov: Math.PI / 2 };
   let map: GameMap;
   let sprites: WorldSprite[] = [];

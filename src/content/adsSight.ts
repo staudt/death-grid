@@ -8,7 +8,7 @@ import type { View } from '../render/view';
  * bullets go. Real art can replace this: give the weapon atlas an `ads` anim whose anchor is
  * the aim point (see docs/ART_SPEC.md).
  */
-export type SightKind = 'reddot' | 'reddot_wide' | 'iron';
+export type SightKind = 'reddot' | 'barrel' | 'iron';
 
 export interface AdsParams {
   kind: SightKind;
@@ -32,10 +32,11 @@ export function drawAdsSight(v: View, p: AdsParams) {
   const L = p.light;
   const d = new Draw(v, L);
   if (p.kind === 'iron') drawIron(d, cx, cy, u, p);
-  else drawRedDot(d, cx, cy, u, p, p.kind === 'reddot_wide');
+  else drawLongGun(d, cx, cy, u, p);
 }
 
-function drawRedDot(d: Draw, cx: number, cy: number, u: number, p: AdsParams, wide: boolean) {
+function drawLongGun(d: Draw, cx: number, cy: number, u: number, p: AdsParams) {
+  const bare = p.kind === 'barrel';
   const H = d.v.H;
   // Muzzle blast seen through/over the sight, before the housing so the frame occludes it.
   if (p.flash > 0.05) {
@@ -45,8 +46,8 @@ function drawRedDot(d: Draw, cx: number, cy: number, u: number, p: AdsParams, wi
   }
 
   // Receiver seen from behind: tapered dark block from the sight base down off-screen.
-  const topW = (wide ? 66 : 54) * u;
-  const botW = (wide ? 190 : 160) * u;
+  const topW = (bare ? 66 : 54) * u;
+  const botW = (bare ? 190 : 160) * u;
   const rTop = cy + 38 * u;
   d.trapezoid(cx, rTop, topW, botW, H + 4 * u, [40, 41, 46], [70, 72, 80]);
   // Center ridge / rail line on the receiver
@@ -54,7 +55,21 @@ function drawRedDot(d: Draw, cx: number, cy: number, u: number, p: AdsParams, wi
   // Charging-handle grooves / receiver panel lines
   d.rect(cx - 22 * u, rTop + 14 * u, 3 * u, H - rTop, [26, 27, 31]);
   d.rect(cx + 19 * u, rTop + 14 * u, 3 * u, H - rTop, [26, 27, 31]);
-  if (wide) d.rect(cx - 30 * u, rTop + 30 * u, 60 * u, 5 * u, [24, 24, 28]); // shell lifter gap
+  if (bare) {
+    // The upper edge of the bare barrel meets the aim point.
+    d.trapezoid(cx, cy, 16 * u, 52 * u, rTop, [41, 36, 47], [114, 99, 105]);
+    d.trapezoid(cx, cy + 2 * u, 5 * u, 15 * u, rTop, [85, 76, 88], [135, 119, 119]);
+    d.rect(cx - 31 * u, rTop, 62 * u, 3 * u, [116, 101, 109]);
+    d.rect(cx - 33 * u, rTop + 4 * u, 66 * u, 2 * u, [19, 16, 25]);
+  } else {
+    drawOptic(d, cx, cy, u);
+  }
+
+  hand(d, cx - 70 * u, H - 58 * u, u, -1);
+  hand(d, cx + 78 * u, H - 40 * u, u, 1);
+}
+
+function drawOptic(d: Draw, cx: number, cy: number, u: number) {
   // Picatinny rail the sight sits on
   const railW = 60 * u;
   d.rect(cx - railW / 2, cy + 32 * u, railW, 7 * u, [30, 31, 35]);
@@ -95,10 +110,6 @@ function drawRedDot(d: Draw, cx: number, cy: number, u: number, p: AdsParams, wi
   d.ring(cx, cy, 9 * u, Math.max(1, 0.9 * u), [255, 60, 45]);
   d.disc(cx, cy, Math.max(1.2, 1.8 * u), [255, 90, 70]);
   d.disc(cx, cy, Math.max(0.6, 0.7 * u), [255, 230, 220]);
-
-  // Support hand on the forend (left) and firing hand on the grip (right), above the HUD bar
-  hand(d, cx - 70 * u, H - 58 * u, u, -1);
-  hand(d, cx + 78 * u, H - 40 * u, u, 1);
 }
 
 function drawIron(d: Draw, cx: number, cy: number, u: number, p: AdsParams) {

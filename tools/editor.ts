@@ -31,7 +31,7 @@ const edgeBase = el<HTMLSelectElement>('edgeBase');
 const shape = el<HTMLSelectElement>('shape');
 const objectType = el<HTMLSelectElement>('objectType');
 const exploreMarkers = document.querySelectorAll<HTMLElement>('[data-explore-marker]');
-const live = createPreview(el<HTMLCanvasElement>('scene'), bank, draw);
+const live = await createPreview(el<HTMLCanvasElement>('scene'), bank, draw);
 const palette = createPalette(el('palette'), () => draft.current, edit, (key, edge) => {
   showCatalog(false);
   setMode(edge ? 'edge' : 'paint');

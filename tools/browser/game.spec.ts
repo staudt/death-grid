@@ -11,6 +11,164 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => { throw error; });
 });
 
+test('bottom bar loads the portrait and raster icons and tracks the active firearm', async ({ page }) => {
+  await page.goto('/?level=freight');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  const bar = page.locator('.dg-bar');
+  await expect(bar.locator('.dg-slot.active')).toHaveAttribute('title', '.38 REVOLVER');
+  await expect(bar.locator('img')).toHaveCount(7);
+  await expect.poll(() => bar.evaluate(root => Array.from(root.querySelectorAll('img')).every(img =>
+    img.naturalWidth > 0 && img.src.endsWith('.png')))).toBe(true);
+  await expect.poll(() => bar.locator('canvas').evaluate(face =>
+    (face as HTMLCanvasElement).getContext('2d')!.getImageData(32, 32, 1, 1).data[3])).toBe(255);
+  await page.keyboard.press('3');
+  await expect(bar.locator('.dg-slot.active')).toHaveAttribute('title', 'SHOTGUN');
+  await expect(bar.locator('.dg-ammo-icon img')).toHaveAttribute('src', /shell\.png$/);
+  await expect(bar.locator('.dg-ammo-mag.dg-digits')).toHaveText('6');
+});
+
+test('slot 1 starts with a machete that swings and blocks without an ammo count', async ({ page }) => {
+  await page.goto('/?level=testbed');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  const hud = () => page.evaluate(() => window.game.weapons.hud());
+  expect((await hud()).weapons.find((weapon) => weapon.slot === 1)).toMatchObject({
+    name: 'MACHETE', owned: true, active: false,
+  });
+  expect((await hud()).ammoType).toBe('.38');
+
+  await page.keyboard.press('1');
+  await expect(page.locator('.dg-ammo-mag')).toHaveText('MACHETE');
+  await expect(page.locator('.dg-ammo-res')).toBeEmpty();
+
+  // The HUD changes when the draw begins. Wait for the weapon to come up.
+  const drawn = await page.evaluate(() => window.game.time);
+  await page.waitForFunction(t => window.game.time >= t + 0.3, drawn);
+  await page.mouse.down();
+  await page.waitForFunction(() => window.game.weapons.swinging);
+  // Holding through recovery must not start a second attack.
+  await page.waitForFunction(() => !window.game.weapons.swinging);
+  const finished = await page.evaluate(() => window.game.time);
+  await page.waitForFunction(t => window.game.time >= t + 0.12, finished);
+  expect(await page.evaluate(() => window.game.weapons.swinging)).toBe(false);
+  await page.mouse.up();
+  await page.mouse.click(480, 270);
+  await page.waitForFunction(() => window.game.weapons.swinging);
+  await page.waitForFunction(() => !window.game.weapons.swinging);
+  await page.mouse.down({ button: 'right' });
+  await page.waitForFunction(() => window.game.weapons.blocking);
+  const damage = await page.evaluate(() => {
+    const { ctx, player } = window.game;
+    const x = Math.cos(player.angle);
+    const y = Math.sin(player.angle);
+    const initial = player.health + player.armor;
+    ctx.damagePlayer(10, player.x + x, player.y + y, 'melee');
+    const front = initial - player.health - player.armor;
+    ctx.damagePlayer(10, player.x - x, player.y - y, 'melee');
+    const rear = initial - player.health - player.armor;
+    ctx.damagePlayer(10, player.x + x, player.y + y);
+    return [front, rear, initial - player.health - player.armor];
+  });
+  expect(damage).toEqual([0, 10, 20]);
+  await page.mouse.up({ button: 'right' });
+  await page.waitForFunction(() => !window.game.weapons.blocking);
+
+  await page.keyboard.press('2');
+  await expect(page.locator('.dg-ammo-mag')).toHaveText('6');
+});
+
+test('preview a nonlethal knockdown and recovery in the courtyard', async ({ page }) => {
+  await page.goto('/?level=rooftops&enemy=sprinter');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.keyboard.down('w');
+  await page.waitForFunction(() => window.game.zombies.aliveCount === 2);
+  await page.keyboard.up('w');
+  await page.waitForFunction(() => window.game.zombies.zombies[0].state === 'chase');
+  const hp = await page.evaluate(() => window.game.zombies.zombies[0].hp);
+  await page.keyboard.press('k');
+  await page.waitForFunction(() => window.game.zombies.zombies[0].state === 'down');
+  await page.waitForFunction(() => window.game.zombies.zombies[0].state === 'getUp');
+  await page.waitForFunction(() => window.game.zombies.zombies[0].state === 'chase');
+  expect(await page.evaluate(() => window.game.zombies.zombies[0].hp)).toBe(hp);
+});
+
+test('a Possessed caught in an Electrician volley gets up and retaliates', async ({ page }) => {
+  await page.goto('/?level=freight');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  const result = await page.evaluate(() => {
+    const g = window.game;
+    const caster = g.zombies.spawn(4.5, 21.5, 'electrician');
+    const victim = g.zombies.spawn(3, 21.5, 'possessed');
+    let fell = false;
+    for (let tick = 0; tick < 600 && caster.hp === caster.maxHp; tick++) {
+      g.update(1 / 60);
+      // Draw follow-up shots perpendicular to the first hit. An uninterrupted volley can kill
+      // a slow Possessed before it closes the gap.
+      if (!fell && victim.state === 'knockdown') Object.assign(g.player, { x: 4.5, y: 22.6 });
+      if (victim.state === 'down') fell = true;
+    }
+    return { fell, retaliated: caster.hp < caster.maxHp, alive: victim.alive, kills: g.stats.kills };
+  });
+  expect(result).toEqual({ fell: true, retaliated: true, alive: true, kills: 0 });
+});
+
+test('close electrical contact drains health without pushing the player out of range', async ({ page }) => {
+  await page.goto('/?level=testbed&enemy=electrician');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  const result = await page.evaluate(() => {
+    const game = window.game;
+    game.zombies.clear();
+    const p = game.player;
+    Object.assign(p, { x: 7.5, y: 6.5, angle: 0, armor: 0 });
+    game.zombies.spawn(8.5, 6.5);
+    for (let i = 0; i < 90; i++) game.update(1 / 60);
+    const hp = p.health;
+    for (let i = 0; i < 60; i++) game.update(1 / 60);
+    const contact = p.health;
+    const x = p.x;
+    p.x -= 1;
+    for (let i = 0; i < 20; i++) game.update(1 / 60);
+    return { x, damage: hp - contact, after: contact - p.health };
+  });
+  expect(result).toEqual({ x: 7.5, damage: 20, after: 0 });
+});
+
+test('the Bruiser kick holds fire until the player gets up before the burst', async ({ page }) => {
+  await page.goto('/?level=testbed&enemy=bruiser');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  await page.evaluate(() => {
+    const game = window.game;
+    game.zombies.clear();
+    Object.assign(game.player, { x: 7.5, prevX: 7.5, y: 6.5, prevY: 6.5, angle: 0 });
+    game.zombies.spawn(8.5, 6.5);
+  });
+  await page.waitForFunction(() => window.game.player.recovering);
+  await page.mouse.down();
+  await page.waitForFunction(() => window.game.player.x < 6);
+  expect(await page.evaluate(() => window.game.weapons.hud().ammoMag)).toBe(6);
+  await page.waitForFunction(() => window.game.weapons.hud().ammoMag === 5);
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.game.player.recovering)).toBe(false);
+  expect(await page.evaluate(() => window.game.player.health)).toBe(88);
+});
+
+test('a kick blocks held fire until the weapon comes back up', async ({ page }) => {
+  await page.goto('/?level=testbed');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => window.game.zombies.kickTime < 0.3);
+  await page.mouse.down();
+  await page.waitForFunction(() => window.game.zombies.kickTime >= 0.35);
+  expect(await page.evaluate(() => window.game.weapons.hud().ammoMag)).toBe(6);
+  await page.waitForFunction(() => window.game.weapons.hud().ammoMag === 5);
+  expect(await page.evaluate(() => window.game.zombies.kickTime)).toBeGreaterThanOrEqual(0.48);
+  await page.mouse.up();
+});
+
 test('a low .38 hit trips a nearby walker and a headshot finishes it after recovery', async ({ page }) => {
   await page.goto('/?level=testbed');
   await page.getByRole('button', { name: 'Click to start' }).click();
@@ -39,14 +197,40 @@ test('a low .38 hit trips a nearby walker and a headshot finishes it after recov
   expect(await page.evaluate(() => window.game.zombies.zombies[0].hp)).toBeCloseTo(38.4 - 90);
 });
 
-test('slot 2 equips a six-shot revolver that fires once per press and reloads', async ({ page }) => {
+for (const slot of [2, 3]) {
+  test(`slot ${slot} inspection is cosmetic and yields immediately to aiming and firing`, async ({ page }) => {
+    await page.goto('/?level=testbed');
+    await page.getByRole('button', { name: 'Click to start' }).click();
+    await page.waitForFunction(() => window.game.state === 'playing');
+    if (slot === 3) {
+      await page.keyboard.press('3');
+      await page.waitForFunction(() => window.game.weapons.hud().weapons.some(w => w.slot === 3 && w.active));
+      await page.waitForTimeout(350);
+    }
+    const inspect = async () => {
+      await page.keyboard.press('i');
+      await page.waitForFunction(() => window.game.weapons.inspecting);
+    };
+    await inspect();
+    await page.waitForFunction(() => !window.game.weapons.inspecting);
+    expect(await page.evaluate(() => window.game.weapons.hud().ammoMag)).toBe(6);
+    await inspect();
+    await page.mouse.down({ button: 'right' });
+    await page.waitForFunction(() => window.game.weapons.aim > 0.5);
+    expect(await page.evaluate(() => window.game.weapons.inspecting)).toBe(false);
+    await page.mouse.up({ button: 'right' });
+    await inspect();
+    await page.mouse.down();
+    await page.waitForFunction(() => window.game.weapons.hud().ammoMag === 5);
+    expect(await page.evaluate(() => window.game.weapons.inspecting)).toBe(false);
+    await page.mouse.up();
+  });
+}
+
+test('new runs start with a six-shot revolver that fires once per press and reloads', async ({ page }) => {
   await page.goto('/?level=testbed');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
-  await page.keyboard.press('2');
-  await page.waitForFunction(() => window.game.weapons.hud().weapons.some((weapon) =>
-    weapon.slot === 2 && weapon.active,
-  ));
   const hud = () => page.evaluate(() => window.game.weapons.hud());
   expect((await hud()).weapons.find((weapon) => weapon.slot === 2)).toMatchObject({
     name: '.38 REVOLVER',
@@ -85,6 +269,36 @@ test('slot 2 equips a six-shot revolver that fires once per press and reloads', 
   expect(await hud()).toMatchObject({ ammoMag: 6, ammoReserve: -1 });
 });
 
+test('RELOAD appears above the reticle for the last two rounds and clears on auto-reload', async ({ page }) => {
+  await page.goto('/?level=testbed');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  const prompt = page.locator('.dg-reload-prompt');
+  const ammo = page.locator('.dg-ammo-mag');
+  for (let mag = 6; mag > 0; mag--) {
+    await expect(async () => {
+      if (await page.evaluate(() => window.game.weapons.hud().ammoMag) === mag) {
+        await page.mouse.down();
+        await page.mouse.up();
+      }
+      expect(await page.evaluate(() => window.game.weapons.hud().ammoMag)).toBe(mag - 1);
+    }).toPass({ intervals: [100], timeout: 2000 });
+    if (mag === 4) await expect(prompt).toBeHidden();
+    if (mag === 3 || mag === 2) {
+      await expect(prompt).toBeVisible();
+      await expect(prompt).toHaveText('RELOAD');
+      await expect(ammo).toHaveText(String(mag - 1));
+      const box = (await prompt.boundingBox())!;
+      const view = page.viewportSize()!;
+      expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(1);
+      expect(box.y + box.height).toBeLessThan(view.height / 2 - 20);
+    }
+  }
+  await expect(ammo).toHaveText('RELOADING');
+  await expect(prompt).toBeHidden();
+  await expect(ammo).toHaveText('6');
+});
+
 test('start a survival run, walk, pause and restart', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Click to start' }).click();
@@ -109,7 +323,7 @@ test('explore the testbed and walk through a sliding door', async ({ page }) => 
   });
   const hud = page.locator('.dg-hud');
   await expect(hud).toContainText(/Open door/i);
-  await page.keyboard.press('e');
+  await page.keyboard.press('f');
   await page.waitForFunction(() => window.game.map.doors[0].open === 1);
   await page.keyboard.down('w');
   await page.waitForFunction(() => window.game.player.x < 6.7);
@@ -127,13 +341,13 @@ test('a switch opens its door until restart', async ({ page }) => {
   const hud = page.locator('.dg-hud');
   await face(14.5);
   await expect(hud).toContainText(/Find the switch/i);
-  await page.keyboard.press('e');
+  await page.keyboard.press('f');
   await face(13.5);
   await expect(hud).toContainText(/Activate switch/i);
   expect(await page.evaluate(() => window.game.map.doors[1])).toMatchObject({ locked: true, open: 0, dir: 0 });
-  await page.keyboard.press('e');
+  await page.keyboard.press('f');
   await page.waitForFunction(() => window.game.map.doors[1].open === 1);
-  await page.keyboard.press('e');
+  await page.keyboard.press('f');
   await expect(hud).toContainText(/Switch activated/i);
   await page.evaluate(() => window.game.map.updateDoors(10));
   expect(await page.evaluate(() => window.game.map.doors[1].dir)).toBe(0);
@@ -141,6 +355,36 @@ test('a switch opens its door until restart', async ({ page }) => {
   await page.getByRole('button', { name: 'Restart' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
   expect(await page.evaluate(() => window.game.map.doors[1])).toMatchObject({ locked: true, open: 0 });
+});
+
+test('Freight Loop connects all five fights and the rooftop exit on foot', async ({ page }) => {
+  await page.goto('/?level=freight');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  const result = await page.evaluate(() => {
+    const g = window.game;
+    const p = g.player;
+    const groups: number[] = [];
+    // Walk the route through collision and step handling. Resolve each fight at activation.
+    for (const [x, y] of [[21.5, 21.5], [21.5, 24.5], [36.5, 24.5], [36.5, 7.5], [1.5, 7.5]]) {
+      for (let step = 0; step < 500 && g.state === 'playing'; step++) {
+        const d = Math.hypot(x - p.x, y - p.y);
+        if (d < 0.05) break;
+        p.moveAndSlide((x - p.x) * 0.1 / d, (y - p.y) * 0.1 / d, g.map);
+        g.update(1 / 60);
+        if (!g.zombies.aliveCount) continue;
+        groups.push(g.zombies.aliveCount);
+        for (const z of g.zombies.zombies) {
+          if (z.alive) z.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
+        }
+      }
+    }
+    return { groups, state: g.state, height: p.groundZ, health: g.zombies.zombies.map(z => z.maxHp) };
+  });
+  expect(result.groups).toEqual([6, 5, 8, 4, 7]);
+  expect(result.health).toEqual(expect.arrayContaining([105, 120]));
+  expect(result.height).toBe(1);
+  expect(result.state).toBe('victory');
 });
 
 test('fight through the courtyard, climb to the switch and escape', async ({ page }) => {
@@ -166,7 +410,7 @@ test('fight through the courtyard, climb to the switch and escape', async ({ pag
     Object.assign(window.game.player, { x: 16.5, y: 3.7, vx: 0, vy: 0, angle: -Math.PI / 2 });
   });
   await expect(hud).toContainText(/Activate switch/i);
-  await page.keyboard.press('e');
+  await page.keyboard.press('f');
   await page.waitForFunction(() => window.game.map.doors[0].open === 1);
   await page.evaluate(() => { Object.assign(window.game.player, { y: 4.5, angle: 0 }); });
   await page.keyboard.down('w');

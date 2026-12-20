@@ -1,12 +1,27 @@
 import { clamp, damp, TAU, wrapAngle } from '../core/math';
 import { pickDirection, type LoadedAtlas, type WorldSprite } from '../render/sprites';
 import type { GameMap } from '../world/map';
+import type { ElectricOrbs } from './electricOrbs';
 import { PLAYER_RADIUS } from './player';
-import type { FlowField } from './pathing';
+import { fireEnemyShot } from './enemyShot';
+import { rayCircle } from './weapons';
+import { FlowField } from './pathing';
 import type { Actor, GameContext, HitInfo, HitZone } from './types';
 
 export type ZombieKind = 'walker' | 'runner' | 'brute';
-export type ZombieState = 'spawning' | 'chase' | 'attack' | 'pain' | 'knockdown' | 'down' | 'getUp' | 'dead';
+export type ZombieState = 'spawning' | 'chase' | 'attack' | 'pain' | 'knockdown' | 'down' | 'getUp' | 'dead'
+  | 'charge' | 'leap' | 'evade';
+
+export interface EnemyPreview {
+  kind: ZombieKind;
+  motion: LoadedAtlas;
+  combat: LoadedAtlas;
+  rotary?: LoadedAtlas;
+  carry?: LoadedAtlas;
+  boot?: LoadedAtlas;
+  leap?: LoadedAtlas;
+  electric?: boolean;
+}
 
 interface KindDef {
   hp: number;
@@ -91,8 +106,12 @@ export const ZOMBIE_KINDS: Record<ZombieKind, KindDef> = {
 // Walls are 1.0 (~2.7 m) and the eye is 0.6 (~1.6 m), so a ~1.85 m person is ~0.7 units.
 const BASE_HEIGHT = 0.7;
 
-export function zombieHeight(kind: ZombieKind) {
-  return BASE_HEIGHT * ZOMBIE_KINDS[kind].scale;
+export function zombieRadius(kind: ZombieKind, variant?: EnemyPreview) {
+  return variant?.leap ? 0.28 : ZOMBIE_KINDS[kind].radius;
+}
+
+export function zombieHeight(kind: ZombieKind, variant?: EnemyPreview) {
+  return variant?.leap ? BASE_HEIGHT : BASE_HEIGHT * ZOMBIE_KINDS[kind].scale;
 }
 const SPAWN_TIME = 0.6;
 const REACH = 0.75;
@@ -102,10 +121,36 @@ const DIRECT_DIST = 3;
 const PAIN_TIME = 0.3;
 const LEG_REEL_EXTRA = 0.2;
 const LEG_DROP_RANGE = 1.5;
+const LEG_DROP_DAMAGE = 38;
+const BRUTE_LEG_DROP_DAMAGE = 56;
 const DOWN_TIME = 0.65;
+const TAKEOFF = 0.09;
+const SLASH = 0.4;
+const LAND = 0.48;
+const EVADE_TIME = 0.5;
+const CAST_PREFERRED = 6;
+const ROTARY_PREFERRED = 4;
+const CAST_APPROACH = 1.25;
+const ROTARY_APPROACH = 0.7;
+const SHOCK_REACH = 1.15;
+const SHOCK_INTERVAL = 0.2;
+const CAST_WINDUP = 0.54;
+const CAST_COOLDOWN = 2.1;
+// Keep the spread within the player's hit radius even at six tiles.
+const ORB_SPREAD = 2.5 * Math.PI / 180;
+const BRUISER_DROP_RANGE = 2;
+const BRUISER_DROP_PELLETS = 5;
+const KICK_REACH = 1.05;
+const KICK_CONTACT = 0.2;
+const SPIN_UP = 0.6;
+const TRACK_SPEED = 2.88; // Lateral tiles per second, 96% of full strafe.
+const ROTARY_SPREAD = 4.5 * Math.PI / 180;
+const ROTARY_CORE = 0.8 * Math.PI / 180;
+const BURST_SHOTS = 56;
+const SHOT_INTERVAL = 1 / 14;
+const LOWER_GUN = SPIN_UP + BURST_SHOTS * SHOT_INTERVAL;
 /** Walk-cycle frames advanced per world unit travelled (at scale 1). */
 const FRAMES_PER_UNIT = 5;
-const SEP_RADIUS = 0.3;
 const KNOCK_SCALE = 1.5;
 const KNOCK_MAX = 5;
 
@@ -118,6 +163,7 @@ export class Zombie implements Actor {
   z = 0;
   readonly radius: number;
   readonly height: number;
+  readonly pelletHeadMultiplier?: number;
   private flipX = false;
   private readonly deathFlip = Math.random() < 0.5;
   alive = true;
@@ -136,17 +182,43 @@ export class Zombie implements Actor {
   private vy = 0;
   private kx = 0;
   private ky = 0;
+  private pendingPush = 0;
+  private alerted = false;
+  private dodgeSide = 1;
+  private leapSpeed = 0;
+  // Roll once per opening slash so repeated dodges can't extend a chain forever.
+  private followUps: number | null = null;
   private stateT = 0;
   private animPhase: number;
   private cooldown: number;
+  private visibleTime = 0;
   private hitDealt = false;
-  private reelExtra = 0;
+  private ranged = false;
+  private muzzleX = 0;
+  private muzzleY = 0;
+  private nextBoot = 0;
+  private shots = 0;
+  private aimAngle = 0;
+  private aimSlope = 0;
+  private rival?: Zombie;
+  private pursuit?: FlowField;
+  private nextBulletReel = 0;
+  private extraOrbs = 0;
+  private nextShock = 0;
+  private lastTargetX = 0;
+  private lastTargetY = 0;
+  private orbOffset = 0;
   private groanT: number;
   private hurtSfxT = 0;
+  private impact = 0;
+  private legDamage = 0;
+  private reelExtra = 0;
+  private shotgunHits = 0;
   private los = false;
   /** Line of sight and no solid edge (except reachThrough ones) in the way of an attack. */
   private canReach = false;
   private losT: number;
+  private neighbors: readonly Zombie[] = [];
   private moveSpeed = 0;
   private deathT = 0;
   private readonly wobblePhase: number;
@@ -160,15 +232,20 @@ export class Zombie implements Actor {
     kind: ZombieKind,
     x: number,
     y: number,
+    private readonly orbs: ElectricOrbs,
+    private readonly preview?: EnemyPreview,
   ) {
     const rng = ctx.rng;
     this.kind = kind;
     const def = (this.def = ZOMBIE_KINDS[kind]);
     this.x = x;
     this.y = y;
-    this.radius = def.radius;
-    this.height = zombieHeight(kind);
-    this.hp = this.maxHp = def.hp;
+    const sprinter = !!preview?.leap;
+    this.radius = zombieRadius(kind, preview);
+    this.height = zombieHeight(kind, preview);
+    // A full shell deals 88 body damage or up to 110 with headshots.
+    this.hp = this.maxHp = sprinter ? 120 : preview?.electric ? 105 : def.hp;
+    if (sprinter) this.pelletHeadMultiplier = 1.25;
     this.speed = rng.range(def.speed[0], def.speed[1]);
     this.facing = rng.range(-Math.PI, Math.PI);
     this.animPhase = rng.range(0, 4);
@@ -186,8 +263,75 @@ export class Zombie implements Actor {
 
   /* ---------------------------------- damage ---------------------------------- */
 
-  get hitHeight() {
-    return this.state === 'down' ? this.height * 0.35 : this.height;
+  get canBeKicked() {
+    return this.alive && this.state !== 'spawning' && this.state !== 'down' &&
+      this.state !== 'knockdown' && this.state !== 'getUp';
+  }
+
+  get lift() {
+    let t: number;
+    if (this.state === 'leap') t = (this.stateT - TAKEOFF) / (LAND - TAKEOFF);
+    else if (this.state === 'evade') t = this.stateT / 0.37;
+    else return 0;
+    if (t <= 0 || t >= 1) return 0;
+    const peak = this.state === 'leap' ? 0.16 : 0.09;
+    const space = this.ctx.map.ceilAt(this.x, this.y) - this.z - this.height;
+    return Math.max(0, Math.min(space, 4 * peak * t * (1 - t)));
+  }
+
+  kickAway(dx: number, dy: number, sprint: boolean, distance = Infinity) {
+    if (!this.canBeKicked) return;
+    const closePossessed = distance <= 0.8 && this.kind === 'walker' && this.preview &&
+      !this.preview.electric && !this.preview.leap;
+    const fall = closePossessed || (sprint && this.kind !== 'brute') || (this.state === 'leap' && this.lift > 0);
+    const power = this.kind === 'brute' ? (sprint ? 4 : 2.6) : (fall ? 8 : 5.2) * this.def.knockResist;
+    this.kx = dx * power;
+    this.ky = dy * power;
+    this.pendingPush = power;
+    this.hp -= 20;
+    this.flash = 1;
+    if (this.hp <= 0) {
+      this.die({ force: 0, z: 0.45, dirX: dx, dirY: dy }, false);
+      return;
+    }
+    this.enter(fall ? 'knockdown' : 'pain');
+    this.cooldown = Math.max(this.cooldown, 0.6);
+    this.ctx.sfx.play('zombie_hurt', { x: this.x, y: this.y, pitch: this.def.pitch });
+  }
+
+  reel(dx: number, dy: number) {
+    if (!this.canBeKicked) return;
+    // A second Bruiser caught in the slide must not immediately kick the player back.
+    this.nextBoot = this.ctx.time + 1.6;
+    this.kx += dx * 3;
+    this.ky += dy * 3;
+    this.enter('pain');
+  }
+
+  shareImpulse(others: readonly Zombie[]) {
+    const power = this.pendingPush;
+    this.pendingPush = 0;
+    if (power <= 0) return;
+    const falling = this.state === 'knockdown' || !this.alive;
+    const kickedDown = falling && power > KNOCK_MAX;
+    const range = falling ? 1.4 : 1.05;
+    const map = this.ctx.map;
+    for (const other of others) {
+      if (other === this || !other.alive) continue;
+      const dx = other.x - this.x;
+      const dy = other.y - this.y;
+      const d = Math.hypot(dx, dy);
+      if (d >= range || d < 0.001 || Math.abs(other.z - this.z) > 0.4) continue;
+      if (map.reachBlocked(this.x, this.y, other.x, other.y, this.z + 0.3) ||
+          !map.lineOfSight(this.x, this.y, other.x, other.y, this.z + 0.3, other.z + 0.3)) continue;
+      // Only bodies in the path of a hard kick take the stronger, one-hop hit.
+      const direct = kickedDown && dx * this.kx + dy * this.ky > d * power * 0.7;
+      const amount = power * (direct ? 0.78 : falling ? 0.62 : 0.32) * Math.min(1, (range - d) / 0.6);
+      const factor = amount * Math.min(1, other.def.knockResist) / d;
+      other.kx += dx * factor;
+      other.ky += dy * factor;
+      if (direct && factor * d >= 3 && other.canBeKicked) other.enter('pain');
+    }
   }
 
   hitZone(heightFraction: number): HitZone {
@@ -199,7 +343,41 @@ export class Zombie implements Actor {
     return heightFraction < 0.36 ? 'legs' : 'body';
   }
 
-  hurt(dmg: number, hit: HitInfo): boolean {
+  private get target(): Zombie | GameContext['player'] {
+    return this.rival ?? this.ctx.player;
+  }
+
+  get health() { return this.hp; }
+
+  eyeZ() {
+    return this.z + this.lift + this.hitHeight * 0.85;
+  }
+
+  private setRival(enemy?: Zombie) {
+    if (this.rival === enemy) return;
+    this.rival = enemy;
+    this.visibleTime = 0;
+    this.losT = 0;
+    this.canReach = false;
+    this.followUps = null;
+    // Don't redirect an attack already wound up against a different target.
+    if (this.state === 'attack' || this.state === 'leap' || this.state === 'charge') this.enter('chase');
+  }
+
+  hitByEnemy(attacker: Zombie, damage: number, hit: HitInfo) {
+    if (!this.alive || attacker === this) return;
+    if (attacker.alive) this.setRival(attacker);
+    // A rotary burst can stagger again, but must leave time to fight back.
+    if (attacker.preview?.rotary && hit.force < 0.8 && this.ctx.time >= this.nextBulletReel) {
+      hit = { ...hit, force: 0.85 };
+      this.nextBulletReel = this.ctx.time + 1.5;
+    }
+    if (!this.hurt(damage, hit, attacker)) {
+      this.ctx.effects.blood(this.x, this.y, hit.z * this.height, hit.dirX, hit.dirY, 4);
+    }
+  }
+
+  hurt(dmg: number, hit: HitInfo, attacker?: Zombie): boolean {
     if (!this.alive) return false;
     const ctx = this.ctx;
     const zone = this.hitZone(hit.z);
@@ -216,43 +394,74 @@ export class Zombie implements Actor {
       this.kx *= KNOCK_MAX / mag;
       this.ky *= KNOCK_MAX / mag;
     }
+    this.pendingPush = Math.min(mag, KNOCK_MAX);
 
     if (this.hp <= 0) {
-      this.die(hit, zone === 'head');
+      this.die(hit, zone === 'head', !attacker);
       return true;
     }
     if (this.hurtSfxT <= 0) {
       ctx.sfx.play('zombie_hurt', { x: this.x, y: this.y, pitch: this.def.pitch });
       this.hurtSfxT = 0.25;
     }
-    if (this.state === 'spawning' || this.state === 'knockdown' || this.state === 'down' || this.state === 'getUp') return false;
-    const closeLegHit = legs && Math.hypot(ctx.player.x - this.x, ctx.player.y - this.y) <= LEG_DROP_RANGE;
-    if (closeLegHit && this.kind !== 'brute') this.enter('knockdown');
-    else if (legs || dmg >= this.def.painDmg) {
-      if (this.state !== 'pain' || !legs) this.enter('pain');
+    if (!this.canBeKicked) return false;
+    this.impact += hit.force;
+    if (hit.shotgunPellet) this.shotgunHits++;
+    const brute = this.kind === 'brute';
+    let drop = false;
+    if (legs) {
+      const source = attacker ?? ctx.player;
+      const distance = Math.hypot(source.x - this.x, source.y - this.y);
+      // Lose up to 30% of the stagger contribution between two and six tiles.
+      // HP damage already includes the weapon's own falloff.
+      const weight = 1 - 0.3 * clamp((distance - 2) / 4, 0, 1);
+      this.legDamage += dmg * weight;
+      const closeTrip = !brute && !this.preview?.electric && distance <= LEG_DROP_RANGE;
+      drop = closeTrip || this.legDamage >= (brute ? BRUTE_LEG_DROP_DAMAGE : LEG_DROP_DAMAGE);
+    }
+    if (this.preview || attacker) {
+      drop ||= brute
+        ? this.shotgunHits >= BRUISER_DROP_PELLETS &&
+          Math.hypot(ctx.player.x - this.x, ctx.player.y - this.y) <= BRUISER_DROP_RANGE
+        : this.impact >= 1.3;
+    }
+    if (drop) this.enter('knockdown');
+    else if (legs || dmg >= this.def.painDmg || ((this.preview || attacker) && this.impact >= 0.8)) {
+      if (this.state !== 'pain' || (!this.preview && !legs)) this.enter('pain');
       if (legs) this.reelExtra = LEG_REEL_EXTRA;
     }
     return false;
   }
 
-  private die(hit: HitInfo, headshot: boolean) {
+  private die(hit: HitInfo, headshot: boolean, playerKill = true) {
     const ctx = this.ctx;
+    // Join the collapse at a matching height if the fatal hit interrupts a fall.
+    if (this.preview) {
+      const death = this.preview.combat.anims.death;
+      const fraction = this.hitHeight / this.height;
+      const lowFrame = this.preview.rotary ? death.frames[0].length - 1 : 3;
+      this.deathT = (fraction < 0.55 ? lowFrame : fraction < 0.85 ? 2 : 0) / death.fps;
+    }
     this.alive = false;
     this.state = 'dead';
     this.stateT = 0;
-    this.deathT = 0;
     this.deathSeq = ++deathCounter;
     ctx.sfx.play('zombie_death', { x: this.x, y: this.y, pitch: this.def.pitch });
-    // Shotgun-class impacts (big force) to the head: gib burst.
-    const gib = headshot && hit.force >= 2;
-    ctx.effects.blood(this.x, this.y, clamp(hit.z * this.height, 0.15, this.height), hit.dirX, hit.dirY, gib ? 40 : 12);
-    ctx.effects.bloodPool(this.x, this.y, this.def.poolSize);
-    ctx.onKill(this, headshot);
+    const droplets = headshot ? (hit.force >= 2 ? 40 : 20) : 12;
+    ctx.effects.blood(this.x, this.y, clamp(hit.z * this.height, 0.15, this.height), hit.dirX, hit.dirY, droplets);
+    // The preview's final pose already includes the pool. A second decal covers the body.
+    if (!this.preview) ctx.effects.bloodPool(this.x, this.y, this.def.poolSize);
+    this.rival = undefined;
+    this.pursuit = undefined;
+    if (playerKill) ctx.onKill(this, headshot);
   }
 
   /* ---------------------------------- update ---------------------------------- */
 
   update(dt: number, others: readonly Zombie[]) {
+    this.neighbors = others;
+    this.impact = 0;
+    this.shotgunHits = 0;
     this.flash = Math.max(0, this.flash - dt * 7);
     this.hurtSfxT -= dt;
     const map = this.ctx.map;
@@ -263,6 +472,7 @@ export class Zombie implements Actor {
       return;
     }
 
+    if (this.rival && !this.rival.alive) this.setRival();
     this.stateT += dt;
     this.cooldown -= dt;
     this.updateGroan(dt);
@@ -271,10 +481,18 @@ export class Zombie implements Actor {
       case 'spawning':
         if (this.stateT >= SPAWN_TIME) this.enter('chase');
         this.moveSpeed = 0;
-        this.facePlayer(dt, 3);
+        this.faceTarget(dt, 3);
         break;
       case 'chase':
         this.updateChase(dt, map);
+        break;
+      case 'charge':
+        this.faceTarget(dt, 2);
+        if (this.stateT >= 0.28) this.enter('chase');
+        break;
+      case 'leap':
+      case 'evade':
+        this.updateLeap(dt, map);
         break;
       case 'attack':
         this.updateAttack(dt);
@@ -285,7 +503,13 @@ export class Zombie implements Actor {
       case 'pain':
         this.vx = this.vy = 0;
         this.moveSpeed = 0;
-        if (this.state === 'knockdown') {
+        if (this.preview) {
+          const anim = this.preview.motion.anims[this.state === 'pain' ? 'reel' : this.state];
+          const duration = this.state === 'down' ? DOWN_TIME : anim.frames[0].length / anim.fps;
+          if (this.stateT >= duration + this.reelExtra) {
+            this.enter(this.state === 'knockdown' ? 'down' : this.state === 'down' ? 'getUp' : 'chase');
+          }
+        } else if (this.state === 'knockdown') {
           if (this.stateT >= 0.33) this.enter('down');
         } else if (this.state === 'down') {
           if (this.stateT >= DOWN_TIME) this.enter('getUp');
@@ -293,7 +517,7 @@ export class Zombie implements Actor {
         break;
     }
 
-    // Soft pushes: zombie separation, player push-out, knockback. All collision-checked.
+    // Recover pre-existing overlaps without letting normal crowd pressure shove a fallen body.
     let px = 0;
     let py = 0;
     for (let i = 0; i < others.length; i++) {
@@ -301,16 +525,16 @@ export class Zombie implements Actor {
       if (o === this || !o.alive) continue;
       const dx = this.x - o.x;
       const dy = this.y - o.y;
-      const min = SEP_RADIUS + SEP_RADIUS;
+      const min = this.radius + o.radius;
       const d2 = dx * dx + dy * dy;
-      if (d2 >= min * min) continue;
+      if (d2 >= min * min || this.z >= o.z + o.height || o.z >= this.z + this.height) continue;
       const d = Math.sqrt(d2);
       if (d < 1e-4) {
         const a = this.wobblePhase + i;
         px += Math.cos(a) * 2;
         py += Math.sin(a) * 2;
       } else {
-        const s = ((min - d) / min) * 3.5;
+        const s = Math.min(4, (min - d) / dt);
         px += (dx / d) * s;
         py += (dy / d) * s;
       }
@@ -331,6 +555,10 @@ export class Zombie implements Actor {
   }
 
   private enter(s: ZombieState) {
+    this.nextShock = 0;
+    this.visibleTime = 0;
+    if (s === 'knockdown') this.legDamage = 0;
+    if (s !== 'chase' && s !== 'leap') this.followUps = null;
     this.reelExtra = 0;
     this.state = s;
     this.stateT = 0;
@@ -344,8 +572,8 @@ export class Zombie implements Actor {
     this.ctx.sfx.play('zombie_groan', { x: this.x, y: this.y, pitch: this.def.pitch * this.ctx.rng.range(0.92, 1.08) });
   }
 
-  private facePlayer(dt: number, rateMul = 1) {
-    const p = this.ctx.player;
+  private faceTarget(dt: number, rateMul = 1) {
+    const p = this.target;
     this.turnToward(Math.atan2(p.y - this.y, p.x - this.x), dt, rateMul);
   }
 
@@ -356,24 +584,59 @@ export class Zombie implements Actor {
 
   private updateChase(dt: number, map: GameMap) {
     const ctx = this.ctx;
-    const p = ctx.player;
+    const p = this.target;
     const dx = p.x - this.x;
     const dy = p.y - this.y;
     const dist = Math.hypot(dx, dy);
-    const playerAlive = p.health > 0;
+    const targetAlive = p.health > 0;
 
+    const shooter = !!(this.preview?.rotary || this.preview?.electric);
     // Throttled line-of-sight check.
     this.losT -= dt;
     if (this.losT <= 0) {
       this.losT = 0.12;
-      this.los = dist < DIRECT_DIST + 1 && map.lineOfSight(this.x, this.y, p.x, p.y, this.z + this.height * 0.9, p.eyeZ());
+      this.los = (shooter || dist < (this.preview?.leap ? 10 : DIRECT_DIST + 1)) &&
+        map.lineOfSight(this.x, this.y, p.x, p.y, this.z + this.height * 0.9, p.eyeZ());
       // Seeing through a fence isn't reaching through it: only reachThrough edges allow that.
       this.canReach = this.los && !map.reachBlocked(this.x, this.y, p.x, p.y, this.z + this.height * 0.6);
     }
 
-    if (playerAlive && dist < REACH && this.cooldown <= 0 && this.canReach) {
-      this.enter('attack');
-      this.cooldown = this.def.cooldown;
+    const sprinter = !!this.preview?.leap;
+    if (sprinter && !this.alerted) {
+      if (!this.los || !targetAlive) return;
+      this.alerted = true;
+      this.dodgeSide = this.wobblePhase < Math.PI ? 1 : -1;
+      this.enter('charge');
+      ctx.sfx.play('zombie_groan', { x: this.x, y: this.y, pitch: this.def.pitch });
+      return;
+    }
+    this.visibleTime = shooter && this.los ? this.visibleTime + dt : 0;
+    const preferred = this.preview?.electric ? CAST_PREFERRED : ROTARY_PREFERRED;
+    const approach = this.preview?.electric ? CAST_APPROACH : ROTARY_APPROACH;
+    const ready = shooter && this.los && (dist <= preferred || this.visibleTime >= approach);
+    if (this.preview?.rotary && targetAlive && ready) {
+      if (this.canBoot(dist)) {
+        this.startBoot();
+        return;
+      }
+      if (this.cooldown <= 0) {
+        this.startSpin();
+        return;
+      }
+    }
+    const ranged = this.preview?.electric && ready;
+    const reach = sprinter ? 1.85 : Math.max(REACH, this.radius + (this.rival?.radius ?? 0) + 0.05);
+    if (targetAlive && (ranged || (dist < reach && this.canReach)) && this.cooldown <= 0) {
+      this.enter(sprinter ? 'leap' : 'attack');
+      if (sprinter) {
+        this.facing = Math.atan2(dy, dx);
+        this.leapSpeed = Math.max(0, dist - 0.75) / (SLASH - TAKEOFF);
+      }
+      if (ranged) {
+        this.extraOrbs = ctx.rng.int(1, 2);
+        this.orbOffset = 0;
+      } else this.aimAngle = Math.atan2(dy, dx);
+      this.cooldown = ranged ? CAST_COOLDOWN : this.def.cooldown;
       this.vx = this.vy = 0;
       this.moveSpeed = 0;
       ctx.sfx.play('zombie_attack', { x: this.x, y: this.y, pitch: this.def.pitch * ctx.rng.range(0.95, 1.05) });
@@ -383,18 +646,27 @@ export class Zombie implements Actor {
     let wx = 0;
     let wy = 0;
     let want = true;
-    if (!playerAlive || (dist < REACH * 0.85 && this.canReach)) {
+    if (!targetAlive || (dist < REACH * 0.85 && this.canReach)) {
       // Close enough: hold position (cooling down) and keep facing.
       want = false;
-    } else if (dist < DIRECT_DIST && this.canReach) {
+    } else if ((sprinter || shooter || dist < DIRECT_DIST) && this.canReach) {
       wx = dx / dist;
       wy = dy / dist;
     } else {
-      const d = this.field.dirAt(this.x, this.y, this.tmp);
+      let field = this.field;
+      if (this.rival) {
+        field = this.pursuit ??= new FlowField();
+        field.update(map, p.x, p.y, dt);
+        if (field.distAt(this.x, this.y) === Infinity && !(shooter && this.los)) {
+          this.setRival();
+          return;
+        }
+      }
+      const d = field.dirAt(this.x, this.y, this.tmp);
       wx = d[0];
       wy = d[1];
       if (wx === 0 && wy === 0) {
-        // Unreachable / no field: shamble straight at the player.
+        // Unreachable / no field: shamble straight at the target.
         wx = dx / (dist || 1);
         wy = dy / (dist || 1);
       }
@@ -402,7 +674,9 @@ export class Zombie implements Actor {
 
     if (want && dist > 1.5) {
       // Slight lurching sway so a crowd doesn't move as one.
-      const a = Math.sin(ctx.time * 0.9 + this.wobblePhase) * 0.22;
+      const a = sprinter && this.canReach
+        ? Math.sin(this.stateT * 5 + 0.6) * 0.55 * this.dodgeSide
+        : Math.sin(ctx.time * 0.9 + this.wobblePhase) * 0.22;
       const c = Math.cos(a);
       const s = Math.sin(a);
       const nx = wx * c - wy * s;
@@ -414,16 +688,67 @@ export class Zombie implements Actor {
       wx = wy = 0; // wait for the door
     }
 
-    const tv = want ? this.speed : 0;
+    const tv = want ? this.speed * (sprinter && this.canReach ? 1.28 : 1) : 0;
     this.vx = damp(this.vx, wx * tv, 6, dt);
     this.vy = damp(this.vy, wy * tv, 6, dt);
-    const moved = this.moveAndSlide(this.vx * dt, this.vy * dt, map);
+    const moved = this.moveAndSlide(this.vx * dt, this.vy * dt, map, want);
     const actual = Math.hypot(moved[0], moved[1]) / dt;
     this.moveSpeed = damp(this.moveSpeed, actual, 14, dt);
-    this.animPhase += (this.moveSpeed * dt * FRAMES_PER_UNIT) / this.def.scale;
+    const gait = (this.preview?.carry ?? this.preview?.motion)?.anims;
+    const rate = gait ? (gait.run ?? gait.walk).fps / this.speed : FRAMES_PER_UNIT / this.def.scale;
+    this.animPhase += this.moveSpeed * dt * rate;
 
     if (this.moveSpeed > 0.15) this.turnToward(Math.atan2(this.vy, this.vx), dt);
-    else if (dist < DIRECT_DIST) this.facePlayer(dt);
+    else if (dist < DIRECT_DIST) this.faceTarget(dt);
+  }
+
+  /** Commit to the takeoff bearing. The blade cannot track a sidestep in midair. */
+  private updateLeap(dt: number, map: GameMap) {
+    const p = this.target;
+    const t = this.stateT;
+    const fx = Math.cos(this.aimAngle);
+    const fy = Math.sin(this.aimAngle);
+    if (this.state === 'evade') {
+      const stride = Math.max(0, Math.min(dt, 0.37 - t + dt)) * 3.8;
+      if (stride > 0) {
+        const sx = -fy * this.dodgeSide - fx * 0.55;
+        const sy = fx * this.dodgeSide - fy * 0.55;
+        const moved = this.moveAndSlide(sx * stride, sy * stride, map);
+        if (Math.hypot(moved[0], moved[1]) < stride * 0.25) this.moveAndSlide(-fx * stride, -fy * stride, map);
+      }
+      if (t >= EVADE_TIME) {
+        this.losT = 0;
+        this.enter('chase');
+      }
+      return;
+    }
+    const step = Math.max(0, Math.min(t, SLASH) - Math.max(t - dt, TAKEOFF)) * this.leapSpeed;
+    if (step > 0) this.moveAndSlide(fx * step, fy * step, map);
+    if (!this.hitDealt && t >= SLASH) {
+      this.hitDealt = true;
+      const dx = p.x - this.x;
+      const dy = p.y - this.y;
+      const landed = p.health > 0 && dx * fx + dy * fy > 0 && Math.hypot(dx, dy) <= 1.22 &&
+          Math.abs(fx * dy - fy * dx) <= 0.86 && Math.abs(p.z - this.z) <= 0.45 &&
+          map.lineOfSight(this.x, this.y, p.x, p.y, this.z + 0.45, p.eyeZ()) &&
+          !map.reachBlocked(this.x, this.y, p.x, p.y, this.z + 0.4);
+      if (landed) this.strike(this.def.damage, 1.35);
+      this.followUps ??= landed ? this.ctx.rng.int(0, 1) : this.ctx.rng.int(1, 3);
+    }
+    if (t >= 0.68) {
+      if (p.health > 0 && this.followUps) {
+        this.followUps--;
+        this.cooldown = 0;
+        this.losT = 0;
+        this.enter('chase');
+        return;
+      }
+      this.dodgeSide *= -1;
+      const side = this.dodgeSide;
+      if (map.collidesCircle(this.x - fy * side * 0.65, this.y + fx * side * 0.65,
+          this.def.wallRadius, this.z, this.height)) this.dodgeSide *= -1;
+      this.enter('evade');
+    }
   }
 
   /**
@@ -457,20 +782,217 @@ export class Zombie implements Actor {
     return wait;
   }
 
+  private get windup() {
+    return this.preview?.electric ? CAST_WINDUP : this.def.windup;
+  }
+
+  private canBoot(distance: number) {
+    const { time, map } = this.ctx;
+    const p = this.target;
+    return distance <= KICK_REACH && time >= this.nextBoot && p.health > 0 && (p instanceof Zombie ? p.canBeKicked : !p.recovering) &&
+      Math.abs(p.z - this.z) <= 0.45 && map.lineOfSight(this.x, this.y, p.x, p.y, this.z + 0.45, p.eyeZ()) &&
+      !map.reachBlocked(this.x, this.y, p.x, p.y, this.z + 0.4);
+  }
+
+  private startBoot() {
+    this.enter('attack');
+    this.facing = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+    this.ranged = false;
+    this.vx = this.vy = this.moveSpeed = 0;
+    this.ctx.sfx.play('kick_swing', { x: this.x, y: this.y, pitch: 0.7 });
+  }
+
+  private startSpin() {
+    const p = this.target;
+    this.enter('attack');
+    this.ranged = true;
+    this.vx = this.vy = this.moveSpeed = 0;
+    this.shots = 0;
+    this.facing = Math.atan2(p.y - this.y, p.x - this.x);
+    this.aimRotary(Math.hypot(p.x - this.x, p.y - this.y));
+    this.ctx.sfx.play('minigun_spin', { x: this.x, y: this.y, pitch: 1 / SPIN_UP });
+  }
+
+  private aimRotary(dist: number) {
+    // Converge the offset barrel on the tracked bearing at the target's depth.
+    this.muzzleX = -Math.sin(this.facing) * 0.2;
+    this.muzzleY = Math.cos(this.facing) * 0.2;
+    this.aimAngle = this.facing - Math.atan2(0.2, dist);
+    this.aimSlope = (this.target.eyeZ() - 0.12 - this.z - this.height * 0.53) / Math.max(0.5, Math.hypot(dist, 0.2));
+  }
+
+  private updateBruiser(dt: number) {
+    const { time } = this.ctx;
+    const p = this.target;
+    const dist = Math.hypot(p.x - this.x, p.y - this.y);
+    if (!this.ranged) {
+      if (!this.hitDealt && this.stateT >= KICK_CONTACT) {
+        this.hitDealt = true;
+        if (this.canBoot(dist)) {
+          this.strike(12, 1.6, true);
+        }
+        this.nextBoot = time + 1.8;
+      }
+      if (this.stateT >= 0.5) this.startSpin();
+      return;
+    }
+    if (this.canBoot(dist)) {
+      this.startBoot();
+      return;
+    }
+    // Keep firing along the last visible bearing when the target takes cover.
+    if (this.stateT < LOWER_GUN && this.ctx.map.lineOfSight(this.x, this.y, p.x, p.y, this.z + this.height * 0.9, p.eyeZ())) {
+      const step = TRACK_SPEED * dt / Math.max(0.5, dist);
+      const delta = wrapAngle(Math.atan2(p.y - this.y, p.x - this.x) - this.facing);
+      this.facing = wrapAngle(this.facing + clamp(delta, -step, step));
+      this.aimRotary(dist);
+    }
+    if (this.shots < BURST_SHOTS && this.stateT >= SPIN_UP + this.shots * SHOT_INTERVAL) {
+      this.shots++;
+      this.fireRotary();
+    }
+    if (this.stateT >= LOWER_GUN + 0.4) {
+      // An interrupted burst must not leave a newly provoked Bruiser waiting for unused shots.
+      this.cooldown = 0.45;
+      this.enter('chase');
+    }
+  }
+
+  /** Find the first exposed body between us and the target. */
+  private meleeVictim() {
+    const { player, map } = this.ctx;
+    let victim = this.target;
+    const x = victim.x - this.x;
+    const y = victim.y - this.y;
+    const distance = Math.hypot(x, y) || 0.001;
+    const dx = x / distance;
+    const dy = y / distance;
+    const height = this.z + this.height * 0.55;
+    let nearest = distance - (victim instanceof Zombie ? victim.radius : PLAYER_RADIUS);
+    for (const other of this.neighbors) {
+      if (other === this || !other.alive || other === this.target) continue;
+      const base = other.z + other.lift;
+      if (height < base || height > base + other.hitHeight) continue;
+      const t = rayCircle(this.x, this.y, dx, dy, other.x, other.y, other.radius);
+      if (t !== null && t < nearest) {
+        nearest = t;
+        victim = other;
+      }
+    }
+    if (this.rival && player.health > 0 && Math.abs(player.z - this.z) <= 0.45) {
+      const t = rayCircle(this.x, this.y, dx, dy, player.x, player.y, PLAYER_RADIUS);
+      if (t !== null && t < nearest) victim = player;
+    }
+    if (map.reachBlocked(this.x, this.y, victim.x, victim.y, height) ||
+        !map.lineOfSight(this.x, this.y, victim.x, victim.y, height, victim.eyeZ())) return;
+    return victim;
+  }
+
+  private strike(damage: number, force: number, boot = false) {
+    const victim = this.meleeVictim();
+    if (!victim) return;
+    if (victim instanceof Zombie) {
+      const dx = this.target.x - this.x;
+      const dy = this.target.y - this.y;
+      const dist = Math.hypot(dx, dy) || 0.001;
+      victim.hitByEnemy(this, damage, { z: 0.5, dirX: dx / dist, dirY: dy / dist, force });
+    } else {
+      const blocked = this.ctx.damagePlayer(damage, this.x, this.y, 'melee');
+      if (boot && !blocked) victim.knockBackFrom(this.x, this.y);
+    }
+  }
+
+  private inShockRange() {
+    const p = this.target;
+    return p.health > 0 && Math.abs(p.z - this.z) <= 0.45 &&
+      Math.hypot(p.x - this.x, p.y - this.y) <= SHOCK_REACH;
+  }
+
+  private updateShock() {
+    const victim = this.inShockRange() && this.meleeVictim();
+    if (!victim) {
+      this.cooldown = 0.45;
+      this.enter('chase');
+      return;
+    }
+    this.facing = Math.atan2(victim.y - this.y, victim.x - this.x);
+    if (this.stateT < this.nextShock) return;
+    this.nextShock += SHOCK_INTERVAL;
+    // No impulse: the discharge itself shouldn't push the victim out of contact.
+    if (victim instanceof Zombie) victim.hitByEnemy(this, 4, { z: 0.5, dirX: 0, dirY: 0, force: 0 });
+    else this.ctx.damagePlayer(4, this.x, this.y, 'shock');
+    const x = (this.x + victim.x) * 0.5;
+    const y = (this.y + victim.y) * 0.5;
+    this.ctx.addLight({ x, y, radius: 1.8, r: 0.9, g: 0.68, b: 0.12, ttl: SHOCK_INTERVAL, maxTtl: SHOCK_INTERVAL });
+    this.ctx.sfx.play('electric_impact', { x, y, volume: 0.65, pitch: 1.2 });
+  }
+
   private updateAttack(dt: number) {
     const ctx = this.ctx;
     const def = this.def;
     this.moveSpeed = 0;
     this.vx = this.vy = 0;
-    if (this.stateT < def.windup) this.facePlayer(dt, 2);
-    if (!this.hitDealt && this.stateT >= def.windup) {
-      this.hitDealt = true;
-      const p = ctx.player;
-      if (p.health > 0 && Math.hypot(p.x - this.x, p.y - this.y) <= REACH + REACH_SLACK) {
-        ctx.damagePlayer(def.damage, this.x, this.y);
+    if (this.preview?.rotary) return this.updateBruiser(dt);
+    if (this.nextShock) return this.updateShock();
+    const windup = this.windup;
+    if (this.stateT < windup) this.faceTarget(dt, 2);
+    if (this.preview?.electric) {
+      // Light the hands as the charge forms, then brighten it on the overhead pose.
+      const pose = Math.floor(3 * this.stateT / windup);
+      if ((pose === 1 || pose === 2) && this.stateT - dt < pose * windup / 3) {
+        if (pose === 1) ctx.sfx.play('electric_charge', { x: this.x, y: this.y });
+        ctx.addLight({ x: this.x, y: this.y, radius: 1.5, r: 0.35 * pose, g: 0.24 * pose, b: 0.04, ttl: 0.24, maxTtl: 0.24 });
       }
     }
-    if (this.stateT >= def.windup + def.recovery) this.enter('chase');
+    if (!this.hitDealt && this.stateT >= windup) {
+      this.hitDealt = true;
+      const p = this.target;
+      if (this.preview?.electric) {
+        if (this.inShockRange()) {
+          this.nextShock = windup;
+          return this.updateShock();
+        }
+        // Aim at release on every cast. Once airborne the orb flies straight.
+        const dx = p.x - this.x;
+        const dy = p.y - this.y;
+        const z = this.z + this.height * 0.75;
+        const slope = (p.eyeZ() - 0.12 - z) / Math.max(0.5, Math.hypot(dx, dy));
+        const stationary = Math.hypot(p.x - this.lastTargetX, p.y - this.lastTargetY) < 0.05;
+        const angle = Math.atan2(dy, dx) + (stationary ? this.orbOffset : 0);
+        this.facing = angle;
+        this.orbs.launch(this.x, this.y, z, angle, slope, def.damage, this);
+        this.lastTargetX = p.x;
+        this.lastTargetY = p.y;
+        this.orbOffset = this.orbOffset === 0 ? ORB_SPREAD : -this.orbOffset;
+      } else if (p.health > 0 && Math.hypot(p.x - this.x, p.y - this.y) <= REACH + REACH_SLACK &&
+          !ctx.map.reachBlocked(this.x, this.y, p.x, p.y, this.z + this.height * 0.6)) {
+        this.strike(def.damage, this.kind === 'brute' ? 1.4 : 0.9);
+      }
+    }
+    if (this.stateT < windup + def.recovery) return;
+    const p = this.target;
+    if (this.preview?.electric && this.extraOrbs > 0 && p.health > 0 &&
+        ctx.map.lineOfSight(this.x, this.y, p.x, p.y, this.z + this.height * 0.9, p.eyeZ())) {
+      this.extraOrbs--;
+      this.cooldown = CAST_COOLDOWN;
+      this.enter('attack');
+      return;
+    }
+    this.enter('chase');
+  }
+
+  private fireRotary() {
+    const ctx = this.ctx;
+    const x = this.x + this.muzzleX;
+    const y = this.y + this.muzzleY;
+    ctx.sfx.play('smg_fire', { x: this.x, y: this.y, pitch: 0.8 });
+    ctx.addLight({ x, y, radius: 2, r: 1, g: 0.65, b: 0.15, ttl: 0.08, maxTtl: 0.08 });
+    const z = this.z + this.height * 0.53;
+    if (!ctx.map.lineOfSight(this.x, this.y, x, y, z, z)) return;
+    // Keep a tight stream on the target, with every third round spraying wider.
+    const spread = this.shots % 3 === 0 ? ROTARY_SPREAD : ROTARY_CORE;
+    const angle = this.aimAngle + ctx.rng.range(-spread, spread);
+    fireEnemyShot(ctx, this, this.neighbors, x, y, z, angle, this.aimSlope, ctx.map.w + ctx.map.h, 3, 0.2);
   }
 
   /* -------------------------------- movement -------------------------------- */
@@ -483,31 +1005,141 @@ export class Zombie implements Actor {
     if (Math.abs(this.kx) < 0.02 && Math.abs(this.ky) < 0.02) this.kx = this.ky = 0;
   }
 
-  /** Axis-separated circle-vs-grid movement; returns the displacement actually applied. */
-  private moveAndSlide(dx: number, dy: number, map: GameMap): [number, number] {
+  /** Sweep the whole step, including fast leaps and kick impulses. Allow separating motion. */
+  private blocker(dx: number, dy: number, feet: number) {
+    if (!this.alive) return;
+    const length2 = dx * dx + dy * dy;
+    if (!length2) return;
+    for (const o of this.neighbors) {
+      if (o === this || !o.alive || feet >= o.z + o.height || o.z >= feet + this.height) continue;
+      const x = o.x - this.x;
+      const y = o.y - this.y;
+      const dot = x * dx + y * dy;
+      if (dot <= 0) continue;
+      const t = Math.min(1, dot / length2);
+      const gap = this.radius + o.radius;
+      if ((x - t * dx) ** 2 + (y - t * dy) ** 2 < gap * gap) return o;
+    }
+  }
+
+  private moveAndSlide(dx: number, dy: number, map: GameMap, steer = false): [number, number] {
     const r = this.def.wallRadius;
     const ox = this.x;
     const oy = this.y;
-    if (hitsGrid(this.x, this.y, r, map, this.z, this.height)) {
-      // Stuck inside a solid (e.g. door closed on us): drift toward our cell center.
-      const cx = Math.floor(this.x) + 0.5;
-      const cy = Math.floor(this.y) + 0.5;
-      this.x += clamp(cx - this.x, -0.05, 0.05);
-      this.y += clamp(cy - this.y, -0.05, 0.05);
-      return [this.x - ox, this.y - oy];
+    if (hitsGrid(ox, oy, r, map, this.z, this.height)) {
+      // A door closed on us. Drift toward the cell center.
+      dx = clamp(Math.floor(ox) + 0.5 - ox, -0.05, 0.05);
+      dy = clamp(Math.floor(oy) + 0.5 - oy, -0.05, 0.05);
+    } else {
+      if (hitsGrid(ox + dx, oy, r, map, this.z, this.height)) dx = 0;
+      if (hitsGrid(ox + dx, oy + dy, r, map, this.z, this.height)) dy = 0;
     }
-    const nx = this.x + dx;
-    if (!hitsGrid(nx, this.y, r, map, this.z, this.height)) this.x = nx;
-    const ny = this.y + dy;
-    if (!hitsGrid(this.x, ny, r, map, this.z, this.height)) this.y = ny;
+    const other = this.blocker(dx, dy, map.floorAt(ox + dx, oy + dy));
+    if (other) {
+      if (!steer) return [0, 0];
+      // Follow the nearer tangent. Try the opposite side if a wall or another body blocks it.
+      const x = other.x - ox;
+      const y = other.y - oy;
+      const scale = Math.hypot(dx, dy) / Math.hypot(x, y);
+      const side = x * dy >= y * dx ? 1 : -1;
+      dx = -y * scale * side;
+      dy = x * scale * side;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (!hitsGrid(ox + dx, oy + dy, r, map, this.z, this.height) &&
+            !this.blocker(dx, dy, map.floorAt(ox + dx, oy + dy))) break;
+        if (attempt === 1) return [0, 0];
+        dx = -dx;
+        dy = -dy;
+      }
+    }
+    this.x += dx;
+    this.y += dy;
     this.z = map.floorAt(this.x, this.y);
-    return [this.x - ox, this.y - oy];
+    return [dx, dy];
   }
 
   /* ---------------------------------- render ---------------------------------- */
 
+  private get usingCombat() {
+    return this.state === 'attack' || this.state === 'dead' || this.state === 'spawning' ||
+      (this.state === 'chase' && this.moveSpeed <= 0.15);
+  }
+
+  private get bruiserAtlas() {
+    if (this.state === 'attack') return this.ranged ? this.preview?.rotary : this.preview?.boot;
+    if (this.state === 'chase' || this.state === 'spawning') return this.preview?.carry;
+  }
+
+  private get leapAtlas() {
+    return this.state === 'charge' || this.state === 'leap' || this.state === 'evade' ? this.preview?.leap : undefined;
+  }
+
+  get hitHeight() {
+    if (this.leapAtlas) return this.height;
+    if (!this.preview && this.state === 'down') return this.height * 0.35;
+    if (!this.preview || this.usingCombat || this.state === 'chase') return this.height;
+    const at = this.preview.motion;
+    return this.height * Math.min(1, at.frames[this.previewFrame(this.preview)].h / at.refHeight);
+  }
+
+  private previewFrame(preview: EnemyPreview, dir = 0) {
+    const leap = this.leapAtlas;
+    if (leap) {
+      const clip = leap.anims[this.state];
+      const t = this.stateT;
+      const index = this.state === 'leap'
+        ? (t < TAKEOFF ? 0 : t < 0.22 ? 1 : t < SLASH ? 2 : t < 0.5 ? 3 : t < 0.6 ? 4 : 5)
+        : Math.floor(t * clip.fps);
+      return clip.frames[dir][Math.min(index, clip.frames[dir].length - 1)];
+    }
+    const gun = this.bruiserAtlas;
+    if (gun) {
+      if (this.state !== 'attack') {
+        const gait = this.moveSpeed > 0.15 ? gun.anims.walk : gun.anims.idle;
+        return gait.frames[dir][Math.floor(this.animPhase) % gait.frames[dir].length];
+      }
+      if (!this.ranged) {
+        const boot = gun.anims.kick;
+        return boot.frames[dir][Math.min(boot.frames[dir].length - 1, Math.floor(this.stateT * boot.fps))];
+      }
+      const t = this.stateT;
+      const clip = t < SPIN_UP ? gun.anims.spinUp : t < LOWER_GUN ? gun.anims.fire : gun.anims.lower;
+      const start = t < SPIN_UP ? 0 : t < LOWER_GUN ? SPIN_UP : LOWER_GUN;
+      const frames = clip.frames[dir];
+      const fps = t < SPIN_UP ? frames.length / SPIN_UP : t < LOWER_GUN ? 2 / SHOT_INTERVAL : clip.fps;
+      return frames[Math.floor((t - start) * fps) % frames.length];
+    }
+    if (this.state === 'attack') {
+      // The first three poses wind up. Pose four is the simulation's hit tick.
+      const frames = preview.combat.anims.attack.frames[dir];
+      if (this.nextShock) return frames[3];
+      const windup = this.windup;
+      const phase = this.stateT < windup ? this.stateT / windup : 1 + (this.stateT - windup) / this.def.recovery;
+      return frames[Math.min(frames.length - 1, Math.floor(phase * 3))];
+    }
+    if (this.state === 'dead') {
+      const death = preview.combat.anims.death;
+      const frames = death.frames[0];
+      return frames[Math.min(frames.length - 1, Math.floor(this.deathT * death.fps))];
+    }
+    if (this.usingCombat) return preview.combat.anims.idle.frames[dir][0];
+    if (this.state === 'chase') {
+      const gait = preview.motion.anims.run ?? preview.motion.anims.walk;
+      const frames = gait.frames[dir];
+      return frames[Math.floor(this.animPhase) % frames.length];
+    }
+    const name = this.state === 'pain' ? 'reel' : this.state;
+    const anim = preview.motion.anims[name];
+    const frames = anim.frames[0];
+    return frames[Math.min(frames.length - 1, Math.floor(this.stateT * anim.fps))];
+  }
+
   /** Atlas frame index for the current state as seen from (viewX, viewY). */
   frameFor(viewX: number, viewY: number) {
+    if (this.preview) {
+      const dir = pickDirection(this.x, this.y, this.facing, viewX, viewY, 4);
+      return this.previewFrame(this.preview, dir);
+    }
     const at = this.atlas;
     this.flipX = false;
     const dirOf = () => pickDirection(this.x, this.y, this.facing, viewX, viewY, at.directions);
@@ -551,9 +1183,9 @@ export class Zombie implements Actor {
   /** Pushes this zombie's world sprite into `out`. */
   collectSprite(out: WorldSprite[], viewX: number, viewY: number) {
     const def = this.def;
-    const base = def.tint;
+    const base = this.preview ? null : def.tint;
     const b = this.brightness;
-    let z = this.z;
+    let z = this.z + this.lift;
     let fade = 1;
     if (this.state === 'spawning') {
       const t = clamp(this.stateT / SPAWN_TIME, 0, 1);
@@ -569,7 +1201,7 @@ export class Zombie implements Actor {
       y: this.y,
       z,
       height: this.height,
-      atlas: this.atlas,
+      atlas: this.leapAtlas ?? this.bruiserAtlas ?? (this.preview ? (this.usingCombat ? this.preview.combat : this.preview.motion) : this.atlas),
       frame: this.frameFor(viewX, viewY),
       flipX: this.flipX,
       flash: this.flash,

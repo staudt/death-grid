@@ -9,7 +9,9 @@ export type Action =
   | 'fire'
   | 'aim'
   | 'reload'
+  | 'inspect'
   | 'use'
+  | 'kick'
   | 'slot1'
   | 'slot2'
   | 'slot3'
@@ -35,7 +37,8 @@ const DEFAULT_KEYS: Record<string, Action> = {
   KeyC: 'crouch',
   Space: 'jump',
   KeyR: 'reload',
-  KeyE: 'use',
+  KeyI: 'inspect',
+  KeyE: 'kick',
   KeyF: 'use',
   Digit1: 'slot1',
   Digit2: 'slot2',

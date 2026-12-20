@@ -14,6 +14,8 @@ export type HitZone = 'head' | 'body' | 'legs';
 export interface HitInfo {
   /** Height relative to the actor's feet, as a fraction of standing height. */
   z: number;
+  /** True for individual pellets from a shotgun blast. */
+  shotgunPellet?: boolean;
   /** Knockback impulse along (dirX, dirY). */
   force: number;
   dirX: number;
@@ -28,12 +30,16 @@ export interface Actor {
   radius: number;
   /** Feet height (world z); 0 when omitted. */
   z?: number;
+  /** Lift above the floor during a jump. */
+  readonly lift?: number;
   /** Height in world units (zombie ≈ 0.95). */
   height: number;
   /** Current target height when a pose is lower than the full movement collider. */
   readonly hitHeight?: number;
   /** Classify a hit using the current pose. Non-anatomical targets take body damage. */
   hitZone?(heightFraction: number): HitZone;
+  /** Headshot multiplier for multi-pellet attacks, normally 2. */
+  readonly pelletHeadMultiplier?: number;
   alive: boolean;
   /** Returns true if this hit killed it. */
   hurt(dmg: number, hit: HitInfo): boolean;
@@ -114,8 +120,8 @@ export interface GameContext {
   shake(amount: number): void;
   /** Kick the view (recoil): pitch in screen fractions, yaw in radians. */
   kick(pitch: number, yaw: number): void;
-  /** Called when the player is damaged; handles armor, feedback, death. */
-  damagePlayer(dmg: number, fromX: number, fromY: number): void;
+  /** Applies damage and returns true if the player blocks the hit. */
+  damagePlayer(dmg: number, fromX: number, fromY: number, source?: 'melee' | 'shock'): boolean | void;
   /** Called by zombies on death (scoring / wave director). */
   onKill(actor: Actor, headshot: boolean): void;
 }

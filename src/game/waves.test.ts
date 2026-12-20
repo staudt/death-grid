@@ -41,3 +41,18 @@ it('prefers a hidden pit spawn over a visible one and waits for the last kill', 
   waves.update(0.1);
   expect(waves.phase).toBe('victory');
 });
+
+it('keeps a wave pending when every marker is occupied', () => {
+  const { ctx, spawner } = setup();
+  const canSpawn = vi.fn(() => false);
+  const waves = new WaveDirector(ctx, { ...spawner, canSpawn }, [{ x: 12.5, y: 7.5 }], [
+    { count: 1, mix: { walker: 1 }, interval: 1, maxAlive: 1 },
+  ]);
+  waves.update(5);
+  waves.update(0.5);
+  expect(spawner.spawn).not.toHaveBeenCalled();
+  expect(waves.remaining).toBe(1);
+  canSpawn.mockReturnValue(true);
+  waves.update(0.1);
+  expect(spawner.spawn).toHaveBeenCalledOnce();
+});

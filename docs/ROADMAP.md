@@ -17,7 +17,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L5 Editor | Done | `/tools/editor.html`: block painter with a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | In progress | F2.1 switches and F2.2 encounters and exits complete. Lifts deferred |
-| Freight Loop | Done | Five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
+| Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
@@ -26,6 +26,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Freight SMG.** Walk straight ahead from spawn in `/?level=freight`. The 9mm box before the armor vest equips the slot 4 SMG for the receiving fight.
 
 **World and weapon sprites.** The game and editor share the props atlas with seven pickups and eight scenery objects, including a four-frame burning barrel. Slot 4 uses the new SMG sheet for hip fire, reload and iron sights. Run `npm run sprites -- props` and `npm run sprites -- smg` to rebuild. Check `/tools/art-preview.html` and `/tools/weapon-preview.html#weapon=smg`.
 

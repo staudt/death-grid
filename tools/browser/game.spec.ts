@@ -365,6 +365,7 @@ test('Freight Loop connects all five fights and the rooftop exit on foot', async
     const g = window.game;
     const p = g.player;
     const groups: number[] = [];
+    let startingSmg = false;
     // Walk the route through collision and step handling. Resolve each fight at activation.
     for (const [x, y] of [[21.5, 21.5], [21.5, 24.5], [36.5, 24.5], [36.5, 7.5], [1.5, 7.5]]) {
       for (let step = 0; step < 500 && g.state === 'playing'; step++) {
@@ -373,15 +374,17 @@ test('Freight Loop connects all five fights and the rooftop exit on foot', async
         p.moveAndSlide((x - p.x) * 0.1 / d, (y - p.y) * 0.1 / d, g.map);
         g.update(1 / 60);
         if (!g.zombies.aliveCount) continue;
+        if (!groups.length) startingSmg = g.weapons.hud().weapons.some(w => w.slot === 4 && w.owned);
         groups.push(g.zombies.aliveCount);
         for (const z of g.zombies.zombies) {
           if (z.alive) z.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
         }
       }
     }
-    return { groups, state: g.state, height: p.groundZ, health: g.zombies.zombies.map(z => z.maxHp) };
+    return { groups, startingSmg, state: g.state, height: p.groundZ, health: g.zombies.zombies.map(z => z.maxHp) };
   });
   expect(result.groups).toEqual([6, 5, 8, 4, 7]);
+  expect(result.startingSmg).toBe(true);
   expect(result.health).toEqual(expect.arrayContaining([105, 120]));
   expect(result.height).toBe(1);
   expect(result.state).toBe('victory');

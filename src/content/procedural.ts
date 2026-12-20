@@ -1,3 +1,4 @@
+import { favelaSheets } from './favela';
 import type { TextureCatalog } from './catalog';
 import { rgb } from '../core/math';
 import { makeRng } from '../core/rng';
@@ -1125,15 +1126,19 @@ export const textures: TextureCatalog = {
 };
 
 // Keep each PNG independently addressable even when running without browser assets.
-const favelaFallbacks: Record<string, string> = {
-  brick: 'brick_red', window_lit: 'brick_red', meter: 'brick_red',
-  plaster: 'concrete', door: 'metal_shutter', window: 'concrete',
-  concrete: 'concrete', ochre: 'concrete', tin: 'metal_shutter', riser: 'concrete',
-  cement: 'sidewalk', wet: 'wet_asphalt', drain: 'asphalt', patio: 'floor_tile',
-  sky: 'sky_night',
-};
-for (const [suffix, fallback] of Object.entries(favelaFallbacks)) {
+function registerFavela(suffix: string, fallback: string) {
   const name = 'favela_' + suffix;
   const base = textures[fallback];
   textures[name] = { category: base.category, create: () => ({ ...base.create(), name }) };
 }
+const variants: Record<string, string> = {
+  door: 'metal_shutter', tin: 'metal_shutter', wet: 'wet_asphalt', patio: 'floor_tile',
+  ceiling_lamp: 'ceiling_light_panel',
+};
+for (const rows of Object.values(favelaSheets)) {
+  for (const [fallback, ...tiles] of rows) {
+    for (const tile of tiles) registerFavela(tile, variants[tile] ?? fallback);
+  }
+}
+registerFavela('sky', 'sky_night');
+registerFavela('riser', 'concrete');

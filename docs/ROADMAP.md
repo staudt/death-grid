@@ -20,13 +20,15 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
-| Favela building kit | Done | 15 materials including the hillside sky, editor sky selection and Favela Steps sample |
+| Favela building kit | Done | 51 textures, 16 props, three sliding door presets and two walkable examples |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
 | A Art pipeline & polish | In progress | Matching SMG recoil from the hip and down sights, lower hip position, clear iron sights and inspection playable. Pickup, scenery and SMG sheets complete. Faster close-range shocks, faster tracking minigun bursts and four-way enemy sprites playable. Enemy infighting, charged kicks and stronger sprint and jump kicks playable. Compact bitmap HUD with four visible injury stages playable. Automatic reloads, last-magazine warnings and crowd collision playable. Slot 1 machete supports the three-swing combo, charged chops, sprint attacks and jump attacks. Electrician volleys, Sprinter follow-up attacks, Bruiser hip fire, kick recovery, seated knockdowns and distinct death poses playable in preview. Shotgun iron sights and raised reload, inspection for the shotgun and six-shot .38, default .38, stronger headshot blood spray and cumulative leg knockdowns playable |
 
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Favela interiors.** Open [Favela Courtyard](http://localhost:5173/tools/editor.html?level=courtyard) or play `/?level=courtyard`. Start in the living room, turn right for the kitchen and bath or turn around for the lane. Press F at the doors. The bedroom and market face the house. The garage is at the east end. The [brush guide](../assets/favela/README.md) lists room combinations and prop names.
 
 **Favela building kit.** Open [Favela Steps](http://localhost:5173/tools/editor.html?level=favela) or play `/?level=favela`. Search the Catalog for `favela_`. Selecting a sky changes the entire level. The sample is a walkable material study without enemies or an exit. See the [brush guide](../assets/favela/README.md) for combinations and regeneration.
 

@@ -191,7 +191,7 @@ Recoil: because alignment cancels baked position shifts, treat the fire frames a
 
 ### (d) Props and pickups
 
-Run `npm run sprites -- props`. The [manifest](../tools/sprites/manifests/props.json) combines two four-column grids on magenta. The extractor scales the second sheet to match the first sheet's cell width. The editor and game load the same atlas. Check all frames in `/tools/art-preview.html`.
+Run `npm run sprites -- props`. The [manifest](../tools/sprites/manifests/props.json) combines four grids on magenta. Each has four columns. The extractor scales appended grids to the cell width of the first sheet. The manifest fixes the original key color so new rows preserve existing frames. The editor and game load the same atlas. Check all frames in `/tools/art-preview.html`.
 
 | Sheet | Row | Left to right |
 |---|---|---|
@@ -200,6 +200,10 @@ Run `npm run sprites -- props`. The [manifest](../tools/sprites/manifests/props.
 | props.png | 3 | Four burning barrel frames at 10 fps |
 | pickups.png | 1 | Medkit, shells, 9mm box, vest |
 | pickups.png | 2 | Red, blue and yellow keycards, unused cartridges |
+| favela.png | 1 | Water tank, plant, bottles, chair |
+| favela.png | 2 | Gas cylinder, TV, table, sacks |
+| furniture.png | 1 | Sofa, bed, wardrobe, nightstand |
+| furniture.png | 2 | Washer, basket, armchair, pedestal fan |
 
 Anchor the lamp at its base and the body at its center. The first burning barrel frame sets the scale for all four so the flame can change height without moving the drum.
 

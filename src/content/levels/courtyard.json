@@ -1,0 +1,122 @@
+{
+  "version": 2,
+  "name": "Favela Courtyard",
+  "mode": "explore",
+  "objective": "Explore the home, market and workshop",
+  "rows": [
+    "AABACGGHIGJKJPPQRP",
+    "DaaaaGcccJeeJPfffP",
+    "EabaaGcdcJeeLPfffP",
+    "FaaaaccccheeJPfffP",
+    "DaaaaGcccJeeJPfffP",
+    "DDaDDGGGGJJJJPfffP",
+    "SSaTSSUUUSSTSVWfXV",
+    "Y................Y",
+    "Y................Y",
+    "Y................Y",
+    "VWhVYVVgVXVSUTSSSY",
+    "AhhhAMMgMMYiii.t.Y",
+    "AhhhAMgggNY......Y",
+    "AhhhAOguggg......Y",
+    "AhhhAMgggNY......Y",
+    "AACAAOMMOOYYYYYYYY"
+  ],
+  "brushes": {
+    "A": { "side": "favela_cream", "floorZ": 1 },
+    "B": { "side": "favela_curtains", "floorZ": 1 },
+    "C": { "side": "favela_pictures", "floorZ": 1 },
+    "D": { "side": "favela_turquoise", "floorZ": 1 },
+    "E": { "side": "favela_books", "floorZ": 1 },
+    "F": { "side": "favela_fan", "floorZ": 1 },
+    "G": { "side": "favela_kitchen", "floorZ": 1 },
+    "H": { "side": "favela_sink", "floorZ": 1 },
+    "I": { "side": "favela_stove", "floorZ": 1 },
+    "J": { "side": "favela_bath", "floorZ": 1 },
+    "K": { "side": "favela_basin", "floorZ": 1 },
+    "L": { "side": "favela_shower", "floorZ": 1 },
+    "M": { "side": "favela_groceries", "floorZ": 1 },
+    "N": { "side": "favela_cooler", "floorZ": 1 },
+    "O": { "side": "favela_crates", "floorZ": 1 },
+    "P": { "side": "favela_block", "floorZ": 1 },
+    "Q": { "side": "favela_tools", "floorZ": 1 },
+    "R": { "side": "favela_breakers", "floorZ": 1 },
+    "S": { "side": "favela_coral", "floorZ": 1 },
+    "T": { "side": "favela_flowers", "floorZ": 1 },
+    "U": { "side": "favela_laundry", "floorZ": 1 },
+    "V": { "side": "favela_blue", "floorZ": 1 },
+    "W": { "side": "favela_lamp", "floorZ": 1 },
+    "X": { "side": "favela_ac", "floorZ": 1 },
+    "Y": { "side": "favela_brick", "floorZ": 1 },
+    "a": { "floor": "favela_boards", "ceil": "favela_ceiling" },
+    "b": { "floor": "favela_boards", "ceil": "favela_ceiling_lamp" },
+    "c": { "floor": "favela_star_tile", "ceil": "favela_ceiling" },
+    "d": { "floor": "favela_star_tile", "ceil": "favela_ceiling_lamp" },
+    "e": { "floor": "favela_mosaic", "ceil": "favela_ceiling" },
+    "f": { "floor": "favela_red_cement", "ceil": "favela_rafters" },
+    "g": { "floor": "favela_terrazzo", "ceil": "favela_ceiling" },
+    "h": { "floor": "favela_ceramic", "ceil": "favela_ceiling" },
+    "i": { "floor": "favela_patio", "ceil": null },
+    ".": { "floor": "favela_cement", "ceil": null },
+    "t": { "floor": "favela_cement", "side": "favela_concrete", "floorZ": 0.75 },
+    "u": { "floor": "favela_terrazzo", "ceil": "favela_ceiling_lamp" }
+  },
+  "edgeBrushes": {
+    "wood": {
+      "tex": "favela_wood_door",
+      "door": {}
+    },
+    "garage": {
+      "tex": "favela_gate",
+      "door": {}
+    },
+    "shop": {
+      "tex": "favela_shutter",
+      "door": {}
+    }
+  },
+  "edges": [
+    { "x": 2, "y": 10, "side": "n", "brush": "wood" },
+    { "x": 2, "y": 7, "side": "n", "brush": "wood" },
+    { "x": 15, "y": 7, "side": "n", "brush": "garage" },
+    { "x": 7, "y": 10, "side": "n", "brush": "shop" }
+  ],
+  "defaultFloor": "favela_cement",
+  "defaultCeil": null,
+  "sky": "favela_sky",
+  "ambient": [
+    0.48,
+    0.53,
+    0.68
+  ],
+  "fog": { "color": [ 16, 18, 38 ], "far": 30 },
+  "lights": [
+    { "x": 2.5, "y": 2.5, "color": [ 1, 0.72, 0.4 ], "radius": 4, "intensity": 0.72 },
+    { "x": 7.5, "y": 2.5, "color": [ 1, 0.72, 0.4 ], "radius": 4, "intensity": 0.72 },
+    { "x": 10.5, "y": 2.5, "color": [ 0.42, 0.73, 1 ], "radius": 4, "intensity": 0.72 },
+    { "x": 14.5, "y": 3.5, "color": [ 1, 0.72, 0.4 ], "radius": 4, "intensity": 0.72 },
+    { "x": 14.5, "y": 7.2, "color": [ 1, 0.72, 0.4 ], "radius": 4, "intensity": 0.72 },
+    { "x": 1.5, "y": 9.8, "color": [ 1, 0.72, 0.4 ], "radius": 4, "intensity": 0.72 },
+    { "x": 8.5, "y": 9.8, "color": [ 0.42, 0.73, 1 ], "radius": 4, "intensity": 0.72 },
+    { "x": 7.5, "y": 13.5, "color": [ 0.42, 0.73, 1 ], "radius": 4, "intensity": 0.72 },
+    { "x": 12.1, "y": 11.8, "color": [ 1, 0.72, 0.4 ], "radius": 4, "intensity": 0.72 }
+  ],
+  "entities": [
+    { "type": "player_start", "x": 2.65, "y": 4.7, "angle": -1.57 },
+    { "type": "prop", "name": "favela_plant", "x": 1.38, "y": 1.4 },
+    { "type": "prop", "name": "favela_tv", "x": 3.77, "y": 1.45 },
+    { "type": "prop", "name": "favela_cylinder", "x": 8.7, "y": 1.4 },
+    { "type": "prop", "name": "favela_sacks", "x": 16.45, "y": 2.4 },
+    { "type": "prop", "name": "favela_bottles", "x": 6.4, "y": 14.5 },
+    { "type": "prop", "name": "favela_table", "x": 13.5, "y": 12.5 },
+    { "type": "prop", "name": "favela_chair", "x": 13.1, "y": 12.97 },
+    { "type": "prop", "name": "favela_sofa", "x": 2.15, "y": 1.92 },
+    { "type": "prop", "name": "favela_bed", "x": 2.53, "y": 14.46 },
+    { "type": "prop", "name": "favela_wardrobe", "x": 1.4, "y": 13.4 },
+    { "type": "prop", "name": "favela_nightstand", "x": 3.33, "y": 14.48 },
+    { "type": "prop", "name": "favela_washer", "x": 11.45, "y": 11.4 },
+    { "type": "prop", "name": "favela_basket", "x": 11.95, "y": 11.45 },
+    { "type": "prop", "name": "favela_armchair", "x": 4.21, "y": 2.37 },
+    { "type": "prop", "name": "favela_pedestal_fan", "x": 3.64, "y": 12.5 },
+    { "type": "prop", "name": "favela_tank", "x": 15.5, "y": 11.5 }
+  ]
+}

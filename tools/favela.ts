@@ -1,3 +1,4 @@
+import { favelaSheets } from '../src/content/favela';
 import sharp, { type Sharp } from 'sharp';
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -16,19 +17,18 @@ async function sheet(file: string, columns: number, tiles: string[]) {
   for (const [i, name] of tiles.entries()) {
     const left = i % columns * size;
     const top = Math.floor(i / columns) * size;
+    // Crop to five complete repeats of the star motif along each axis.
+    const span = name === 'star_tile' ? 391 : size - 4;
     const tile = sharp('assets/favela/' + file + '.png')
-      .extract({ left: left + 2, top: top + 2, width: size - 4, height: size - 4 })
+      .extract({ left: left + 2, top: top + 2, width: span, height: span })
       .resize(128, 128).sharpen();
     await save(name, tile);
   }
 }
 
-await sheet('walls', 3, [
-  'brick', 'window_lit', 'meter',
-  'plaster', 'door', 'window',
-  'concrete', 'ochre', 'tin',
-]);
-await sheet('floors', 2, ['cement', 'wet', 'drain', 'patio']);
+for (const [file, rows] of Object.entries(favelaSheets)) {
+  await sheet(file, rows.length, rows.flatMap(row => row.slice(1)));
+}
 
 // Quarter-height risers sample successive bands of the same wall texture.
 const riser = await sharp(out + 'favela_concrete.png').removeAlpha().raw().toBuffer();

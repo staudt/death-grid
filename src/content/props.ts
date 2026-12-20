@@ -151,6 +151,22 @@ const SPECS: Spec[] = [
   { name: 'keycard_yellow', h: 24, solid: false, radius: 0.2, fullbright: true },
   { name: 'trash_bags', h: 34, solid: true, radius: 0.3 },
   { name: 'dead_body', h: 16, solid: false, radius: 0.3 },
+  { name: 'favela_tank', h: 49, solid: true, radius: 0.52 },
+  { name: 'favela_plant', h: 44, solid: true, radius: 0.15 },
+  { name: 'favela_bottles', h: 29, solid: true, radius: 0.19 },
+  { name: 'favela_chair', h: 35, solid: true, radius: 0.2 },
+  { name: 'favela_cylinder', h: 24, solid: true, radius: 0.13 },
+  { name: 'favela_tv', h: 43, solid: true, radius: 0.24 },
+  { name: 'favela_table', h: 32, solid: true, radius: 0.24 },
+  { name: 'favela_sacks', h: 31, solid: true, radius: 0.25 },
+  { name: 'favela_sofa', h: 41, solid: true, radius: 0.4 },
+  { name: 'favela_bed', h: 47, solid: true, radius: 0.52 },
+  { name: 'favela_wardrobe', h: 76, solid: true, radius: 0.36 },
+  { name: 'favela_nightstand', h: 37, solid: true, radius: 0.17, light: { r: 1, g: 0.59, b: 0.21, radius: 3 } },
+  { name: 'favela_washer', h: 40, solid: true, radius: 0.22 },
+  { name: 'favela_basket', h: 24, solid: true, radius: 0.17 },
+  { name: 'favela_armchair', h: 37, solid: true, radius: 0.28 },
+  { name: 'favela_pedestal_fan', h: 55, solid: true, radius: 0.14 },
 ];
 
 const round2 = (v: number) => Math.round(v * 100) / 100;

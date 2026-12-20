@@ -1,13 +1,14 @@
 {
   "source": "assets/sheets/props.png",
-  "appendSheet": "assets/sheets/pickups.png",
+  "appendSheet": ["assets/sheets/pickups.png", "assets/sheets/favela.png", "assets/sheets/furniture.png"],
   "name": "props",
   "mode": "grid",
   "anchor": "feet",
   "directions": 1,
   "scale": 0.36,
+  "keyColor": [250, 2, 250],
   "key": {"opaqueBelow":0.08,"transparentAbove":0.52,"hueTolerance":45},
-  "grid": {"cols":4,"rows":5,"inset":1,"minComponentArea":18},
+  "grid": {"cols":4,"rows":9,"inset":1,"minComponentArea":18},
   "cellAdjustments": {
     "1,0": {"columns":[362,700]},
     "2,0": {"columns":[700,1086]},
@@ -90,6 +91,22 @@
       "cells": [[[2,4]]],
       "fps": 1,
       "loop": false
-    }
+    },
+    "favela_tank": { "cells": [[[0,5]]], "fps": 1, "loop": false },
+    "favela_plant": { "cells": [[[1,5]]], "fps": 1, "loop": false },
+    "favela_bottles": { "cells": [[[2,5]]], "fps": 1, "loop": false },
+    "favela_chair": { "cells": [[[3,5]]], "fps": 1, "loop": false },
+    "favela_cylinder": { "cells": [[[0,6]]], "fps": 1, "loop": false },
+    "favela_tv": { "cells": [[[1,6]]], "fps": 1, "loop": false },
+    "favela_table": { "cells": [[[2,6]]], "fps": 1, "loop": false },
+    "favela_sacks": { "cells": [[[3,6]]], "fps": 1, "loop": false },
+    "favela_sofa": { "cells": [[[0,7]]], "fps": 1, "loop": false },
+    "favela_bed": { "cells": [[[1,7]]], "fps": 1, "loop": false },
+    "favela_wardrobe": { "cells": [[[2,7]]], "fps": 1, "loop": false },
+    "favela_nightstand": { "cells": [[[3,7]]], "fps": 1, "loop": false },
+    "favela_washer": { "cells": [[[0,8]]], "fps": 1, "loop": false },
+    "favela_basket": { "cells": [[[1,8]]], "fps": 1, "loop": false },
+    "favela_armchair": { "cells": [[[2,8]]], "fps": 1, "loop": false },
+    "favela_pedestal_fan": { "cells": [[[3,8]]], "fps": 1, "loop": false }
   }
 }

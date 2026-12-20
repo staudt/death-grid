@@ -1,4 +1,30 @@
-# Favela Steps
+# Favela building kit
+
+[Edit Favela Courtyard](http://localhost:5173/tools/editor.html?level=courtyard) or [walk through the rooms](http://localhost:5173/?level=courtyard). Both samples are open-ended Explore maps without enemies or exits.
+
+![Living room with a shuttered window, plant and seating](interior.png)
+
+## Furnish a room
+
+Filter **Catalog** by **favela_**. Select a wall brush and assign **side**. For walkable cells select **floor** and **ceil** on the same brush. Use **Cover** for an open cell and keep one unit of headroom. Choose **Objects** for freestanding props. All names below omit the `favela_` prefix.
+
+| Space | Walls | Floor | Props |
+| --- | --- | --- | --- |
+| Living room | cream, curtains, pictures, turquoise, books, fan | boards | sofa, plant, armchair, tv |
+| Bedroom | cream, pictures | ceramic | bed, wardrobe, nightstand, pedestal_fan |
+| Kitchen | kitchen, sink, stove | star_tile | cylinder |
+| Bathroom | bath, basin, shower | mosaic | basket |
+| Market | groceries, cooler, crates | terrazzo | bottles |
+| Garage | block, tools, breakers | red_cement | sacks |
+| Yard | coral, flowers, laundry, blue, lamp, ac | patio, cement | chair, table, tank, washer |
+
+Use **ceiling** as a plain plaster ceiling. Place **ceiling_lamp** over a point light or use **rafters** for a sheet-metal roof. The nightstand adds warm light automatically. Wall details and appliances painted into textures are decorative. Freestanding props face the camera and block movement. Leave space around furniture and keep doorways clear.
+
+![Courtyard lane at night](lane.png)
+
+In **Edge** mode choose **Favela wood door**, **Favela shop shutter** or **Favela garage gate**. Draw across the border between two walkable cells. All three slide sideways when you press **F** in play. A solid cell uses the same side texture in all directions. Use two adjacent wall cells for different finishes in neighboring rooms.
+
+## Favela Steps
 
 [Open the sample in the editor](http://localhost:5173/tools/editor.html?level=favela) or [walk the alley](http://localhost:5173/?level=favela). The sample is an Explore sandbox. Duplicate it under a new level name before building.
 
@@ -20,4 +46,4 @@ Open **Catalog**, filter by **favela_**, and choose the brush and surface before
 
 ## Rebuild
 
-Run `npx tsx tools/favela.ts` from the repository root. The extractor reads the 1254 px square source sheets (three columns of walls and two of floors) and the 3:1 sky. It writes 128 px square tiles and a wrapping 2048 by 512 panorama to `public/textures/` and updates the manifest. The browser loads the PNGs. Offline procedural snapshots use fallback materials.
+Run `npm run sprites -- props` for the two prop sheets in `assets/sheets/`. Run `npx tsx tools/favela.ts` from the repository root. The extractor reads the 1254 px square source sheets (three columns except for the original two-column floors sheet) and the 3:1 sky. It writes 128 px square tiles and a wrapping 2048 by 512 panorama to `public/textures/` and updates the manifest. The browser loads the PNGs. Offline procedural snapshots use fallback materials.

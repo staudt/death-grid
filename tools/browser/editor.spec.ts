@@ -170,7 +170,8 @@ test('the favela catalog applies a sky to the level without repainting a brush',
   await page.goto('/tools/editor.html?level=testbed');
   await page.getByText('Catalog', { exact: true }).click();
   await page.getByLabel('Filter catalog').fill('favela_');
-  await expect(page.locator('#results img')).toHaveCount(15);
+  await expect(page.locator('#results img')).toHaveCount(51);
+  await expect(page.locator('#objectType option[value^="prop:favela_"]')).toHaveCount(16);
   await page.getByText('favela_sky', { exact: true }).click();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export JSON' }).click();

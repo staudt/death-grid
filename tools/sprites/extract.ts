@@ -495,8 +495,9 @@ async function runManifest(path: string): Promise<void> {
   const m = JSON.parse(readFileSync(path, 'utf8')) as Manifest;
   console.log(`\n== ${m.name} (${m.mode}, ${m.anchor}) from ${m.source}`);
   let src = await loadRGBA(resolve(ROOT, m.source));
-  if (m.appendSheet) {
-    const sheet = await loadRGBA(resolve(ROOT, m.appendSheet));
+  const sheets = typeof m.appendSheet === 'string' ? [m.appendSheet] : m.appendSheet ?? [];
+  for (const file of sheets) {
+    const sheet = await loadRGBA(resolve(ROOT, file));
     // Match the main grid's cell width before stacking additional rows.
     const extra = scaleNearest(sheet, src.width / sheet.width);
     const joined = createImage(src.width, src.height + extra.height);
@@ -504,7 +505,7 @@ async function runManifest(path: string): Promise<void> {
     joined.data.set(extra.data, src.data.length);
     src = joined;
   }
-  const bg = estimateBackground(src);
+  const bg = m.keyColor ?? estimateBackground(src);
   console.log(`  source ${src.width}x${src.height}, bg estimate rgb(${bg.join(',')})`);
   const keyed = m.sourceAlpha ? src : chromaKeyImage(src, bg, m.key);
   if (m.sourceAlpha) {

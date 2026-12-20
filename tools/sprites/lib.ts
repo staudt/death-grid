@@ -855,10 +855,12 @@ export interface Manifest {
   scale?: number;
   /** Chroma-key overrides. */
   key?: Partial<KeyOptions>;
+  /** Fix the key color when appended rows change the corner samples. */
+  keyColor?: RGB;
   /** Use the sheet's own transparency instead of chroma keying. */
   sourceAlpha?: boolean;
   /** Extra rows from a grid with the same column count and cell proportions. */
-  appendSheet?: string;
+  appendSheet?: string | string[];
   grid?: {
     cols: number;
     rows: number;

@@ -1,3 +1,4 @@
+import type { Input } from '../input/input';
 import { macheteHit } from './macheteHit';
 import type { GameContext } from './types';
 import type { WeaponDef } from './weapons';
@@ -75,28 +76,53 @@ export class Machete {
   blocking = false;
   private step = 0;
   private time = -1;
-  private queued = false;
+  private held = 0;
+  private power = 0;
+  private jumping = false;
+  private running = false;
+  private queued: number | undefined;
   private recoveryTime = Infinity;
 
+  get charge() { return this.swinging ? 0 : Math.max(0, Math.min(1, (this.held - 0.15) / 0.85)); }
   get swinging() { return this.time >= 0; }
 
   reset() {
-    this.blocking = this.queued = false;
+    this.blocking = false;
+    this.queued = undefined;
+    this.held = this.power = 0;
     this.time = -1;
     this.step = 0;
     this.recoveryTime = Infinity;
   }
 
-  update(ctx: GameContext, def: WeaponDef, dt: number, press: boolean, guard: boolean, pitchScale = 1) {
+  private start(ctx: GameContext, def: WeaponDef, power: number, elapsed = 0) {
+    this.power = power;
+    this.jumping = !ctx.player.grounded;
+    this.running = ctx.player.sprinting;
+    if (power > 0) {
+      this.step = 2;
+      // Release directly from the raised chop, past its usual swing sound.
+      elapsed += 3 * FRAME;
+      ctx.sfx.play(def.sfx.fire, { pitch: 0.88 - 0.18 * power });
+    }
+    this.time = elapsed;
+  }
+
+  update(ctx: GameContext, def: WeaponDef, dt: number, input: Input, pitchScale = 1) {
+    const guard = input.isDown('aim') && !ctx.player.sprinting;
+    if (guard) this.queued = undefined;
+    else if (input.released('fire') && (this.held > 0 || input.pressed('fire'))) this.queued = this.charge;
+    if (guard || !input.isDown('fire')) this.held = 0;
+    else if (input.pressed('fire') || this.held > 0) this.held += dt;
+
     if (!this.swinging) {
       this.recoveryTime += dt;
       this.blocking = guard;
-      if (guard || !press) return;
+      if (this.queued === undefined) return;
       if (this.recoveryTime >= CHAIN_WINDOW) this.step = 0;
-      this.time = 0;
-      this.queued = false;
-    } else if (press) this.queued = true;
-    if (guard) this.queued = false;
+      this.start(ctx, def, this.queued);
+      this.queued = undefined;
+    }
 
     const swing = swings[this.step];
     const before = this.time / FRAME;
@@ -106,14 +132,22 @@ export class Machete {
       ctx.sfx.play(def.sfx.fire, { pitch: swing.pitch });
     }
     if (before < swing.contact && after >= swing.contact) {
-      macheteHit(ctx, swing.anim, def.damage, def.range, def.force, pitchScale);
+      // Keep a jump attack through landing and a running cut through a collision.
+      const jump = this.jumping || !ctx.player.grounded;
+      const run = this.running || ctx.player.sprinting;
+      const bonus = Math.max(jump ? 8 : 0, Math.round(34 * this.power));
+      const chance = Math.max(jump ? 0.95 : run ? 0.75 : 0.35, 0.35 + 0.65 * this.power);
+      macheteHit(ctx, swing.anim, def.damage + bonus, def.range, def.force, pitchScale, chance);
     }
     if (after >= swing.keys.length - 1) {
       // Advance directly to the next wind-up without flashing the idle pose.
       this.recoveryTime = this.time - (swing.keys.length - 1) * FRAME;
-      this.time = !guard && this.queued ? this.recoveryTime : -1;
-      this.queued = false;
+      this.time = -1;
       this.step = (this.step + 1) % swings.length;
+      if (this.queued !== undefined) {
+        this.start(ctx, def, this.queued, this.recoveryTime);
+        this.queued = undefined;
+      }
       this.blocking = guard;
     }
   }
@@ -122,6 +156,11 @@ export class Machete {
     if (this.blocking) return { anim: 'guard', scale: 1, progress: 0, roll: 0, x: 0.10, y: 0.61 };
     const swing = swings[this.step];
     if (this.swinging) return poseAt(swing.anim, swing.keys, this.time / FRAME);
+    if (this.charge > 0) {
+      const pose = poseAt('chop', swings[2].keys, 3);
+      pose.y += 0.22 * Math.max(0, 1 - this.charge * 5);
+      return pose;
+    }
     if (this.step === 0) return poseAt('idle', recovery, Math.min(recovery.length - 1, this.recoveryTime / FRAME));
 
     // If the next click never comes, withdraw at the edge before lifting to idle.

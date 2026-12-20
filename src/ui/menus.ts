@@ -28,7 +28,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', parent?: HT
 const CONTROLS: [string[], string][] = [
   [['W', 'A', 'S', 'D'], 'Move'],
   [['Mouse'], 'Look'],
-  [['LMB'], 'Fire / Machete (click per swing)'],
+  [['LMB'], 'Fire / Machete (hold to charge)'],
   [['RMB'], 'Aim / Block melee (hold with machete)'],
   [['R'], 'Reload'],
   [['I'], 'Inspect shotgun or .38'],

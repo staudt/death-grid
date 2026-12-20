@@ -16,6 +16,7 @@ export interface HitInfo {
   z: number;
   /** True for individual pellets from a shotgun blast. */
   shotgunPellet?: boolean;
+  macheteDropChance?: number;
   /** Knockback impulse along (dirX, dirY). */
   force: number;
   dirX: number;

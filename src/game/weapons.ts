@@ -617,6 +617,7 @@ export class Weapons {
   private atlasCache = new Map<string, LoadedAtlas>();
 
   private readonly machete = new Machete();
+  get bladeCharge() { return this.machete.charge; }
   get blocking() { return this.machete.blocking; }
   get swinging() { return this.machete.swinging; }
 
@@ -813,8 +814,8 @@ export class Weapons {
     if (c.def.id === 'machete') {
       this.aimK = 0;
       this.inspectTime = -1;
-      if (!ready) this.machete.reset();
-      else this.machete.update(this.ctx, c.def, dt, input.pressed('fire'), input.isDown('aim'), this.vH / this.vF);
+      if (blocked || this.sw) this.machete.reset();
+      else this.machete.update(this.ctx, c.def, dt, input, this.vH / this.vF);
       return;
     }
 
@@ -1021,7 +1022,7 @@ export class Weapons {
     const scale = H * def.view.scale;
     const s = scale; // 1 source px in screen px: offsets below are authored in source px
     const aim = this.aimK;
-    this.sprintK = damp(this.sprintK, player.sprinting && !this.sw ? 1 : 0, 9, dt);
+    this.sprintK = damp(this.sprintK, player.sprinting && !this.sw && !(blade && (this.swinging || this.bladeCharge)) ? 1 : 0, 9, dt);
     const sk = this.sprintK;
 
     // ADS: the side-view gun drops out of frame while a rear "down the sight" view rises in.

@@ -101,7 +101,7 @@ export class Player {
     this.pushY *= scale;
   }
 
-  update(dt: number, input: Input, map: GameMap, speedMul = 1) {
+  update(dt: number, input: Input, map: GameMap, speedMul = 1, chargingBlade = false) {
     this.recovery = Math.max(0, this.recovery - dt);
     this.prevX = this.x;
     this.prevY = this.y;
@@ -121,8 +121,9 @@ export class Player {
     if (input.isDown('left')) st -= 1;
     if (this.recovering) fw = st = 0;
     const len = Math.hypot(fw, st);
-    this.sprinting = input.isDown('sprint') && fw > 0 && !this.crouching && !this.kneeUp;
-    const maxSpeed = this.kneeUp ? WALK * 0.3 : (this.crouching ? CROUCH : this.sprinting ? SPRINT : WALK) * speedMul;
+    const charging = this.kneeUp || chargingBlade;
+    this.sprinting = input.isDown('sprint') && fw > 0 && !this.crouching && !charging;
+    const maxSpeed = charging ? WALK * 0.3 : (this.crouching ? CROUCH : this.sprinting ? SPRINT : WALK) * speedMul;
 
     const ca = Math.cos(this.angle);
     const sa = Math.sin(this.angle);
@@ -146,7 +147,7 @@ export class Player {
     }
 
     // Cut sprint momentum immediately, without weakening external knockback.
-    if (this.kneeUp) {
+    if (charging) {
       const speed = Math.hypot(this.vx, this.vy);
       if (speed > maxSpeed) {
         this.vx *= maxSpeed / speed;

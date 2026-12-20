@@ -68,6 +68,7 @@ Open `/?level=testbed` to explore without waves. The sliding door sits beside th
 | Move | WASD |
 | Look | Mouse |
 | Fire or swing machete (one click per swing) | LMB |
+| Charged machete chop | Hold LMB for one second, then release |
 | Aim or block frontal melee with machete | Hold RMB |
 | Reload | R |
 | Inspect .38, shotgun or SMG | I |
@@ -82,6 +83,8 @@ Open `/?level=testbed` to explore without waves. The sliding door sits beside th
 | Draw .38 revolver | 2 (starting weapon, six rounds, unlimited reserve) |
 | Draw machete | 1 (available from the start) |
 | Pause | Esc |
+
+Hold the machete overhead to charge a chop from 46 to 80 damage. The gold meter fills in one second. Movement slows while charging. Sprinting swings deal the usual 46 damage with a higher chance of knocking enemies down. Jump attacks deal 54 damage and almost always drop lighter enemies.
 
 The machete sweeps left, sweeps back to the right, then finishes with an overhead chop. Click once per swing. Click again during the swing to queue the next cut or within 0.32 seconds after it ends to continue. A longer pause resets the sequence to the left sweep. Hold RMB with the machete drawn to block melee attacks from the front.
 

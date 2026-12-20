@@ -1098,6 +1098,56 @@ describe('Zombie FSM', () => {
   });
 });
 
+describe('machete attacks', () => {
+  it.each([
+    ['standing', 0.5, 46, 'pain'],
+    ['sprint', 0.5, 46, 'knockdown'],
+    ['sprint', 0.8, 46, 'pain'],
+    ['jump', 0.8, 54, 'knockdown'],
+    ['jump', 0.98, 54, 'pain'],
+    ['jump vs Bruiser', 0, 54, 'pain'],
+    ['charged', 0.99, 80, 'knockdown'],
+  ] as const)('%s attack with roll %f', (attack, roll, damage, reaction) => {
+    const { ctx, raw } = mockCtx(['#####'], 2.25, 1.5);
+    raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
+    Object.assign(raw, { shake: vi.fn(), hud: { hitMarker: vi.fn() } });
+    const heavy = attack === 'jump vs Bruiser';
+    const mgr = new ZombieManager(ctx, {
+      kind: heavy ? 'brute' : 'walker', electric: attack === 'charged',
+      motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet },
+    });
+    const target = mgr.spawn(3.4, 1.5);
+    target.state = 'chase';
+    vi.spyOn(raw.rng, 'next').mockReturnValue(roll);
+    const gun = new Weapons(ctx);
+    let down = false;
+    const tick = (press = '', release = '') => gun.update(1 / 60, {
+      pressed: (key: string) => key === press,
+      released: (key: string) => key === release,
+      isDown: (key: string) => key === 'fire' && down,
+    } as unknown as Input);
+    tick('slot1');
+    for (let i = 0; i < 60; i++) tick();
+    if (attack === 'charged') {
+      down = true;
+      tick('fire');
+      for (let i = 0; i < 70; i++) tick();
+      expect(gun.bladeCharge).toBe(1);
+      expect(target.hp).toBe(target.maxHp);
+      down = false;
+      tick('', 'fire');
+    } else {
+      raw.player.sprinting = attack === 'sprint';
+      if (attack.startsWith('jump')) raw.player.z = 0.25;
+      tick('fire', 'fire');
+      raw.player.z = 0; // Landing before contact keeps the jump bonus.
+    }
+    for (let i = 0; i < 30; i++) tick();
+    expect(target.maxHp - target.hp).toBe(damage);
+    expect(target.state).toBe(reaction);
+  });
+});
+
 describe('player kick', () => {
   it.each([
     ['walker', 0.5, 33, 'knockdown'],

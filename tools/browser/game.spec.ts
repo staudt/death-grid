@@ -45,13 +45,13 @@ test('slot 1 starts with a machete that swings and blocks without an ammo count'
   const drawn = await page.evaluate(() => window.game.time);
   await page.waitForFunction(t => window.game.time >= t + 0.3, drawn);
   await page.mouse.down();
-  await page.waitForFunction(() => window.game.weapons.swinging);
-  // Holding through recovery must not start a second attack.
-  await page.waitForFunction(() => !window.game.weapons.swinging);
-  const finished = await page.evaluate(() => window.game.time);
-  await page.waitForFunction(t => window.game.time >= t + 0.12, finished);
+  const meter = page.locator('.dg-melee-meter');
+  await expect(meter).toHaveClass(/full/);
   expect(await page.evaluate(() => window.game.weapons.swinging)).toBe(false);
   await page.mouse.up();
+  await page.waitForFunction(() => window.game.weapons.swinging);
+  await expect(meter).toBeHidden();
+  await page.waitForFunction(() => !window.game.weapons.swinging);
   await page.mouse.click(480, 270);
   await page.waitForFunction(() => window.game.weapons.swinging);
   await page.waitForFunction(() => !window.game.weapons.swinging);
@@ -123,10 +123,12 @@ test('close electrical contact drains health without pushing the player out of r
     const p = game.player;
     Object.assign(p, { x: 7.5, y: 6.5, angle: 0, armor: 0 });
     game.zombies.spawn(8.5, 6.5);
-    for (let i = 0; i < 90; i++) game.update(1 / 60);
+    const initial = p.health;
+    for (let i = 0; i < 90 && p.health === initial; i++) game.update(1 / 60);
+    if (p.health === initial) throw new Error('No initial shock');
     const hp = p.health;
-    // Five complete shock intervals, independent of the initial attack timing.
-    for (let i = 0; i < 42; i++) game.update(1 / 60);
+    // Sample between the fifth and sixth follow-up shocks (0.70 and 0.84 seconds).
+    for (let i = 0; i < 46; i++) game.update(1 / 60);
     const contact = p.health;
     const x = p.x;
     p.x -= 1;
@@ -161,7 +163,7 @@ test('holding E fills the meter and kicks only on release', async ({ page }) => 
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
   await page.keyboard.down('e');
-  const meter = page.locator('.dg-kick-meter');
+  const meter = page.locator('.dg-melee-meter');
   await expect(meter).toBeVisible();
   await page.mouse.down();
   await page.keyboard.down('Shift');

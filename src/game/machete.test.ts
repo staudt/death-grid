@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import sheet from '../../tools/sprites/manifests/machete.json';
+import type { Input } from '../input/input';
 import { Machete } from './machete';
 import { Player } from './player';
 import type { GameContext } from './types';
@@ -11,12 +12,33 @@ function setup() {
   const play = vi.fn();
   const ctx = { actors: [], player: new Player(), sfx: { play } } as unknown as GameContext;
   function tick(count: number, pressed = false, guard = false) {
-    for (let i = 0; i < count; i++) blade.update(ctx, def, 1 / 120, pressed && i === 0, guard);
+    for (let i = 0; i < count; i++) blade.update(ctx, def, 1 / 120, {
+      pressed: () => pressed && i === 0,
+      released: () => pressed && i === 0,
+      isDown: (key: string) => key === 'aim' && guard,
+    } as unknown as Input);
   }
-  return { blade, tick, play };
+  return { blade, tick, play, ctx, def };
 }
 
 describe('machete sequence', () => {
+  it('holds the raised chop until release and lets guard cancel it', () => {
+    const { blade, ctx, def, play } = setup();
+    const input = { pressed: () => true, released: () => false, isDown: (key: string) => key === 'fire' };
+    for (let i = 0; i < 60; i++) blade.update(ctx, def, 1 / 60, input as unknown as Input);
+    expect(blade.charge).toBe(1);
+    expect(blade.pose()).toMatchObject({ anim: 'chop', y: 129 / 400 });
+    expect(blade.swinging).toBe(false);
+    blade.update(ctx, def, 1 / 60, { ...input, isDown: () => true } as unknown as Input);
+    expect(blade.pose().anim).toBe('guard');
+    expect(blade.charge).toBe(0);
+    blade.update(ctx, def, 1 / 60, {
+      pressed: () => false, released: () => true, isDown: () => false,
+    } as unknown as Input);
+    expect(blade.swinging).toBe(false);
+    expect(play).not.toHaveBeenCalled();
+  });
+
   it('requires one click per attack and plays both sweeps before the chop', () => {
     const { blade, tick, play } = setup();
     const changes: string[] = [];

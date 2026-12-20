@@ -9,7 +9,7 @@ interface Contact {
   hit: HitInfo;
 }
 
-export function macheteHit(ctx: GameContext, attack: 'left' | 'right' | 'chop', damage: number, range: number, force: number, pitchScale = 1) {
+export function macheteHit(ctx: GameContext, attack: 'left' | 'right' | 'chop', damage: number, range: number, force: number, pitchScale = 1, macheteDropChance?: number) {
   const { player, map, actors, effects, sfx, hud } = ctx;
   const chop = attack === 'chop';
   const halfArc = chop ? Math.PI / 12 : Math.PI / 3;
@@ -48,7 +48,7 @@ export function macheteHit(ctx: GameContext, attack: 'left' | 'right' | 'chop', 
 
     contacts.push({
       actor, distance, x, y, z,
-      hit: { z: (z - feet) / actor.height, force, dirX, dirY },
+      hit: { z: (z - feet) / actor.height, force, dirX, dirY, macheteDropChance },
     });
   }
 

@@ -423,7 +423,9 @@ export class Zombie implements Actor {
       const closeTrip = !brute && !this.preview?.electric && distance <= LEG_DROP_RANGE;
       drop = closeTrip || this.legDamage >= (brute ? BRUTE_LEG_DROP_DAMAGE : LEG_DROP_DAMAGE);
     }
-    if (this.preview || attacker) {
+    if (hit.macheteDropChance !== undefined) {
+      drop ||= !brute && ctx.rng.next() < hit.macheteDropChance;
+    } else if (this.preview || attacker) {
       drop ||= brute
         ? this.shotgunHits >= BRUISER_DROP_PELLETS &&
           Math.hypot(ctx.player.x - this.x, ctx.player.y - this.y) <= BRUISER_DROP_RANGE

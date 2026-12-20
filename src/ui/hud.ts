@@ -18,7 +18,7 @@ export interface HudState {
   kills: number;
   reloading: boolean;
   lowAmmo: boolean;
-  kickCharge?: number;
+  meleeCharge?: number;
   player: { x: number; y: number; angle: number };
   enemies: { x: number; y: number }[]; // for the minimap
   interactHint?: string; // e.g. "[F] Open door"
@@ -49,7 +49,7 @@ interface DamageArc {
 export class Hud implements HudEvents {
   private readonly host: HTMLElement;
   private readonly reloadPrompt: HTMLElement;
-  private readonly kickMeter: HTMLElement;
+  private readonly meleeMeter: HTMLElement;
   private readonly crosshair: HTMLElement;
   private readonly hitMark: HTMLElement;
   private readonly vignette: HTMLElement;
@@ -106,7 +106,7 @@ export class Hud implements HudEvents {
 
     // crosshair
     this.crosshair = el('div', 'dg-ch', host);
-    this.kickMeter = el('div', 'dg-kick-meter', this.crosshair);
+    this.meleeMeter = el('div', 'dg-melee-meter', this.crosshair);
     this.reloadPrompt = el('div', 'dg-reload-prompt', this.crosshair, 'RELOAD');
     for (const d of ['t', 'b', 'l', 'r']) el('i', `dg-tick ${d}`, this.crosshair);
     el('i', 'dg-dot', this.crosshair);
@@ -264,10 +264,10 @@ export class Hud implements HudEvents {
   update(s: HudState, dt: number) {
     this.clock += dt;
 
-    const charge = s.kickCharge ?? 0;
-    this.toggle('charging', this.kickMeter, 'show', charge > 0);
-    this.toggle('charged', this.kickMeter, 'full', charge >= 1);
-    if (charge > 0) this.kickMeter.style.setProperty('--charge', String(charge));
+    const charge = s.meleeCharge ?? 0;
+    this.toggle('charging', this.meleeMeter, 'show', charge > 0);
+    this.toggle('charged', this.meleeMeter, 'full', charge >= 1);
+    if (charge > 0) this.meleeMeter.style.setProperty('--charge', String(charge));
     this.updateVitals(s);
     this.updateWeapons(s);
     this.updateAmmo(s);

@@ -335,7 +335,7 @@
   width: 0;
   height: 0;
 }
-.dg-kick-meter {
+.dg-melee-meter {
   display: none;
   position: absolute;
   top: max(7vh, calc(var(--spread) + var(--cl) + 10px));
@@ -345,17 +345,17 @@
   background: #171717;
   outline: 2px solid #080808;
 }
-.dg-kick-meter.show, .dg-kick-meter::before {
+.dg-melee-meter.show, .dg-melee-meter::before {
   display: block;
 }
-.dg-kick-meter::before {
+.dg-melee-meter::before {
   content: '';
   height: 100%;
   background: var(--gold);
   transform-origin: left;
   transform: scaleX(var(--charge));
 }
-.dg-kick-meter.full::before {
+.dg-melee-meter.full::before {
   background: var(--gold-hi);
   box-shadow: 0 0 6px var(--gold);
 }

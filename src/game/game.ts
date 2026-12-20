@@ -211,7 +211,7 @@ export class Game {
 
   private updateKick(dt: number) {
     const input = this.input;
-    if (this.player.recovering || this.weapons.blocking || this.weapons.swinging) {
+    if (this.player.recovering || this.weapons.blocking || this.weapons.swinging || this.weapons.bladeCharge > 0) {
       this.kickHeld = 0;
       return;
     }
@@ -241,7 +241,7 @@ export class Game {
 
     const kick = this.updateKick(dt);
     p.kneeUp = this.kickCharge > 0;
-    p.update(dt, this.input, this.map, this.weapons.aim > 0.5 ? 0.7 : 1);
+    p.update(dt, this.input, this.map, this.weapons.aim > 0.5 ? 0.7 : 1, this.weapons.bladeCharge > 0);
     if (this.input.pressed('use')) this.tryUse();
     if (kick !== undefined) this.zombies.kick(kick);
     this.map.updateDoors(dt, (door) => {
@@ -532,7 +532,7 @@ export class Game {
       kills: this.stats.kills,
       reloading: w.reloading,
       lowAmmo: w.lowAmmo,
-      kickCharge: this.kickCharge,
+      meleeCharge: Math.max(this.kickCharge, this.weapons.bladeCharge),
       player: { x: p.x, y: p.y, angle: p.angle },
       enemies: this.zombies.zombies.filter((z) => z.alive).map((z) => ({ x: z.x, y: z.y })),
       interactHint: door ? this.doorHint(door) : undefined,

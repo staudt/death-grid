@@ -59,9 +59,11 @@ const ctx = {
 
 // fake input
 const down = new Set<string>();
+const releasedSet = new Set<string>();
 const pressedSet = new Set<string>();
 const input = {
   isDown: (a: string) => down.has(a),
+  released: (a: string) => releasedSet.has(a),
   pressed: (a: string) => pressedSet.has(a),
 } as unknown as Input;
 
@@ -96,12 +98,13 @@ function apply() {
 
 const api = {
   press(a: string) {
+    releasedSet.add(a);
     pressedSet.add(a);
   },
   hold(a: string, on: boolean) {
     if (on && !down.has(a)) pressedSet.add(a);
     if (on) down.add(a);
-    else down.delete(a);
+    else if (down.delete(a)) releasedSet.add(a);
     refresh();
   },
   walk(on: boolean) {
@@ -190,6 +193,7 @@ function frame(now: number) {
 
   weapons.update(dt, input);
   pressedSet.clear();
+  releasedSet.clear();
 
   view.begin(cam, fakeMap, []);
   const buf = view.buf;

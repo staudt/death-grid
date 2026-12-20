@@ -8,7 +8,7 @@ import { rayCircle } from './weapons';
 import { FlowField } from './pathing';
 import type { Actor, GameContext, HitInfo, HitZone } from './types';
 
-export type ZombieKind = 'walker' | 'runner' | 'brute';
+export type ZombieKind = 'possessed' | 'sprinter' | 'bruiser';
 export type ZombieState = 'spawning' | 'chase' | 'attack' | 'pain' | 'knockdown' | 'down' | 'getUp' | 'dead'
   | 'charge' | 'leap' | 'evade';
 
@@ -43,14 +43,12 @@ interface KindDef {
   /** A single hit of at least this much staggers it. */
   painDmg: number;
   turnRate: number;
-  tint: [number, number, number] | null;
-  poolSize: number;
   /** Voice pitch multiplier. */
   pitch: number;
 }
 
 export const ZOMBIE_KINDS: Record<ZombieKind, KindDef> = {
-  walker: {
+  possessed: {
     hp: 60,
     speed: [0.9, 1.3],
     scale: 1,
@@ -63,15 +61,13 @@ export const ZOMBIE_KINDS: Record<ZombieKind, KindDef> = {
     knockResist: 1,
     painDmg: 25,
     turnRate: 7,
-    tint: null,
-    poolSize: 0.7,
     pitch: 1,
   },
-  runner: {
-    hp: 40,
+  sprinter: {
+    hp: 120,
     speed: [2.2, 2.4],
-    scale: 0.92,
-    radius: 0.26,
+    scale: 1,
+    radius: 0.28,
     wallRadius: 0.22,
     damage: 8,
     cooldown: 0.8,
@@ -80,11 +76,9 @@ export const ZOMBIE_KINDS: Record<ZombieKind, KindDef> = {
     knockResist: 1.2,
     painDmg: 20,
     turnRate: 10,
-    tint: [0.92, 1.12, 0.95],
-    poolSize: 0.55,
     pitch: 1.25,
   },
-  brute: {
+  bruiser: {
     hp: 220,
     speed: [0.72, 0.78],
     scale: 1.26,
@@ -97,8 +91,6 @@ export const ZOMBIE_KINDS: Record<ZombieKind, KindDef> = {
     knockResist: 0.25,
     painDmg: 70,
     turnRate: 5,
-    tint: [1.1, 0.58, 0.52],
-    poolSize: 1.1,
     pitch: 0.7,
   },
 };
@@ -106,23 +98,22 @@ export const ZOMBIE_KINDS: Record<ZombieKind, KindDef> = {
 // Walls are 1.0 (~2.7 m) and the eye is 0.6 (~1.6 m), so a ~1.85 m person is ~0.7 units.
 const BASE_HEIGHT = 0.7;
 
-export function zombieRadius(kind: ZombieKind, variant?: EnemyPreview) {
-  return variant?.leap ? 0.28 : ZOMBIE_KINDS[kind].radius;
+export function zombieRadius(kind: ZombieKind) {
+  return ZOMBIE_KINDS[kind].radius;
 }
 
-export function zombieHeight(kind: ZombieKind, variant?: EnemyPreview) {
-  return variant?.leap ? BASE_HEIGHT : BASE_HEIGHT * ZOMBIE_KINDS[kind].scale;
+export function zombieHeight(kind: ZombieKind) {
+  return BASE_HEIGHT * ZOMBIE_KINDS[kind].scale;
 }
 const SPAWN_TIME = 0.6;
 const REACH = 0.75;
 const REACH_SLACK = 0.2;
 /** Steer straight at the player when within this distance and in sight. */
 const DIRECT_DIST = 3;
-const PAIN_TIME = 0.3;
 const LEG_REEL_EXTRA = 0.2;
 const LEG_DROP_RANGE = 1.5;
 const LEG_DROP_DAMAGE = 38;
-const BRUTE_LEG_DROP_DAMAGE = 56;
+const BRUISER_LEG_DROP_DAMAGE = 56;
 const DOWN_TIME = 0.65;
 const TAKEOFF = 0.09;
 const SLASH = 0.4;
@@ -150,8 +141,6 @@ const ROTARY_CORE = 0.8 * Math.PI / 180;
 const BURST_SHOTS = 56;
 const SHOT_INTERVAL = 1 / 14;
 const LOWER_GUN = SPIN_UP + BURST_SHOTS * SHOT_INTERVAL;
-/** Walk-cycle frames advanced per world unit travelled (at scale 1). */
-const FRAMES_PER_UNIT = 5;
 const KNOCK_SCALE = 1.5;
 const KNOCK_MAX = 5;
 
@@ -165,8 +154,6 @@ export class Zombie implements Actor {
   readonly radius: number;
   readonly height: number;
   readonly pelletHeadMultiplier?: number;
-  private flipX = false;
-  private readonly deathFlip = Math.random() < 0.5;
   alive = true;
   hp: number;
   readonly maxHp: number;
@@ -228,25 +215,23 @@ export class Zombie implements Actor {
 
   constructor(
     private readonly ctx: GameContext,
-    private readonly atlas: LoadedAtlas,
     private readonly field: FlowField,
-    kind: ZombieKind,
     x: number,
     y: number,
     private readonly orbs: ElectricOrbs,
-    private readonly preview?: EnemyPreview,
+    private readonly preview: EnemyPreview,
   ) {
     const rng = ctx.rng;
+    const kind = preview.kind;
     this.kind = kind;
     const def = (this.def = ZOMBIE_KINDS[kind]);
     this.x = x;
     this.y = y;
-    const sprinter = !!preview?.leap;
-    this.radius = zombieRadius(kind, preview);
-    this.height = zombieHeight(kind, preview);
+    this.radius = zombieRadius(kind);
+    this.height = zombieHeight(kind);
     // A full shell deals 88 body damage or up to 110 with headshots.
-    this.hp = this.maxHp = sprinter ? 120 : preview?.electric ? 105 : def.hp;
-    if (sprinter) this.pelletHeadMultiplier = 1.25;
+    this.hp = this.maxHp = preview.electric ? 105 : def.hp;
+    if (preview.leap) this.pelletHeadMultiplier = 1.25;
     this.speed = rng.range(def.speed[0], def.speed[1]);
     this.facing = rng.range(-Math.PI, Math.PI);
     this.animPhase = rng.range(0, 4);
@@ -282,9 +267,8 @@ export class Zombie implements Actor {
 
   kickAway(dx: number, dy: number, strength: number, distance = Infinity) {
     if (!this.canBeKicked) return;
-    const closePossessed = distance <= 0.8 && this.kind === 'walker' && this.preview &&
-      !this.preview.electric && !this.preview.leap;
-    const heavy = this.kind === 'brute';
+    const closePossessed = distance <= 0.8 && this.kind === 'possessed' && !this.preview.electric;
+    const heavy = this.kind === 'bruiser';
     const fall = closePossessed || (this.state === 'leap' && this.lift > 0) ||
       strength >= (heavy ? 1 : 0.5);
     const base = heavy ? 2.6 : (fall ? 8 : 5.2) * this.def.knockResist;
@@ -372,7 +356,7 @@ export class Zombie implements Actor {
     if (!this.alive || attacker === this) return;
     if (attacker.alive) this.setRival(attacker);
     // A rotary burst can stagger again, but must leave time to fight back.
-    if (attacker.preview?.rotary && hit.force < 0.8 && this.ctx.time >= this.nextBulletReel) {
+    if (attacker.preview.rotary && hit.force < 0.8 && this.ctx.time >= this.nextBulletReel) {
       hit = { ...hit, force: 0.85 };
       this.nextBulletReel = this.ctx.time + 1.5;
     }
@@ -411,7 +395,7 @@ export class Zombie implements Actor {
     if (!this.canBeKicked) return false;
     this.impact += hit.force;
     if (hit.shotgunPellet) this.shotgunHits++;
-    const brute = this.kind === 'brute';
+    const bruiser = this.kind === 'bruiser';
     let drop = false;
     if (legs) {
       const source = attacker ?? ctx.player;
@@ -420,20 +404,20 @@ export class Zombie implements Actor {
       // HP damage already includes the weapon's own falloff.
       const weight = 1 - 0.3 * clamp((distance - 2) / 4, 0, 1);
       this.legDamage += dmg * weight;
-      const closeTrip = !brute && !this.preview?.electric && distance <= LEG_DROP_RANGE;
-      drop = closeTrip || this.legDamage >= (brute ? BRUTE_LEG_DROP_DAMAGE : LEG_DROP_DAMAGE);
+      const closeTrip = !bruiser && !this.preview.electric && distance <= LEG_DROP_RANGE;
+      drop = closeTrip || this.legDamage >= (bruiser ? BRUISER_LEG_DROP_DAMAGE : LEG_DROP_DAMAGE);
     }
     if (hit.macheteDropChance !== undefined) {
-      drop ||= !brute && ctx.rng.next() < hit.macheteDropChance;
-    } else if (this.preview || attacker) {
-      drop ||= brute
+      drop ||= !bruiser && ctx.rng.next() < hit.macheteDropChance;
+    } else {
+      drop ||= bruiser
         ? this.shotgunHits >= BRUISER_DROP_PELLETS &&
           Math.hypot(ctx.player.x - this.x, ctx.player.y - this.y) <= BRUISER_DROP_RANGE
         : this.impact >= 1.3;
     }
     if (drop) this.enter('knockdown');
-    else if (legs || dmg >= this.def.painDmg || ((this.preview || attacker) && this.impact >= 0.8)) {
-      if (this.state !== 'pain' || (!this.preview && !legs)) this.enter('pain');
+    else if (legs || dmg >= this.def.painDmg || this.impact >= 0.8) {
+      if (this.state !== 'pain') this.enter('pain');
       if (legs) this.reelExtra = LEG_REEL_EXTRA;
     }
     return false;
@@ -442,12 +426,10 @@ export class Zombie implements Actor {
   private die(hit: HitInfo, headshot: boolean, playerKill = true) {
     const ctx = this.ctx;
     // Join the collapse at a matching height if the fatal hit interrupts a fall.
-    if (this.preview) {
-      const death = this.preview.combat.anims.death;
-      const fraction = this.hitHeight / this.height;
-      const lowFrame = this.preview.rotary ? death.frames[0].length - 1 : 3;
-      this.deathT = (fraction < 0.55 ? lowFrame : fraction < 0.85 ? 2 : 0) / death.fps;
-    }
+    const death = this.preview.combat.anims.death;
+    const fraction = this.hitHeight / this.height;
+    const lowFrame = this.preview.rotary ? death.frames[0].length - 1 : 3;
+    this.deathT = (fraction < 0.55 ? lowFrame : fraction < 0.85 ? 2 : 0) / death.fps;
     this.alive = false;
     this.state = 'dead';
     this.stateT = 0;
@@ -455,8 +437,6 @@ export class Zombie implements Actor {
     ctx.sfx.play('zombie_death', { x: this.x, y: this.y, pitch: this.def.pitch });
     const droplets = headshot ? (hit.force >= 2 ? 40 : 20) : 12;
     ctx.effects.blood(this.x, this.y, clamp(hit.z * this.height, 0.15, this.height), hit.dirX, hit.dirY, droplets);
-    // The preview's final pose already includes the pool. A second decal covers the body.
-    if (!this.preview) ctx.effects.bloodPool(this.x, this.y, this.def.poolSize);
     this.rival = undefined;
     this.pursuit = undefined;
     if (playerKill) ctx.onKill(this, headshot);
@@ -506,21 +486,16 @@ export class Zombie implements Actor {
       case 'knockdown':
       case 'down':
       case 'getUp':
-      case 'pain':
+      case 'pain': {
         this.vx = this.vy = 0;
         this.moveSpeed = 0;
-        if (this.preview) {
-          const anim = this.preview.motion.anims[this.state === 'pain' ? 'reel' : this.state];
-          const duration = this.state === 'down' ? DOWN_TIME : anim.frames[0].length / anim.fps;
-          if (this.stateT >= duration + this.reelExtra) {
-            this.enter(this.state === 'knockdown' ? 'down' : this.state === 'down' ? 'getUp' : 'chase');
-          }
-        } else if (this.state === 'knockdown') {
-          if (this.stateT >= 0.33) this.enter('down');
-        } else if (this.state === 'down') {
-          if (this.stateT >= DOWN_TIME) this.enter('getUp');
-        } else if (this.stateT >= PAIN_TIME * (this.kind === 'brute' ? 0.6 : 1) + this.reelExtra) this.enter('chase');
+        const anim = this.preview.motion.anims[this.state === 'pain' ? 'reel' : this.state];
+        const duration = this.state === 'down' ? DOWN_TIME : anim.frames[0].length / anim.fps;
+        if (this.stateT >= duration + this.reelExtra) {
+          this.enter(this.state === 'knockdown' ? 'down' : this.state === 'down' ? 'getUp' : 'chase');
+        }
         break;
+      }
     }
 
     // Recover pre-existing overlaps without letting normal crowd pressure shove a fallen body.
@@ -596,20 +571,20 @@ export class Zombie implements Actor {
     const dist = Math.hypot(dx, dy);
     const targetAlive = p.health > 0;
 
-    const shooter = !!(this.preview?.rotary || this.preview?.electric);
+    const shooter = !!(this.preview.rotary || this.preview.electric);
     // Throttled line-of-sight check.
     this.losT -= dt;
     if (this.losT <= 0) {
       this.losT = 0.12;
-      this.los = (shooter || dist < (this.preview?.leap ? 10 : DIRECT_DIST + 1)) &&
+      this.los = (shooter || dist < (this.preview.leap ? 10 : DIRECT_DIST + 1)) &&
         map.lineOfSight(this.x, this.y, p.x, p.y, this.z + this.height * 0.9, p.eyeZ());
       // Seeing through a fence isn't reaching through it: only reachThrough edges allow that.
       this.canReach = this.los && !map.reachBlocked(this.x, this.y, p.x, p.y, this.z + this.height * 0.6);
     }
 
-    const sprinter = !!this.preview?.leap;
-    if (sprinter && !this.alerted) {
-      if (!this.los || !targetAlive) return;
+    const sprinter = !!this.preview.leap;
+    // Follow the flow field through blind corners and doors until the first sighting.
+    if (sprinter && !this.alerted && this.los && targetAlive) {
       this.alerted = true;
       this.dodgeSide = this.wobblePhase < Math.PI ? 1 : -1;
       this.enter('charge');
@@ -617,10 +592,10 @@ export class Zombie implements Actor {
       return;
     }
     this.visibleTime = shooter && this.los ? this.visibleTime + dt : 0;
-    const preferred = this.preview?.electric ? CAST_PREFERRED : ROTARY_PREFERRED;
-    const approach = this.preview?.electric ? CAST_APPROACH : ROTARY_APPROACH;
+    const preferred = this.preview.electric ? CAST_PREFERRED : ROTARY_PREFERRED;
+    const approach = this.preview.electric ? CAST_APPROACH : ROTARY_APPROACH;
     const ready = shooter && this.los && (dist <= preferred || this.visibleTime >= approach);
-    if (this.preview?.rotary && targetAlive && ready) {
+    if (this.preview.rotary && targetAlive && ready) {
       if (this.canBoot(dist)) {
         this.startBoot();
         return;
@@ -631,7 +606,7 @@ export class Zombie implements Actor {
       }
     }
     // A nearby rival can interrupt a cast. Let the Electrician retaliate during orb cooldown.
-    const contact = this.preview?.electric && this.canReach && this.inShockRange();
+    const contact = this.preview.electric && this.canReach && this.inShockRange();
     if (contact && (this.cooldown <= 0 || this.rival)) {
       this.enter('attack');
       this.nextShock = SHOCK_WINDUP;
@@ -640,7 +615,7 @@ export class Zombie implements Actor {
       ctx.sfx.play('electric_charge', { x: this.x, y: this.y });
       return;
     }
-    const ranged = this.preview?.electric && ready;
+    const ranged = this.preview.electric && ready;
     const reach = sprinter ? 1.85 : Math.max(REACH, this.radius + (this.rival?.radius ?? 0) + 0.05);
     if (targetAlive && (ranged || (dist < reach && this.canReach)) && this.cooldown <= 0) {
       this.enter(sprinter ? 'leap' : 'attack');
@@ -710,8 +685,8 @@ export class Zombie implements Actor {
     const moved = this.moveAndSlide(this.vx * dt, this.vy * dt, map, want);
     const actual = Math.hypot(moved[0], moved[1]) / dt;
     this.moveSpeed = damp(this.moveSpeed, actual, 14, dt);
-    const gait = (this.preview?.carry ?? this.preview?.motion)?.anims;
-    const rate = gait ? (gait.run ?? gait.walk).fps / this.speed : FRAMES_PER_UNIT / this.def.scale;
+    const gait = (this.preview.carry ?? this.preview.motion).anims;
+    const rate = (gait.run ?? gait.walk).fps / this.speed;
     this.animPhase += this.moveSpeed * dt * rate;
 
     if (this.moveSpeed > 0.15) this.turnToward(Math.atan2(this.vy, this.vx), dt);
@@ -799,7 +774,7 @@ export class Zombie implements Actor {
   }
 
   private get windup() {
-    return this.preview?.electric ? CAST_WINDUP : this.def.windup;
+    return this.preview.electric ? CAST_WINDUP : this.def.windup;
   }
 
   private canBoot(distance: number) {
@@ -948,11 +923,11 @@ export class Zombie implements Actor {
     const def = this.def;
     this.moveSpeed = 0;
     this.vx = this.vy = 0;
-    if (this.preview?.rotary) return this.updateBruiser(dt);
+    if (this.preview.rotary) return this.updateBruiser(dt);
     if (this.nextShock) return this.updateShock();
     const windup = this.windup;
     if (this.stateT < windup) this.faceTarget(dt, 2);
-    if (this.preview?.electric) {
+    if (this.preview.electric) {
       // Light the hands as the charge forms, then brighten it on the overhead pose.
       const pose = Math.floor(3 * this.stateT / windup);
       if ((pose === 1 || pose === 2) && this.stateT - dt < pose * windup / 3) {
@@ -963,7 +938,7 @@ export class Zombie implements Actor {
     if (!this.hitDealt && this.stateT >= windup) {
       this.hitDealt = true;
       const p = this.target;
-      if (this.preview?.electric) {
+      if (this.preview.electric) {
         if (this.inShockRange()) {
           this.nextShock = this.stateT;
           return this.updateShock();
@@ -982,12 +957,12 @@ export class Zombie implements Actor {
         this.orbOffset = this.orbOffset === 0 ? ORB_SPREAD : -this.orbOffset;
       } else if (p.health > 0 && Math.hypot(p.x - this.x, p.y - this.y) <= REACH + REACH_SLACK &&
           !ctx.map.reachBlocked(this.x, this.y, p.x, p.y, this.z + this.height * 0.6)) {
-        this.strike(def.damage, this.kind === 'brute' ? 1.4 : 0.9);
+        this.strike(def.damage, this.kind === 'bruiser' ? 1.4 : 0.9);
       }
     }
     if (this.stateT < windup + def.recovery) return;
     const p = this.target;
-    if (this.preview?.electric && this.extraOrbs > 0 && p.health > 0 &&
+    if (this.preview.electric && this.extraOrbs > 0 && p.health > 0 &&
         ctx.map.lineOfSight(this.x, this.y, p.x, p.y, this.z + this.height * 0.9, p.eyeZ())) {
       this.extraOrbs--;
       this.cooldown = CAST_COOLDOWN;
@@ -1082,18 +1057,17 @@ export class Zombie implements Actor {
   }
 
   private get bruiserAtlas() {
-    if (this.state === 'attack') return this.ranged ? this.preview?.rotary : this.preview?.boot;
-    if (this.state === 'chase' || this.state === 'spawning') return this.preview?.carry;
+    if (this.state === 'attack') return this.ranged ? this.preview.rotary : this.preview.boot;
+    if (this.state === 'chase' || this.state === 'spawning') return this.preview.carry;
   }
 
   private get leapAtlas() {
-    return this.state === 'charge' || this.state === 'leap' || this.state === 'evade' ? this.preview?.leap : undefined;
+    return this.state === 'charge' || this.state === 'leap' || this.state === 'evade' ? this.preview.leap : undefined;
   }
 
   get hitHeight() {
     if (this.leapAtlas) return this.height;
-    if (!this.preview && this.state === 'down') return this.height * 0.35;
-    if (!this.preview || this.usingCombat || this.state === 'chase') return this.height;
+    if (this.usingCombat || this.state === 'chase') return this.height;
     const at = this.preview.motion;
     return this.height * Math.min(1, at.frames[this.previewFrame(this.preview)].h / at.refHeight);
   }
@@ -1152,54 +1126,12 @@ export class Zombie implements Actor {
 
   /** Atlas frame index for the current state as seen from (viewX, viewY). */
   frameFor(viewX: number, viewY: number) {
-    if (this.preview) {
-      const dir = pickDirection(this.x, this.y, this.facing, viewX, viewY, 4);
-      return this.previewFrame(this.preview, dir);
-    }
-    const at = this.atlas;
-    this.flipX = false;
-    const dirOf = () => pickDirection(this.x, this.y, this.facing, viewX, viewY, at.directions);
-    const pick = (name: string, i: number, dir = dirOf()) => {
-      const anim = at.anims[name];
-      const set = anim.frames[Math.min(dir, anim.frames.length - 1)];
-      return set[clamp(Math.floor(i), 0, set.length - 1)];
-    };
-    switch (this.state) {
-      case 'knockdown':
-      case 'down':
-      case 'getUp': {
-        // Legacy sheets only have a fall. Reverse that strip to get back up.
-        const phase = this.state === 'down' ? 1 : this.state === 'getUp' ? 1 - this.stateT / PAIN_TIME : this.stateT / 0.33;
-        return pick('death', phase * (at.anims.death.frames[0].length - 1), 0);
-      }
-      case 'dead': {
-        const anim = at.anims.death;
-        this.flipX = this.deathFlip;
-        return pick('death', this.deathT * anim.fps, 0);
-      }
-      case 'attack':
-        return pick('attack', this.stateT < this.def.windup ? 0 : 1);
-      case 'chase': {
-        if (this.moveSpeed > 0.15) {
-          // The source walk rows are half a cycle (the same leg leads in every frame).
-          // Front/back views are near-symmetric, so mirroring the second half swaps legs -> full cycle.
-          const n = at.anims.walk.frames[0].length;
-          const dir = dirOf();
-          const i = ((Math.floor(this.animPhase) % (2 * n)) + 2 * n) % (2 * n);
-          if (dir === 0 || dir === 4) this.flipX = i >= n;
-          return pick('walk', i % n, dir);
-        }
-        return pick('idle', 0);
-      }
-      default:
-        return pick('idle', 0);
-    }
+    const dir = pickDirection(this.x, this.y, this.facing, viewX, viewY, 4);
+    return this.previewFrame(this.preview, dir);
   }
 
   /** Pushes this zombie's world sprite into `out`. */
   collectSprite(out: WorldSprite[], viewX: number, viewY: number) {
-    const def = this.def;
-    const base = this.preview ? null : def.tint;
     const b = this.brightness;
     let z = this.z + this.lift;
     let fade = 1;
@@ -1209,19 +1141,15 @@ export class Zombie implements Actor {
       z = this.z - (1 - e) * this.height * 0.9; // rises out of the ground (clipped at the floor line)
       fade = 0.15 + 0.85 * e;
     }
-    const tint: [number, number, number] = base
-      ? [base[0] * b * fade, base[1] * b * fade, base[2] * b * fade]
-      : [b * fade, b * fade, b * fade];
     out.push({
       x: this.x,
       y: this.y,
       z,
       height: this.height,
-      atlas: this.leapAtlas ?? this.bruiserAtlas ?? (this.preview ? (this.usingCombat ? this.preview.combat : this.preview.motion) : this.atlas),
+      atlas: this.leapAtlas ?? this.bruiserAtlas ?? (this.usingCombat ? this.preview.combat : this.preview.motion),
       frame: this.frameFor(viewX, viewY),
-      flipX: this.flipX,
       flash: this.flash,
-      tint,
+      tint: [b * fade, b * fade, b * fade],
     });
   }
 }

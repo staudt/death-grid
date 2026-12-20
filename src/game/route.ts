@@ -48,7 +48,7 @@ export class Route {
     // An enemy from a previous fight can still be standing on an encounter marker.
     let blocked = 0;
     for (const p of this.waiting) {
-      const kind = isEnemy(p.enemy) ? p.enemy : 'walker';
+      const kind = isEnemy(p.enemy) ? p.enemy : 'possessed';
       if (this.enemies.canSpawn?.(p.x, p.y, kind) === false) this.waiting[blocked++] = p;
       else this.enemies.spawn(p.x, p.y, kind);
     }

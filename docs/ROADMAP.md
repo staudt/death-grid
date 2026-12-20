@@ -20,7 +20,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
-| Moonrise Market | Done | Default Explore level with all seven enemy types, four weapons and a 20-enemy plaza finale |
+| Moonrise Market | Done | Default Explore level with all four enemy types, four weapons and a 20-enemy plaza finale |
 | Favela building kit | Done | 51 textures, 16 props, three sliding door presets and two walkable examples |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
 | A Art pipeline & polish | In progress | Matching SMG recoil from the hip and down sights, lower hip position, clear iron sights and inspection playable. Pickup, scenery and SMG sheets complete. Faster close-range shocks, faster tracking minigun bursts and four-way enemy sprites playable. Enemy infighting, charged kicks and stronger sprint and jump kicks playable. Compact bitmap HUD with four visible injury stages playable. Automatic reloads, last-magazine warnings and crowd collision playable. Slot 1 machete supports the three-swing combo, charged chops, sprint attacks and jump attacks. Electrician volleys, Sprinter follow-up attacks, Bruiser hip fire, kick recovery, seated knockdowns and distinct death poses playable in preview. Shotgun iron sights and raised reload, inspection for the shotgun and six-shot .38, default .38, stronger headshot blood spray and cumulative leg knockdowns playable |
@@ -28,6 +28,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Enemy cleanup.** The game uses only Possessed, Sprinter, Electrician and Bruiser art. Unnamed spawns use Possessed. Survival waves mix in Sprinters and Bruisers. Sprinters follow paths through closed doors before their first sighting. The shared eight-direction sheet and its manifest have been retired.
 
 **Moonrise Market.** The default is now [mercado](http://localhost:5173/?level=mercado). Edit it in the [level editor](http://localhost:5173/tools/editor.html?level=mercado). Two enemies meet the player on the steps, two at the landing and three in the apartment. The 9mm pickup equips the SMG before four enemies in the market. The plaza has 16 Possessed, two Sprinters, one Electrician and one Bruiser. Clear all groups and reach the green garage. The earlier survival map remains at `/?level=alley`.
 
@@ -59,7 +61,7 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 **Bottom HUD.** The raised portrait shows the dark-haired survivor glancing, reacting to hits and kill streaks, and showing progressively deeper cuts, bruising and bleeding at 80, 60, 40 and 20 HP. Wounds persist through expressions. The six slots keep the gameplay bindings, with the four current weapons in slots 1 through 4. Rebuild with `npm run sprites -- hud`. See [the art spec](ART_SPEC.md) for sheet layouts.
 
-**Freight Loop.** Play `/?level=freight` for 30 enemies across receiving (6), dispatch (5), the substation (8), gantry (4) and rooftop (7). Follow the amber lights to the green bay. The 25 Possessed, two Sprinters, two Electricians and one Bruiser replace the mixed legacy roster. Unnamed spawns on older maps remain walkers.
+**Freight Loop.** Play `/?level=freight` for 30 enemies across receiving (6), dispatch (5), the substation (8), gantry (4) and rooftop (7). Follow the amber lights to the green bay. The 25 Possessed, two Sprinters, two Electricians and one Bruiser replace the mixed legacy roster. Unnamed spawns on older maps use Possessed.
 
 **Crowds and reloading.** Living enemies block each other through stagger, knockdown and recovery. Pursuers steer around them where space permits. Occupied spawn points wait for room. RELOAD appears above the reticle with two rounds left in the revolver or shotgun and seven in the SMG, provided spare ammo is available. It clears when reloading begins. Empty guns automatically reload after the shot or pump finishes.
 
@@ -67,7 +69,7 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 **Shotgun.** Slot 3 has low iron sights and no side saddle. Fire twice and press R to see the [raised reload](../assets/concept/shotgun-action.gif). The support hand loads one red shell per cycle. Press I to [inspect the shotgun](../assets/concept/shotgun-inspect.gif). Aiming, shooting, reloading and switching interrupt the pose. Right-click aligns the brass bead between the rear sight ears at screen center. Preview at `/tools/weapon-preview.html#weapon=shotgun` and rebuild with `npm run sprites -- shotgun`.
 
-**Hit zones.** Shots above 78% of standing height use the same headshot cutoff for damage, feedback and scoring. The .38 deals 2.5x head damage. Other guns retain their existing bonuses. Below 36%, leg hits deal 60% damage, add shove and extend a reel by 0.2 seconds. Leg hits accumulate until a knockdown. Each hit contributes its damage, tapering from full weight at two tiles to 70% at six. The threshold is 38 for most enemies and 56 for brutes. With the .38, expect two to three leg hits for an Electrician and three to four for a Bruiser at typical ranges. Light enemies other than the Electrician still trip on a single hit within 1.5 tiles. Fallen enemies take body damage until upright. The first head hit per shot produces a larger blood spray, with an extra burst on lethal hits.
+**Hit zones.** Shots above 78% of standing height use the same headshot cutoff for damage, feedback and scoring. The .38 deals 2.5x head damage. Other guns retain their existing bonuses. Below 36%, leg hits deal 60% damage, add shove and extend a reel by 0.2 seconds. Leg hits accumulate until a knockdown. Each hit contributes its damage, tapering from full weight at two tiles to 70% at six. The threshold is 38 for most enemies and 56 for Bruisers. With the .38, expect two to three leg hits for an Electrician and three to four for a Bruiser at typical ranges. Light enemies other than the Electrician still trip on a single hit within 1.5 tiles. Fallen enemies take body damage until upright. The first head hit per shot produces a larger blood spray, with an extra burst on lethal hits.
 
 **New runs start with the .38 revolver drawn and the shotgun in slot 3.** Press 2 to draw it, I to [inspect the closed cylinder](../assets/concept/revolver-inspect.gif), right-click to aim and R to reload. The rear notch and red post align at screen center. Reloading raises the cylinder and brings the weapon 20% closer in the view. Six rounds, unlimited reserve, 36 base damage and 0.34 seconds between shots. The 1.5-second [speedloader reload](../assets/concept/revolver-action.gif) seats all six together. Switching before that point preserves the old count. Switching after it keeps the refill. Preview in `/tools/weapon-preview.html#weapon=revolver` or step through the atlas in `/tools/sprites/preview.html`. Rebuild with `npx tsx tools/sprites/revolver.ts`.
 
@@ -95,7 +97,7 @@ Testbed collision follow-up: player landings now use the same circular footprint
 **F2.1 and F2.2 are complete.**
 
 1. F2.1 added a one-shot switch in the southeast corner of testbed. Press E at the striped wall to open the adjacent door until restart. The editor inspector links solid edge walls to sliding doors using the optional v2 placement field `opens`. Browser tests cover editing from both sides, activation and restart.
-2. F2.2 added Rooftop Escape at `/?level=rooftops`. Enter the courtyard, clear two walkers, climb the stairs, use the striped switch and cross the exit. Explore levels support one-shot encounter groups and exits through Objects in the editor. See [README](../README.md) for JSON fields and rules. The alley and testbed remain separate. Fast checks cover grouped triggers and exit gating. Browser tests cover authoring, victory and restart.
+2. F2.2 added Rooftop Escape at `/?level=rooftops`. Enter the courtyard, clear two Possessed, climb the stairs, use the striped switch and cross the exit. Explore levels support one-shot encounter groups and exits through Objects in the editor. See [README](../README.md) for JSON fields and rules. The alley and testbed remain separate. Fast checks cover grouped triggers and exit gating. Browser tests cover authoring, victory and restart.
 
 Defer lifts, advanced lighting, transparent glass, decals, checkpoints and C2 until gameplay calls for them.
 
@@ -260,7 +262,7 @@ It stays hand-editable and readable in diffs:
   - sprite sheets
   - sounds
   - levels
-- `main.ts` loads the pack instead of hard-coding the sheets `['zombie', 'shotgun', 'pistol', 'smg']` and `alley.json`.
+- `main.ts` loads the pack instead of hard-coding sprite sheet names and `alley.json`.
 - The editor (L5) builds its texture, prop and entity pickers from the pack's catalog.
 - The engine may use only generic names; nothing in it refers to a theme name.
 

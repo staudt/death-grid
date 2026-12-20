@@ -19,12 +19,12 @@ import { Route } from './route';
 import { WaveDirector } from './waves';
 import { Weapons } from './weapons';
 import { ZombieManager } from './zombies';
-import type { Special } from './roster';
+import type { EnemyName } from './roster';
 import type { EnemyPreview } from './zombie';
 
 export interface Assets {
   enemyPreview?: EnemyPreview;
-  roster?: ReadonlyMap<Special, EnemyPreview>;
+  roster?: ReadonlyMap<EnemyName, EnemyPreview>;
   bank: TextureBank;
   props: Record<string, PropInfo>;
   atlases: Map<string, LoadedAtlas>;

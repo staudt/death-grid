@@ -1,6 +1,7 @@
-import { isEnemy, isSpecial, type Special } from '../game/roster';
+import { isEnemy, type EnemyName } from '../game/roster';
 import { validateLevel, type LevelDataV2, type LevelData } from '../world/levelFormat';
 import type { ContentPack } from './catalog';
+import { DEFAULT_WAVES } from '../game/waves';
 import { textures } from './procedural';
 import { PROP_INFO } from './props';
 import { sounds } from './sounds';
@@ -8,16 +9,21 @@ import { loadAtlas } from '../render/sprites';
 
 /** The preview override replaces the entire roster, including named encounters. */
 export async function loadEnemies(level: LevelDataV2, override: string | null, base: string) {
-  if (isSpecial(override)) return { enemyPreview: await loadEnemy(override, base) };
-  const names = new Set<Special>();
+  if (isEnemy(override)) return { enemyPreview: await loadEnemy(override, base) };
+  const names = new Set<EnemyName>();
+  if (level.mode !== 'explore') {
+    for (const wave of DEFAULT_WAVES) {
+      for (const name of Object.keys(wave.mix)) if (isEnemy(name)) names.add(name);
+    }
+  }
   for (const e of [...level.entities, ...Object.values(level.brushes).map(b => b.entity)]) {
-    if (e?.type === 'zombie_spawn' && isSpecial(e.enemy)) names.add(e.enemy);
+    if (e?.type === 'zombie_spawn') names.add(isEnemy(e.enemy) ? e.enemy : 'possessed');
   }
   const entries = await Promise.all([...names].map(async name => [name, await loadEnemy(name, base)] as const));
   return { roster: new Map(entries) };
 }
 
-async function loadEnemy(name: Special, base: string) {
+async function loadEnemy(name: EnemyName, base: string) {
   const [motion, combat, rotary, leap, carry, boot] = await Promise.all([
     loadAtlas(base, name === 'bruiser' ? 'bruiser-heavy' : name + '-motion'),
     name === 'bruiser' ? undefined : loadAtlas(base, name + '-combat'),
@@ -26,7 +32,7 @@ async function loadEnemy(name: Special, base: string) {
     name === 'bruiser' ? loadAtlas(base, 'bruiser-carry') : undefined,
     name === 'bruiser' ? loadAtlas(base, 'bruiser-kick') : undefined,
   ]);
-  const kind = name === 'sprinter' ? 'runner' : name === 'bruiser' ? 'brute' : 'walker';
+  const kind = name === 'electrician' ? 'possessed' : name;
   return { motion, combat: combat ?? motion, kind, rotary, leap, carry, boot, electric: name === 'electrician' } as const;
 }
 
@@ -52,7 +58,6 @@ export const pack: ContentPack = {
   props: PROP_INFO,
   sprites: [
     { name: 'props' },
-    { name: 'zombie' },
     { name: 'kick' },
     { name: 'machete' },
     { name: 'shotgun' },

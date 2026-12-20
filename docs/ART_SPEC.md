@@ -13,7 +13,7 @@ For fast arcade combat, make the attack readable from the whole silhouette. The 
 
 ### Four-way enemy views
 
-The Possessed, Sprinter, Electrician and Bruiser use directions 0 front, 1 screen left, 2 rear and 3 screen right. Reactions, falls, recovery and death keep their single front strip. The legacy zombie keeps its eight views.
+The Possessed, Sprinter, Electrician and Bruiser use directions 0 front, 1 screen left, 2 rear and 3 screen right. Reactions, falls, recovery and death keep their single front strip.
 
 Each `*-views.png` is a four-column grid. Rows one and two show the right profile, with idle and three strides followed by four attack poses. Rows three and four repeat the layout from behind. The Bruiser uses a separate `bruiser-boot-views.png` for kicks. In a manifest, `views.poses` maps each front animation tick to a profile cell numbered 0 through 7 in reading order. The extractor takes the rear pose two rows below and mirrors the right profile and anchor for the left view. Keep the contact tick aligned with the front pose. Rebuild with `npm run sprites` and rotate each clip in `/tools/sprites/preview.html`.
 
@@ -49,15 +49,6 @@ Either way, the key colour must not appear in the art (no green on hazmat suits,
 
 ## 1. What we learned from the first sheets
 
-Both the zombie (8 dir x idle 1, walk 4, attack 2, death 5) and the shotgun (idle 4, fire 8, pump 8, reload start/insert/end 4 each, switch in/out 4 each) extracted cleanly. What to fix next time:
-
-- **Zombie**
-  - Background was noisy dark magenta and the sheet had white grid lines. Ask for flat colour and no lines.
-  - Walk 1/7 and attack 1/7 were not mirror-consistent (IoU 0.6-0.85), so draw 5 directions and mirror the rest.
-  - The feet-strip centre jumped up to 16 px between walk frames; the extractor now anchors on the torso centre (`anchorX: torso`). Centre the body in the cell anyway.
-  - A faint ground shadow showed in one cell. No shadows.
-  - Death frame sizes vary a lot: that is fine.
-  - 4 walk frames is choppy; use 6-8.
 - **Shotgun**
   - Bright noisy magenta collided with the pink sight lens, blood and the flash glow (needed the hue guard). Use a key colour absent from the art.
   - Text labels had to be stripped. No labels.
@@ -91,46 +82,15 @@ dir 6  mirror of 2
 dir 7  mirror of 1
 ```
 
-Generate only 0-4 (5 columns). Mirror support is a pipeline TODO. Until it lands, make the 8-column sheet yourself: copy column 4 -> col 6, column 3 -> col 7, column 2 -> col 8 (flip horizontally, same cell size) and use the 8-column manifest (`"cols": 8`, `"dirCols": [0,1,2,3,4,5,6,7]`). Column order of the 8-col sheet is dir 0..7 left to right, matching the existing zombie sheet.
+Generate only 0-4 (5 columns). Mirror support is a pipeline TODO. Until it lands, make the 8-column sheet yourself: copy column 4 -> col 6, column 3 -> col 7, column 2 -> col 8 (flip horizontally, same cell size) and use the 8-column manifest (`"cols": 8`, `"dirCols": [0,1,2,3,4,5,6,7]`). Column order of the 8-col sheet is dir 0..7 left to right.
 
 ## 4. Sheet templates
 
 All sources go in `assets/sheets/`. Sizes are targets; any size works if the grid is uniform (see section 7).
 
-### (a) 8-direction enemy: 5 cols x 12 rows, 1024x1536 portrait (cell about 205x128)
+### (a) Four-way enemies
 
-Columns = directions 0-4. Rows = frames.
-
-| Row | Anim | fps | Loop |
-|---|---|---|---|
-| 0 | idle (1 frame) | 4 | yes |
-| 1-6 | walk 1-6 | 8 | yes |
-| 7-9 | attack 1-3 | 8 | no |
-| 10 | pain (1) | 6 | no |
-| 11 | death 1-5, **columns 0-4 = frames**, front only | 6 | no |
-
-```json
-{
-  "source": "assets/sheets/zombie_runner.png",
-  "name": "zombie_runner",
-  "mode": "grid",
-  "anchor": "feet",
-  "anchorX": "torso",
-  "directions": 8,
-  "scale": 1,
-  "grid": { "cols": 5, "rows": 12, "inset": 8, "minComponentArea": 12 },
-  "anims": {
-    "idle":   { "rows": [0], "dirCols": [0, 1, 2, 3, 4], "fps": 4, "loop": true },
-    "walk":   { "rows": [1, 2, 3, 4, 5, 6], "dirCols": [0, 1, 2, 3, 4], "fps": 8, "loop": true },
-    "attack": { "rows": [7, 8, 9], "dirCols": [0, 1, 2, 3, 4], "fps": 8, "loop": false },
-    "pain":   { "rows": [10], "dirCols": [0, 1, 2, 3, 4], "fps": 6, "loop": false },
-    "death":  { "cells": [[[0, 11], [1, 11], [2, 11], [3, 11], [4, 11]]], "fps": 6, "loop": false }
-  }
-}
-```
-
-Use `"anchorX": "torso"` for walkers (feet swing during the cycle) and `"body"` for dogs and lying poses. With the interim 8-column sheet change `cols` to 8 and every `dirCols` to `[0,1,2,3,4,5,6,7]`, and put death in columns 0-4 of the last row.
-Run: `npm run sprites -- zombie_runner` (or `npm run sprites` for all manifests).
+Use the [four-way layout](#four-way-enemy-views) and the [Possessed motion manifest](../tools/sprites/manifests/possessed-motion.json). Rebuild with `npm run sprites -- possessed-motion` and check the profile and rear anchors.
 
 ### (b) First-person weapon viewmodel: bands, 1536x1024 landscape
 
@@ -225,50 +185,6 @@ Run `npm run sprites -- hud` to build the PNGs in `public/sprites/hud/`. Preview
 Workflow: new chat per asset family, paste the prompt, attach the reference image(s) it names. If it drifts, see section 8.
 The line "No green anywhere in the art" protects the key colour; for the magenta interim, replace the colour phrase and the sentence.
 Common style (already inside each prompt): gritty 90s FPS pixel art, modern zombie outbreak, night and rain, muted palette with red accents.
-
-### 5.1 Zombie walker (re-do with all fixes)
-
-Attach `assets/concept/Pixel-Art Zombie Sprite Sheet.png` and the alley concept.
-
-```
-Create ONE pixel-art character sprite sheet for a retro 90s first-person shooter (Wolfenstein 3D / Doom era), gritty modern zombie outbreak, night and rain, muted desaturated palette with red blood accents. Use the attached sheet ONLY as the character reference: same man, same torn brown jacket, grey vest, dark jeans, same face, same blood spots.
-SHEET: portrait 1024x1536 px, exactly 5 columns x 12 rows of equal cells (about 205x128 px), one frame per cell, no gutters.
-COLUMNS (directions): 1 facing the viewer, 2 front three-quarter turned to screen-left, 3 left profile facing screen-left, 4 back three-quarter turned away, 5 straight back view.
-ROWS top to bottom: 1 idle stand; 2-7 walk cycle frames 1-6 (shambling, arms hanging, contact/down/pass/contact/down/pass); 8-10 attack frames 1-3 (wind-up, lunge with claws, recover); 11 pain flinch; 12 death frames 1-5 in columns 1-5, front view only (hit, stagger, drop to knees, fall, lying flat).
-BACKGROUND: perfectly flat pure #00FF00, a single colour, no noise, gradient or vignette. No grid lines, no borders, no labels, no text, no numbers, no ground shadow, no floor. No green anywhere in the character.
-CAMERA: straight-on, eye level, orthographic, no top-down tilt, no perspective. Light from top-left, warm.
-SCALE: the standing figure is about 100 px tall, identical scale in every cell (death poses excepted). The soles of the feet sit on the exact same baseline row in every cell (118 px from the cell top). The body is centred horizontally in the cell, with at least 12 px of empty margin to every cell edge. Nothing crosses a cell boundary.
-STYLE: true hard-edged pixel art, about 24 colours, 1 px dark outline, no anti-aliasing against the background, no dithering on the background.
-Every column must show the SAME character at the SAME size and proportions.
-```
-
-### 5.2 Runner zombie
-
-```
-Create ONE pixel-art character sprite sheet for a retro 90s first-person shooter, gritty modern zombie outbreak, night and rain, muted palette with red accents. Character: a lean, fast RUNNER zombie, young man, torn dark-grey hoodie hanging off one shoulder, ripped jeans, bare scuffed feet in worn sneakers, gaunt face, wild hair, hunched forward sprinting posture, long arms, blood on mouth and hands.
-SHEET: portrait 1024x1536 px, exactly 5 columns x 12 rows of equal cells (about 205x128 px), one frame per cell, no gutters.
-COLUMNS (directions): 1 facing the viewer, 2 front three-quarter turned to screen-left, 3 left profile facing screen-left, 4 back three-quarter turned away, 5 straight back.
-ROWS top to bottom: 1 idle (twitching, crouched); 2-7 run cycle frames 1-6 (fast loping sprint); 8-10 attack 1-3 (leap, slash, recover); 11 pain; 12 death 1-5 in columns 1-5, front view only.
-BACKGROUND: perfectly flat pure #00FF00, one colour, no noise or gradient. No grid lines, borders, labels, text, ground shadow or floor. No green in the character.
-CAMERA: straight-on, eye level, orthographic, no tilt, no perspective. Light from top-left, warm.
-SCALE: standing figure about 96 px tall in every cell, identical scale across cells (death excepted). Feet on the exact same baseline row (118 px from the cell top) in every cell, body centred horizontally, at least 12 px margin to cell edges, nothing crosses a cell boundary.
-STYLE: hard-edged pixel art, about 24 colours, 1 px dark outline, no anti-aliasing against the background. Same character and proportions in every cell.
-```
-
-### 5.3 Brute zombie (butcher-apron giant)
-
-Attach the alley concept (the big bald zombie in the bloody apron).
-
-```
-Create ONE pixel-art character sprite sheet for a retro 90s first-person shooter, gritty modern zombie outbreak, muted palette with red accents. Character: the huge BRUTE zombie from the attached image, bald, massively wide shoulders, belly, blood-soaked butcher apron, thick bare arms, dark trousers, heavy boots. Slow heavy stomping movement. Draw him about 25% taller and twice as wide as a normal man.
-SHEET: portrait 1024x1536 px, exactly 5 columns x 12 rows of equal cells (about 205x128 px), one frame per cell, no gutters.
-COLUMNS (directions): 1 facing the viewer, 2 front three-quarter turned to screen-left, 3 left profile facing screen-left, 4 back three-quarter turned away, 5 straight back.
-ROWS top to bottom: 1 idle (breathing, arms hanging); 2-7 walk frames 1-6 (heavy stomp, shoulders sway); 8-10 attack 1-3 (raise both fists, slam down, recover); 11 pain; 12 death 1-5 in columns 1-5, front view only (stagger, drop to knees, topple forward, lying, lying settled).
-BACKGROUND: perfectly flat pure #00FF00, one colour, no noise. No grid lines, borders, labels, text, ground shadow or floor. No green in the character.
-CAMERA: straight-on, eye level, orthographic, no tilt, no perspective. Light from top-left, warm.
-SCALE: standing figure about 118 px tall and at most 90 px wide, identical scale in every cell (death excepted). Boots on the exact same baseline row (124 px from the cell top) in every cell, body centred horizontally, at least 6 px margin to cell edges, nothing crosses a cell boundary.
-STYLE: hard-edged pixel art, about 24 colours, 1 px dark outline, no anti-aliasing against the background. Same character in every cell.
-```
 
 ### 5.4 Zombie dog
 
@@ -377,7 +293,7 @@ Create a square, three-by-three pixel-art portrait sheet of the same dark-haired
 2. Open `tools/sprites/out/<name>-debug.png`: every frame in its yellow box with the red anchor cross at the soles (characters) or bottom-right (weapons). Good: crosses sit on the feet, sizes in a row look alike, no pink fringe, no stray label glyphs or grid pixels.
 3. Open `tools/sprites/out/<name>-overlay-<anim>[-dN].png` (frames stacked at 30% on their anchors, yellow line = baseline). Good: one crisp silhouette, feet on the yellow line, torso nearly static, only limbs ghosting. Bad: doubled heads or gun outlines (breathing, scale drift).
 4. `npm run dev`, then open `http://localhost:5173/tools/sprites/preview.html` and play every anim and direction. Good: walk does not bob or slide, directions rotate smoothly, gun does not jump between frames.
-5. Remember the 5 -> 8 direction mirror step (section 3) before final extraction until mirror support exists.
+5. Check the front, profile and rear poses in the sprite preview.
 
 ## 7. What the pipeline tolerates (from `extract.ts` / `lib.ts`)
 
@@ -392,7 +308,7 @@ Create a square, three-by-three pixel-art portrait sheet of the same dark-haired
 
 - **Iterate one row at a time** when consistency breaks (especially walk cycles and reloads). Generate each row as a 5x1 or 6x1 image with the same prompt and stitch rows in an editor at identical cell sizes.
 - Say: "use the previous image as the reference for the character; same character, same proportions, same colours". Re-attach it every turn; ChatGPT forgets.
-- **Upload the existing sheet** (zombie or shotgun) as a style reference, and say what to change ("same design, but flat background, no grid, 6 walk frames").
+- **Upload the existing sheet** (Possessed or shotgun) as a style reference, and say what to change ("same design, but flat background, no grid, 6 walk frames").
 - Ask for "a sprite sheet on a flat chroma-key #00FF00 background". It often paints a noisy background anyway: reply "the background must be exactly one flat colour, no texture".
 - It often ignores exact pixel sizes. Do not fight it: accept any size with a uniform grid (section 7) and set `scale` in the manifest. Ask for a different grid before accepting a misaligned one.
 - It likes to add labels and grid lines. Say it twice: "no text, no labels, no grid lines, no outlines around cells".

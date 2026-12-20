@@ -27,7 +27,7 @@ it('prefers a hidden pit spawn over a visible one and waits for the last kill', 
   const { ctx, spawner } = setup();
   const points = [{ x: 12.5, y: 7.5 }, { x: 12.5, y: 4.5 }];
   const waves = new WaveDirector(ctx, spawner, points, [
-    { count: 1, mix: { walker: 1 }, interval: 1, maxAlive: 1 },
+    { count: 1, mix: { possessed: 1 }, interval: 1, maxAlive: 1 },
   ]);
   spawner.spawn.mockImplementation(() => spawner.aliveCount++);
   const sight = vi.spyOn(ctx.map, 'lineOfSight');
@@ -35,7 +35,7 @@ it('prefers a hidden pit spawn over a visible one and waits for the last kill', 
   waves.update(0.5);
   expect(sight.mock.results.map((r) => r.value)).toEqual([true, false]);
   expect(sight.mock.calls[1][5]).toBeCloseTo(-0.37);
-  expect(spawner.spawn).toHaveBeenCalledWith(12.5, 4.5, 'walker');
+  expect(spawner.spawn).toHaveBeenCalledWith(12.5, 4.5, 'possessed');
   expect(waves.phase).toBe('active');
   spawner.aliveCount = 0;
   waves.update(0.1);
@@ -46,7 +46,7 @@ it('keeps a wave pending when every marker is occupied', () => {
   const { ctx, spawner } = setup();
   const canSpawn = vi.fn(() => false);
   const waves = new WaveDirector(ctx, { ...spawner, canSpawn }, [{ x: 12.5, y: 7.5 }], [
-    { count: 1, mix: { walker: 1 }, interval: 1, maxAlive: 1 },
+    { count: 1, mix: { possessed: 1 }, interval: 1, maxAlive: 1 },
   ]);
   waves.update(5);
   waves.update(0.5);

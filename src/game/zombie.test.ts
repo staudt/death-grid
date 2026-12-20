@@ -10,6 +10,8 @@ import type { GameContext } from './types';
 import { Zombie, type EnemyPreview } from './zombie';
 import { ZombieManager } from './zombies';
 import type { Input } from '../input/input';
+import type { EnemyName } from './roster';
+import sprinterCombat from '../../public/sprites/sprinter-combat.json';
 import sprinterMotion from '../../public/sprites/sprinter-motion.json';
 import sprinterLeap from '../../public/sprites/sprinter-leap.json';
 import { tracePellet, Weapons } from './weapons';
@@ -197,24 +199,18 @@ describe('FlowField', () => {
 /* ---------------------------------- FSM ---------------------------------- */
 
 function mockAtlas(): LoadedAtlas {
-  const frames = Array.from({ length: 61 }, () => ({ x: 0, y: 0, w: 1, h: 1, ax: 0, ay: 0 }));
-  const dirs = (start: number, n: number) => Array.from({ length: 8 }, (_, d) => Array.from({ length: n }, (_, i) => start + d * n + i));
-  return {
-    name: 'zombie',
-    image: '',
-    directions: 8,
-    refHeight: 120,
-    frames,
-    anims: {
-      idle: { frames: dirs(0, 1), fps: 4, loop: true },
-      walk: { frames: dirs(8, 4), fps: 6, loop: true },
-      attack: { frames: dirs(40, 2), fps: 6, loop: false },
-      death: { frames: [[56, 57, 58, 59, 60]], fps: 6, loop: false },
-    },
-    pw: 1,
-    ph: 1,
-    pixels: new Uint32Array(1),
-  };
+  return { ...combatSheet, pw: 1, ph: 1, pixels: new Uint32Array(1) };
+}
+
+function manager(ctx: GameContext) {
+  const atlas = mockAtlas();
+  const heavy = { ...atlas, ...heavySheet };
+  return new ZombieManager(ctx, undefined, new Map<EnemyName, EnemyPreview>([
+    ['possessed', { kind: 'possessed', motion: { ...atlas, ...possessed }, combat: atlas }],
+    ['sprinter', { kind: 'sprinter', motion: { ...atlas, ...sprinterMotion }, combat: { ...atlas, ...sprinterCombat }, leap: { ...atlas, ...sprinterLeap } }],
+    ['bruiser', { kind: 'bruiser', motion: heavy, combat: heavy, carry: { ...atlas, ...carrySheet },
+      rotary: { ...atlas, ...rotarySheet }, boot: { ...atlas, ...bootSheet } }],
+  ]));
 }
 
 function mockCtx(rows: string[], px: number, py: number) {
@@ -224,7 +220,7 @@ function mockCtx(rows: string[], px: number, py: number) {
     player: Object.assign(new Player(), { x: px, y: py }),
     time: 0,
     rng: makeRng(7),
-    atlases: new Map([['zombie', mockAtlas()]]),
+    atlases: new Map<string, LoadedAtlas>(),
     actors: [] as unknown[],
     effects: { blood: vi.fn(), bloodPool: vi.fn(), impact: vi.fn(), shell: vi.fn(), update: vi.fn(), collectSprites: vi.fn() },
     sfx: { play: vi.fn(), setListener: vi.fn(), setAmbience: vi.fn(), setVolume: vi.fn(), unlock: vi.fn() },
@@ -270,12 +266,12 @@ describe('player melee guard', () => {
 describe('Zombie FSM', () => {
   const room = ['###########', '#.........#', '#.........#', '#.........#', '###########'];
 
-  function revolverHit(height: number, distance = 2, kind: 'walker' | 'brute' = 'walker') {
+  function revolverHit(height: number, distance = 2, kind: 'possessed' | 'bruiser' = 'possessed') {
     const { ctx, raw } = mockCtx(room, 7.5, 6.5);
     raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
     const hitMarker = vi.fn();
     Object.assign(raw, { shake: vi.fn(), kick: vi.fn(), hud: { hitMarker } });
-    const mgr = new ZombieManager(ctx);
+    const mgr = manager(ctx);
     const z = mgr.spawn(7.5 + distance, 6.5, kind);
     run(mgr, raw, 0.62);
     z.x = 7.5 + distance;
@@ -298,7 +294,7 @@ describe('Zombie FSM', () => {
     expect(head.raw.sfx.play).toHaveBeenCalledWith('headshot', expect.anything());
     const torso = revolverHit(0.765);
     expect(torso.z.hp).toBeCloseTo(60 - 36);
-    const surviving = revolverHit(0.86, 2, 'brute');
+    const surviving = revolverHit(0.86, 2, 'bruiser');
     expect(surviving.z.alive).toBe(true);
     expect(surviving.raw.effects.blood.mock.calls[0][5]).toBeGreaterThan(torso.raw.effects.blood.mock.calls[0][5]);
     expect(head.raw.effects.blood.mock.calls[0][5]).toBe(20);
@@ -328,9 +324,11 @@ describe('Zombie FSM', () => {
     z.hurt(30, { z: 0.2, force: 1, dirX: 1, dirY: 0 });
     expect(z.state).toBe('down');
     run(mgr, raw, 1);
+    expect(z.state).toBe('getUp');
+    run(mgr, raw, 0.25);
     expect(z.state).toBe('chase');
     expect(revolverHit(0.26, 1.51).z.state).toBe('pain');
-    expect(revolverHit(0.26, 1.3, 'brute').z.state).toBe('pain');
+    expect(revolverHit(0.26, 1.3, 'bruiser').z.state).toBe('pain');
   });
 
   function sprinterPreview() {
@@ -340,7 +338,7 @@ describe('Zombie FSM', () => {
     Object.assign(raw, { shake: vi.fn(), kick: vi.fn(), hud: { hitMarker: vi.fn() } });
     const motion = { ...mockAtlas(), ...sprinterMotion };
     const leap = { ...mockAtlas(), ...sprinterLeap };
-    const mgr = new ZombieManager(ctx, { kind: 'runner', motion, combat: mockAtlas(), leap });
+    const mgr = new ZombieManager(ctx, { kind: 'sprinter', motion, combat: mockAtlas(), leap });
     const z = mgr.spawn(8.5, 6.5);
     run(mgr, raw, 0.65);
     return { mgr, raw, z, ctx };
@@ -435,7 +433,7 @@ describe('Zombie FSM', () => {
     const rotary = weapon === 'rotary' ? { ...mockAtlas(), ...rotarySheet } : undefined;
     const boot = rotary ? { ...mockAtlas(), ...bootSheet } : undefined;
     const carry = rotary ? { ...mockAtlas(), ...carrySheet } : undefined;
-    const mgr = new ZombieManager(ctx, { kind: rotary ? 'brute' : 'walker', motion, combat, rotary, boot, carry, electric: weapon === 'electric' });
+    const mgr = new ZombieManager(ctx, { kind: rotary ? 'bruiser' : 'possessed', motion, combat, rotary, boot, carry, electric: weapon === 'electric' });
     const z = mgr.spawn(1.4, 1.5);
     run(mgr, raw, 0.62);
     return { mgr, raw, z, ctx };
@@ -511,7 +509,7 @@ describe('Zombie FSM', () => {
   it('intercepts an orb, drops, then fights its caster instead of pursuing the player', () => {
     const { ctx, raw } = mockCtx(room, 6, 1.5);
     raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
-    const variant = { kind: 'walker' as const, motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet } };
+    const variant = { kind: 'possessed' as const, motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet } };
     const mgr = new ZombieManager(ctx, undefined, new Map<'electrician' | 'possessed', EnemyPreview>([
       ['electrician', { ...variant, electric: true }], ['possessed', variant],
     ]));
@@ -928,8 +926,8 @@ describe('Zombie FSM', () => {
 
   it('spawns, chases, attacks, damages the player once per swing, and returns to chase', () => {
     const { ctx, raw } = mockCtx(room, 8.5, 2.5);
-    const mgr = new ZombieManager(ctx);
-    const z = mgr.spawn(2.5, 2.5, 'walker');
+    const mgr = manager(ctx);
+    const z = mgr.spawn(2.5, 2.5, 'possessed');
     expect(z.state).toBe('spawning');
     expect(ctx.actors).toContain(z);
     const seen = new Set<string>();
@@ -952,8 +950,8 @@ describe('Zombie FSM', () => {
 
   it('no damage if the player steps out of reach before the claws land', () => {
     const { ctx, raw } = mockCtx(room, 3.4, 2.5);
-    const mgr = new ZombieManager(ctx);
-    const z = mgr.spawn(2.5, 2.5, 'walker');
+    const mgr = manager(ctx);
+    const z = mgr.spawn(2.5, 2.5, 'possessed');
     run(mgr, raw, 0.7); // spawn done, probably attacking soon
     let guard = 0;
     while (z.state !== 'attack' && guard++ < 300) run(mgr, raw, 1 / 60);
@@ -965,28 +963,28 @@ describe('Zombie FSM', () => {
 
   it('dies, reports the kill, leaves a corpse, and ignores further hits', () => {
     const { ctx, raw } = mockCtx(room, 8.5, 2.5);
-    const mgr = new ZombieManager(ctx);
-    const z = mgr.spawn(5.5, 2.5, 'walker');
+    const mgr = manager(ctx);
+    const z = mgr.spawn(5.5, 2.5, 'possessed');
     expect(z.hurt(30, { z: 0.5, force: 1, dirX: 1, dirY: 0 })).toBe(false);
     expect(raw.sfx.play).toHaveBeenCalledWith('zombie_hurt', expect.anything());
     expect(z.hurt(100, { z: 0.9, force: 3, dirX: 1, dirY: 0 })).toBe(true);
     expect(z.alive).toBe(false);
     expect(z.state).toBe('dead');
     expect(raw.onKill).toHaveBeenCalledWith(z, true);
-    expect(raw.effects.bloodPool).toHaveBeenCalledTimes(1);
+    expect(raw.effects.bloodPool).not.toHaveBeenCalled();
     expect(raw.effects.blood).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), 1, 0, 40);
     expect(z.hurt(10, { z: 0.5, force: 0, dirX: 0, dirY: 0 })).toBe(false);
     expect(mgr.aliveCount).toBe(0);
     run(mgr, raw, 2);
-    expect(z.frameFor(0, 0)).toBe(60); // last death frame
+    expect(z.frameFor(0, 0)).toBe(combatSheet.anims.death.frames[0].at(-1));
   });
 
   it('culls the oldest corpses beyond the cap and removes them from ctx.actors', () => {
     const { ctx, raw } = mockCtx(room, 8.5, 2.5);
-    const mgr = new ZombieManager(ctx);
-    const first = mgr.spawn(2.5, 2.5, 'walker');
+    const mgr = manager(ctx);
+    const first = mgr.spawn(2.5, 2.5, 'possessed');
     first.hurt(999, { z: 0.5, force: 0, dirX: 0, dirY: 0 });
-    for (let i = 0; i < 45; i++) mgr.spawn(3 + (i % 5) * 0.4, 2.5, 'walker').hurt(999, { z: 0.5, force: 0, dirX: 0, dirY: 0 });
+    for (let i = 0; i < 45; i++) mgr.spawn(3 + (i % 5) * 0.4, 2.5, 'possessed').hurt(999, { z: 0.5, force: 0, dirX: 0, dirY: 0 });
     run(mgr, raw, 0.05);
     expect(mgr.zombies.length).toBe(40);
     expect(ctx.actors.length).toBe(40);
@@ -1000,21 +998,21 @@ describe('Zombie FSM', () => {
     const { ctx, raw } = mockCtx(room, 4.5, 10.5);
     const bank = createBank(textures);
     raw.map = new GameMap(testbed as unknown as LevelData, bank);
-    const mgr = new ZombieManager(ctx);
-    const runner = mgr.spawn(9.5, 10.5, 'runner');
-    for (let i = 0; i < 600 && runner.x > 6.5; i++) {
+    const mgr = manager(ctx);
+    const sprinter = mgr.spawn(9.5, 10.5, 'sprinter');
+    for (let i = 0; i < 600 && sprinter.x > 6.5; i++) {
       raw.map.updateDoors(1 / 60);
       run(mgr, raw, 1 / 60);
     }
     expect(raw.map.doors[0].open).toBe(1);
-    expect(runner.x).toBeLessThanOrEqual(6.5);
+    expect(sprinter.x).toBeLessThanOrEqual(6.5);
   });
 
   it('opens a closed door in the way and reaches the player behind it', () => {
     const rows = ['###########', '#....#....#', '#....D....#', '#....#....#', '###########'];
     const { ctx, raw, map } = mockCtx(rows, 8.5, 2.5);
-    const mgr = new ZombieManager(ctx);
-    const z = mgr.spawn(1.5, 2.5, 'runner');
+    const mgr = manager(ctx);
+    const z = mgr.spawn(1.5, 2.5, 'sprinter');
     let reached = false;
     for (let t = 0; t < 15 && !reached; t += 1 / 60) {
       raw.time += 1 / 60;
@@ -1039,40 +1037,40 @@ describe('Zombie FSM', () => {
 
   it.each(['pain', 'knockdown', 'down', 'getUp'] as const)('steers around a living %s body without moving it', state => {
     const { ctx } = mockCtx(room, 7, 2.5);
-    const mgr = new ZombieManager(ctx);
-    const body = mgr.spawn(5, 2.5, 'brute');
+    const mgr = manager(ctx);
+    const body = mgr.spawn(5, 2.5, 'bruiser');
     body.state = state;
-    const runner = mgr.spawn(4.3, 2.5, 'runner');
-    runner.state = 'chase';
+    const sprinter = mgr.spawn(4.3, 2.5, 'sprinter');
+    sprinter.state = 'chase';
     // Freeze the blocker in this pose while the pursuer completes its detour.
     for (let frame = 0; frame < 150; frame++) {
       ctx.time += 1 / 60;
-      runner.update(1 / 60, mgr.zombies);
-      expect(Math.hypot(body.x - runner.x, body.y - runner.y)).toBeGreaterThanOrEqual(body.radius + runner.radius - 1e-8);
+      sprinter.update(1 / 60, mgr.zombies);
+      expect(Math.hypot(body.x - sprinter.x, body.y - sprinter.y)).toBeGreaterThanOrEqual(body.radius + sprinter.radius - 1e-8);
     }
-    expect(runner.x).toBeGreaterThan(body.x + body.radius);
+    expect(sprinter.x).toBeGreaterThan(body.x + body.radius);
   });
 
   it('waits in a choke point until a downed enemy dies, including for spawns', () => {
     const { ctx } = mockCtx(['#########', '#.......#', '#########'], 6.5, 1.5);
-    const mgr = new ZombieManager(ctx);
+    const mgr = manager(ctx);
     const body = mgr.spawn(4, 1.5);
     body.state = 'down';
-    const runner = mgr.spawn(3.4, 1.5, 'runner');
-    runner.state = 'chase';
-    for (let frame = 0; frame < 90; frame++) runner.update(1 / 60, mgr.zombies);
-    expect(runner.x).toBeLessThan(4);
-    expect(mgr.canSpawn(4.4, 1.5, 'walker')).toBe(false);
+    const sprinter = mgr.spawn(3.4, 1.5, 'sprinter');
+    sprinter.state = 'chase';
+    for (let frame = 0; frame < 90; frame++) sprinter.update(1 / 60, mgr.zombies);
+    expect(sprinter.x).toBeLessThan(4);
+    expect(mgr.canSpawn(4.4, 1.5, 'possessed')).toBe(false);
     body.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
-    expect(mgr.canSpawn(4.4, 1.5, 'walker')).toBe(true);
+    expect(mgr.canSpawn(4.4, 1.5, 'possessed')).toBe(true);
     run(mgr, ctx, 2);
-    expect(runner.x).toBeGreaterThan(4.5);
+    expect(sprinter.x).toBeGreaterThan(4.5);
   });
 
   it('keeps zombies from stacking on each other', () => {
     const { ctx, raw } = mockCtx(room, 9, 2.5);
-    const mgr = new ZombieManager(ctx);
-    for (let i = 0; i < 6; i++) mgr.spawn(2.5 + i * 0.02, 2.5, 'walker');
+    const mgr = manager(ctx);
+    for (let i = 0; i < 6; i++) mgr.spawn(2.5 + i * 0.02, 2.5, 'possessed');
     run(mgr, raw, 4);
     let minD = Infinity;
     const zs = mgr.zombies;
@@ -1083,13 +1081,13 @@ describe('Zombie FSM', () => {
 
   it('exposes Zombie as an Actor with kind stats', () => {
     const { ctx } = mockCtx(room, 8.5, 2.5);
-    const mgr = new ZombieManager(ctx);
-    const b = mgr.spawn(5, 2, 'brute');
-    const r = mgr.spawn(4, 2, 'runner');
+    const mgr = manager(ctx);
+    const b = mgr.spawn(5, 2, 'bruiser');
+    const r = mgr.spawn(4, 2, 'sprinter');
     expect(b).toBeInstanceOf(Zombie);
     expect(b.hp).toBe(220);
     expect(b.height).toBeCloseTo(0.88, 1);
-    expect(r.hp).toBe(40);
+    expect(r.hp).toBe(120);
     expect(mgr.nearest(4.1, 2)).toBe(r);
     const out: import('../render/sprites').WorldSprite[] = [];
     mgr.collectSprites(out, 0, 0);
@@ -1113,7 +1111,7 @@ describe('machete attacks', () => {
     Object.assign(raw, { shake: vi.fn(), hud: { hitMarker: vi.fn() } });
     const heavy = attack === 'jump vs Bruiser';
     const mgr = new ZombieManager(ctx, {
-      kind: heavy ? 'brute' : 'walker', electric: attack === 'charged',
+      kind: heavy ? 'bruiser' : 'possessed', electric: attack === 'charged',
       motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet },
     });
     const target = mgr.spawn(3.4, 1.5);
@@ -1150,22 +1148,22 @@ describe('machete attacks', () => {
 
 describe('player kick', () => {
   it.each([
-    ['walker', 0.5, 33, 'knockdown'],
-    ['walker', 1, 45, 'knockdown'],
-    ['brute', 0.5, 33, 'pain'],
-    ['brute', 1, 45, 'knockdown'],
+    ['possessed', 0.5, 33, 'knockdown'],
+    ['possessed', 1, 45, 'knockdown'],
+    ['bruiser', 0.5, 33, 'pain'],
+    ['bruiser', 1, 45, 'knockdown'],
   ] as const)('charges against a %s at power %f', (kind, charge, damage, reaction) => {
     const { ctx, raw } = mockCtx(['#####'], 2.25, 1.5);
     raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
     ctx.shake = vi.fn();
-    const mgr = new ZombieManager(ctx);
+    const mgr = manager(ctx);
     const z = mgr.spawn(3.4, 1.5, kind);
     z.state = 'chase';
     mgr.kick(charge);
     expect(z.hp).toBe(z.maxHp - damage);
     expect(z.state).toBe(reaction);
     run(mgr, raw, 0.2);
-    if (kind === 'walker') expect(z.x - 3.4).toBeGreaterThan(charge === 1 ? 1.5 : 1);
+    if (kind === 'possessed') expect(z.x - 3.4).toBeGreaterThan(charge === 1 ? 1.5 : 1);
   });
 
   function kickPossessed(sprinting: boolean, jumping: boolean, charge = 0) {
@@ -1173,7 +1171,7 @@ describe('player kick', () => {
     raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
     ctx.shake = vi.fn();
     Object.assign(raw.player, { sprinting, vx: sprinting ? 4 : 0, z: jumping ? 0.3 : 0 });
-    const mgr = new ZombieManager(ctx, { kind: 'walker', motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet } });
+    const mgr = new ZombieManager(ctx, { kind: 'possessed', motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet } });
     const z = mgr.spawn(3.4, 1.5);
     z.state = 'chase';
     mgr.kick(charge);
@@ -1202,7 +1200,7 @@ describe('player kick', () => {
     const { ctx, raw } = mockCtx(['#####'], 2.25, 1.5);
     raw.map = new GameMap(testbed as unknown as LevelData, createBank(textures));
     ctx.shake = vi.fn();
-    const variant = { kind: 'walker' as const, motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet } };
+    const variant = { kind: 'possessed' as const, motion: { ...mockAtlas(), ...possessed }, combat: { ...mockAtlas(), ...combatSheet } };
     const mgr = new ZombieManager(ctx, undefined, new Map([['possessed', variant]]));
     const z = mgr.spawn(3, 1.5, 'possessed');
     z.state = 'chase';

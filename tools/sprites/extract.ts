@@ -2,7 +2,7 @@
  * Sprite sheet extraction tool.
  *
  *   npm run sprites                 # every manifest in tools/sprites/manifests
- *   npm run sprites -- zombie       # one manifest (name or path)
+ *   npm run sprites -- props       # one manifest (name or path)
  *
  * Reads a manifest + the concept PNG, chroma-keys the magenta background, splits the sheet into
  * frames (grid or horizontal bands), computes anchors and writes:

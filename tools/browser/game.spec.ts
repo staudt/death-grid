@@ -211,7 +211,7 @@ test('a kick blocks held fire until the weapon comes back up', async ({ page }) 
   await page.mouse.up();
 });
 
-test('a low .38 hit trips a nearby walker and a headshot finishes it after recovery', async ({ page }) => {
+test('a low .38 hit trips a nearby Possessed and a headshot finishes it after recovery', async ({ page }) => {
   await page.goto('/?level=testbed');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
@@ -363,6 +363,24 @@ test('last magazine warns above the reticle until ammo is picked up', async ({ p
   await page.mouse.up();
   await page.evaluate(() => window.game.weapons.addAmmo('9MM', 30));
   await expect(prompt).not.toHaveText('NO AMMO');
+});
+
+test('survival loads the current wave roster without the retired atlas', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => requests.push(new URL(request.url()).pathname));
+  await page.goto('/?level=alley');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  const kinds = await page.evaluate(() => {
+    const g = window.game;
+    g.waves!.update(5);
+    g.waves!.update(0.5);
+    g.zombies.spawn(3.5, 3.5, 'sprinter');
+    g.zombies.spawn(4.5, 3.5, 'bruiser');
+    return g.zombies.zombies.map(z => z.kind);
+  });
+  expect(kinds).toEqual(['possessed', 'sprinter', 'bruiser']);
+  expect(requests.some(path => path.includes('/sprites/zombie.'))).toBe(false);
 });
 
 test('start a survival run, walk, pause and restart', async ({ page }) => {

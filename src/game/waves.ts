@@ -20,11 +20,11 @@ export interface WaveDef {
 }
 
 export const DEFAULT_WAVES: WaveDef[] = [
-  { count: 8, mix: { walker: 1 }, interval: 1.6, maxAlive: 6 },
-  { count: 14, mix: { walker: 4, runner: 1 }, interval: 1.2, maxAlive: 9 },
-  { count: 20, mix: { walker: 4, runner: 2, brute: 0.5 }, interval: 1.0, maxAlive: 12 },
-  { count: 26, mix: { walker: 3, runner: 3, brute: 1 }, interval: 0.8, maxAlive: 14 },
-  { count: 34, mix: { walker: 3, runner: 3, brute: 1.5 }, interval: 0.6, maxAlive: 18 },
+  { count: 8, mix: { possessed: 1 }, interval: 1.6, maxAlive: 6 },
+  { count: 14, mix: { possessed: 4, sprinter: 1 }, interval: 1.2, maxAlive: 9 },
+  { count: 20, mix: { possessed: 4, sprinter: 2, bruiser: 0.5 }, interval: 1.0, maxAlive: 12 },
+  { count: 26, mix: { possessed: 3, sprinter: 3, bruiser: 1 }, interval: 0.8, maxAlive: 14 },
+  { count: 34, mix: { possessed: 3, sprinter: 3, bruiser: 1.5 }, interval: 0.6, maxAlive: 18 },
 ];
 
 export type WavePhase = 'intermission' | 'active' | 'victory';

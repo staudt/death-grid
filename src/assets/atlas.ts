@@ -33,7 +33,7 @@ export interface AtlasAnim {
 
 export interface SpriteAtlas {
   name: string;
-  /** PNG file name relative to the json (e.g. "zombie.png"). */
+  /** PNG file name relative to the json (e.g. "possessed-motion.png"). */
   image: string;
   /** 1 for non-directional (weapons), 8 for directional world sprites. */
   directions: number;

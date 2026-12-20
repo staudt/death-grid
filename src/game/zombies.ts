@@ -3,7 +3,7 @@ import { ElectricOrbs } from './electricOrbs';
 import { PLAYER_RADIUS } from './player';
 import { FlowField } from './pathing';
 import type { GameContext } from './types';
-import { isSpecial, type EnemyName, type Special } from './roster';
+import type { EnemyName } from './roster';
 import { Zombie, zombieHeight, zombieRadius, type EnemyPreview } from './zombie';
 
 /** Dead zombies kept around as corpses before the oldest are removed. */
@@ -21,7 +21,7 @@ export class ZombieManager {
   constructor(
     private readonly ctx: GameContext,
     private readonly preview?: EnemyPreview,
-    private readonly roster?: ReadonlyMap<Special, EnemyPreview>,
+    private readonly roster?: ReadonlyMap<EnemyName, EnemyPreview>,
   ) {
     this.orbs = new ElectricOrbs(ctx);
   }
@@ -65,22 +65,23 @@ export class ZombieManager {
     this.ctx.shake(0.14 + strength * 0.16);
   }
 
+  private variant(name: EnemyName) {
+    const variant = this.preview ?? this.roster?.get(name);
+    if (!variant) throw new Error('Missing enemy assets for ' + name);
+    return variant;
+  }
+
   canSpawn(x: number, y: number, name: EnemyName) {
-    const variant = this.preview ?? (isSpecial(name) ? this.roster?.get(name) : undefined);
-    const kind = variant?.kind ?? (isSpecial(name) ? 'walker' : name);
-    const radius = zombieRadius(kind, variant);
+    const { kind } = this.variant(name);
+    const radius = zombieRadius(kind);
     const feet = this.ctx.map.floorAt(x, y);
-    const top = feet + zombieHeight(kind, variant);
+    const top = feet + zombieHeight(kind);
     return !this.zombies.some(o => o.alive && feet < o.z + o.height && o.z < top &&
       (o.x - x) ** 2 + (o.y - y) ** 2 < (o.radius + radius) ** 2);
   }
 
-  spawn(x: number, y: number, name: EnemyName = 'walker') {
-    const atlas = this.ctx.atlases.get('zombie');
-    if (!atlas) throw new Error('ZombieManager: "zombie" atlas not loaded');
-    const variant = this.preview ?? (isSpecial(name) ? this.roster?.get(name) : undefined);
-    const kind = isSpecial(name) ? 'walker' : name;
-    const z = new Zombie(this.ctx, atlas, this.field, variant?.kind ?? kind, x, y, this.orbs, variant);
+  spawn(x: number, y: number, name: EnemyName = 'possessed') {
+    const z = new Zombie(this.ctx, this.field, x, y, this.orbs, this.variant(name));
     z.z = this.ctx.map.floorAt(x, y);
     this.zombies.push(z);
     this.ctx.actors.push(z);

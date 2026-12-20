@@ -77,7 +77,7 @@ it('gives every Moonrise enemy a path to its fight and fields the whole roster',
     }
   }
   expect(new Set(spawns.map(e => e.enemy))).toEqual(new Set([
-    'walker', 'runner', 'brute', 'possessed', 'sprinter', 'electrician', 'bruiser',
+    'possessed', 'sprinter', 'electrician', 'bruiser',
   ]));
   expect(spawns.filter(e => e.group === 'plaza' && e.enemy === 'possessed')).toHaveLength(16);
 });

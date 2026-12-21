@@ -101,6 +101,54 @@ test('preview, draw and erase shared borders without affecting adjacent cells', 
   await expect(page.locator('#select')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('selecting cells leaves the live camera in place until a double-click', async ({ page }) => {
+  await page.goto('/tools/editor.html?level=testbed');
+  await page.locator('#camera').click();
+  const grid = page.locator('#grid');
+  const pixels = () => page.locator('#scene').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const start = await pixels();
+  const { width, height } = (await grid.boundingBox())!;
+  const position = { x: width / 2 + 8, y: height / 2 + 8 };
+  await grid.click({ position });
+  await expect(page.locator('h1')).not.toHaveText('Cell 7, 6');
+  await grid.press('ArrowRight');
+  expect(await pixels() === start).toBe(true);
+  await grid.dblclick({ position });
+  expect(await pixels() === start).toBe(false);
+});
+
+test('paint low walls and resize just one segment from either side', async ({ page }) => {
+  await page.goto('/tools/editor.html?level=testbed');
+  await page.locator('#edge').click();
+  const size = page.getByLabel('Wall height', { exact: true });
+  await expect(size).toHaveValue('1');
+  await size.fill('0.5');
+  const grid = page.locator('#grid');
+  const box = (await grid.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y + 5);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 40);
+  await page.mouse.up();
+  await expect(size).toHaveValue('0.5');
+  await page.locator('#select').click();
+  const west = page.getByLabel('West wall height');
+  await expect(west).toHaveValue('0.5');
+  await west.fill('0.25');
+  await west.press('Enter');
+  await grid.press('ArrowLeft');
+  const east = page.getByLabel('East wall height');
+  await expect(east).toHaveValue('0.25');
+  await grid.press('ArrowUp');
+  await expect(east).toHaveValue('0.5');
+  await page.locator('#undo').click();
+  await grid.press('ArrowDown');
+  await expect(east).toHaveValue('0.5');
+  await page.locator('#redo').click();
+  await expect(east).toHaveValue('0.25');
+});
+
 test('edit a switch from either side of the wall', async ({ page }) => {
   await page.goto('/tools/editor.html?level=testbed');
   await expect(page.locator('h1')).toHaveText('Cell 7, 6');
@@ -108,6 +156,8 @@ test('edit a switch from either side of the wall', async ({ page }) => {
   for (let i = 0; i < 6; i++) await grid.press('ArrowRight');
   for (let i = 0; i < 3; i++) await grid.press('ArrowDown');
   const south = page.getByLabel('South switch target');
+  await page.getByLabel('South wall height').fill('0.6');
+  await page.getByLabel('South wall height').press('Enter');
   await expect(south).toHaveValue('14,10n');
   await south.selectOption('7,10w');
   await grid.press('ArrowDown');

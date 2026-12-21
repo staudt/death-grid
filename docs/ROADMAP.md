@@ -14,7 +14,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
-| L5 Editor | Done | `/tools/editor.html`: block painter with a live 3D view |
+| L5 Editor | Done | `/tools/editor.html`: block painter with per-segment wall heights and a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | In progress | F2.1 switches and F2.2 encounters and exits complete. Lifts deferred |
 | Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
@@ -29,6 +29,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Editor wall height and camera.** Set Height in Edge mode for solid thin walls and railings. In the Inspector, edit Height on either side of a wall to resize that segment alone. The editor reuses a matching brush or creates one, keeping the base and switch link. Catalog edits still apply to the whole brush. In Select mode, double-click the grid to jump the live camera. Single clicks and arrow keys only change selection.
 
 **Bullet tracers.** The streaks widen toward a bright tip with a warm glow. At 640 by 360 the tip spans about nine pixels for bullets and six for pellets, with each pixel checked against world depth. Gold streaks mark each .38 shot, two pellets per shell and the first and every third subsequent SMG round in a burst. Bruisers use the same cadence in orange. Shots still resolve immediately. Player tracers start near the barrel and converge on the original hit point, skipping impacts within 0.4 tiles. The 32-slot pool in `src/render/tracers.ts` draws against world depth before rain and the weapon. Check hip fire and sights in Alley. The Rooftops knockdown browser test also times out on 3a9b648 because it stops walking when two enemies exist, while both are still idle.
 

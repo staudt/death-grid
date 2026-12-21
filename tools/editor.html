@@ -49,6 +49,9 @@
         <option value="low">Lower floor</option>
         <option value="zero">World zero</option>
       </select>
+      <label id="edgeHeightLabel" hidden>Height
+        <input id="edgeHeight" aria-label="Wall height" type="number" min="0.05" step="0.05" required title="Height above the wall base">
+      </label>
       <button id="erase" aria-pressed="false" hidden>Erase</button>
       <select id="brush" aria-label="Paint brush"></select>
       <label id="keepLabel"><input id="keep" type="checkbox" checked> Keep heights</label>
@@ -67,7 +70,7 @@
     <div id="preview" hidden>
       <div><b>Live view</b><button id="home">Player start</button></div>
       <canvas width="480" height="270" tabindex="0" id="scene" aria-label="3D preview"></canvas>
-      <span>Click grid to jump. Drag in 3D to look. WASD moves, Q/E lowers or raises.</span>
+      <span>In Select, double-click the grid to jump. Drag in 3D to look. WASD moves, Q/E lowers or raises.</span>
     </div>
     </div>
     <footer><output id="position"></output><span id="hint">Click to inspect · Drag to pan · Scroll to zoom</span></footer>

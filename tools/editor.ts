@@ -5,7 +5,7 @@ import { edgeId, HEIGHT_STEP, toV2, type LevelDataV2 } from '../src/world/levelF
 import { GameMap } from '../src/world/map';
 import { drawGrid, type GridView } from './editorGrid';
 
-import { applyBorders, borderBase, borderRun, nearestBorder, type Base, type Border } from './editorEdges';
+import { applyBorders, borderBase, borderRun, nearestBorder, resizeWall, wallHeight, type Base, type Border } from './editorEdges';
 import { createPalette } from './editorPalette';
 import { createPreview } from './editorPreview';
 import { setupFiles } from './editorFiles';
@@ -28,6 +28,7 @@ let draft: Draft;
 const brush = el<HTMLSelectElement>('brush');
 const edgeBrush = el<HTMLSelectElement>('edgeBrush');
 const edgeBase = el<HTMLSelectElement>('edgeBase');
+const edgeHeight = el<HTMLInputElement>('edgeHeight');
 const shape = el<HTMLSelectElement>('shape');
 const objectType = el<HTMLSelectElement>('objectType');
 const exploreMarkers = document.querySelectorAll<HTMLElement>('[data-explore-marker]');
@@ -37,7 +38,7 @@ const palette = createPalette(el('palette'), () => draft.current, edit, (key, ed
   setMode(edge ? 'edge' : 'paint');
   if (edge) {
     edgeBrush.value = 'local:' + key;
-    edgeBase.disabled = true;
+    updateEdgeControls(true);
   } else brush.value = key;
 });
 const disk = setupFiles(picker, drafts, load, (level) => problems(new GameMap(level, bank, { deferLighting: true })), refresh);
@@ -57,6 +58,20 @@ let mode: 'select' | 'paint' | 'edge' | 'objects' = 'select';
 let erasing = false;
 let anchor: Border | undefined;
 let preview: Border[] = [];
+
+function updateEdgeControls(reset = false) {
+  const key = edgeBrush.value;
+  const local = key.startsWith('local:');
+  const def = local ? draft.current.edgeBrushes?.[key.slice(6)] : pack.edgePresets[key];
+  const size = wallHeight(def);
+  edgeBase.disabled = erasing || local;
+  el('edgeHeightLabel').hidden = mode !== 'edge' || size === undefined;
+  edgeHeight.disabled = erasing || size === undefined;
+  const initial = size === undefined ? '' : String(size);
+  if (reset || edgeHeight.defaultValue !== initial) {
+    edgeHeight.defaultValue = edgeHeight.value = initial;
+  }
+}
 
 function refresh(loading = false) {
   map = new GameMap(draft.current, bank, { deferLighting: true });
@@ -86,7 +101,7 @@ function refresh(loading = false) {
   for (const name of Object.keys(pack.edgePresets)) edgeBrush.add(new Option(name, name));
   for (const key of Object.keys(draft.current.edgeBrushes ?? {})) edgeBrush.add(new Option('Level / ' + key, 'local:' + key));
   if ([...edgeBrush.options].some((o) => o.value === last)) edgeBrush.value = last;
-  edgeBase.disabled = erasing || edgeBrush.value.startsWith('local:');
+  updateEdgeControls(loading || last !== edgeBrush.value);
   if (!el('catalog').hidden) palette.update();
   const chosen = brush.value;
   brush.replaceChildren();
@@ -246,10 +261,33 @@ function inspect() {
     if (!edge) continue;
     heading(details, side + ' edge');
     material(edge.door ? 'Door' : 'Texture', edge.tex);
+    const edges = draft.current.edges ?? [];
+    const index = edges.findIndex(e => map.edgeSlot(e.x, e.y, e.side) === slot);
+    const size = wallHeight(draft.current.edgeBrushes?.[edges[index]?.brush]);
+    if (size !== undefined) {
+      const row = document.createElement('label');
+      row.className = 'row';
+      const input = edgeHeight.cloneNode() as HTMLInputElement;
+      input.removeAttribute('id');
+      input.disabled = false;
+      input.setAttribute('aria-label', side + ' wall height');
+      input.value = String(size);
+      input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
+      input.onchange = () => {
+        const value = input.valueAsNumber;
+        if (!(value > 0)) {
+          input.value = String(size);
+          return;
+        }
+        const scroll = details.scrollTop;
+        edit(level => resizeWall(level, index, value));
+        details.scrollTop = scroll;
+      };
+      row.append('Height', input);
+      details.append(row);
+    }
     if (edge.thickness) {
       add('Thickness', String(edge.thickness));
-      const edges = draft.current.edges ?? [];
-      const index = edges.findIndex(e => map.edgeSlot(e.x, e.y, e.side) === slot);
       const select = document.createElement('select');
       select.setAttribute('aria-label', side + ' switch target');
       select.add(new Option('No switch', ''));
@@ -467,7 +505,6 @@ function select(x: number, y: number) {
   if (!map.inBounds(x, y)) return;
   view.col = x;
   view.row = y;
-  if (!el('preview').hidden) live.jump(x + 0.5, y + 0.5);
   showCatalog(false);
   inspect();
   draw();
@@ -502,7 +539,7 @@ function setMode(tool: typeof mode) {
   edgeBrush.hidden = edgeBase.hidden = el('erase').hidden = !edges;
   erasing = false;
   el('erase').setAttribute('aria-pressed', 'false');
-  edgeBase.disabled = edgeBrush.value.startsWith('local:');
+  updateEdgeControls();
   if (!view.painting) shape.value = 'free';
   el('hint').textContent = {
     paint: 'Drag to paint / Shift-drag to pan / Esc to select',
@@ -546,11 +583,14 @@ el('check').onclick = () => {
 el('edge').onclick = () => setMode('edge');
 el('erase').onclick = () => {
   erasing = !erasing;
-  edgeBase.disabled = erasing || edgeBrush.value.startsWith('local:');
+  updateEdgeControls();
   el('erase').setAttribute('aria-pressed', String(erasing));
   draw();
 };
-edgeBrush.onchange = () => setMode('edge');
+edgeBrush.onchange = () => {
+  setMode('edge');
+  updateEdgeControls(true);
+};
 edgeBase.onchange = draw;
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || !draft) return;
@@ -646,7 +686,8 @@ function finishEdges(e: PointerEvent) {
   view.col = Math.min(end.x, map.w - 1);
   view.row = Math.min(end.y, map.h - 1);
   showCatalog(false);
-  edit((level) => applyBorders(level, map, run, pack.edgePresets, erasing ? null : edgeBrush.value, edgeBase.value as Base));
+  const size = edgeHeight.disabled ? undefined : edgeHeight.valueAsNumber;
+  edit((level) => applyBorders(level, map, run, pack.edgePresets, erasing ? null : edgeBrush.value, edgeBase.value as Base, size));
 }
 
 function point(e: PointerEvent) {
@@ -656,6 +697,14 @@ function point(e: PointerEvent) {
 }
 
 let drag: { x: number; y: number; left: number; top: number; moved: boolean } | undefined;
+canvas.ondblclick = (e) => {
+  if (mode !== 'select' || el('preview').hidden || e.shiftKey) return;
+  const x = Math.floor((e.offsetX - view.x) / view.scale);
+  const y = Math.floor((e.offsetY - view.y) / view.scale);
+  if (!map.inBounds(x, y)) return;
+  live.jump(x + 0.5, y + 0.5);
+  draw();
+};
 canvas.onpointerdown = (e) => {
   if (!e.isPrimary || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);

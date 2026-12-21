@@ -47,6 +47,9 @@ main { display: grid; grid-template-rows: 54px auto auto minmax(0,1fr) 36px; min
   .tools select { max-width: 130px }
 }
 .tools label { display: flex; gap: 4px; font-size: 12px; color: var(--muted) }
+#edgeHeightLabel { align-items: center }
+#edgeHeightLabel[hidden] { display: none }
+#edgeHeight { width: 72px; padding: 6px; color: #e4eaf0 }
 #keep { width: auto; accent-color: var(--mint) }
 button:disabled { opacity: .42; cursor: default }
 #notice:not(:empty) { color: #ffcb73; padding: 7px 16px; background: #322b23; font-size: 12px }

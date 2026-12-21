@@ -3,7 +3,7 @@ import { pack, selectLevel } from '../src/content';
 import { createBank } from '../src/content/catalog';
 import { toV2 } from '../src/world/levelFormat';
 import { GameMap } from '../src/world/map';
-import { applyBorders, borderBase, borderRun, nearestBorder, type Border } from './editorEdges';
+import { applyBorders, borderBase, borderRun, nearestBorder, resizeWall, type Border } from './editorEdges';
 import { Draft } from './editorModel';
 
 const bank = createBank(pack.textures);
@@ -49,6 +49,27 @@ it('replaces and erases a run on migrated alley without changing cells, and undo
   expect(draft.current.edges).toHaveLength(4);
   draft.redo();
   expect(draft.current.edges).toHaveLength(0);
+});
+
+it('measures wall height from its base and reuses matching local variations', () => {
+  const level = structuredClone(toV2(selectLevel('testbed')));
+  const map = new GameMap(level, bank);
+  const wall: Border = { x: 3, y: 3, side: 'n' };
+  applyBorders(level, map, [wall], presets, 'Thin wall', 'low', 0.5);
+  const index = level.edges!.findIndex(e => e.x === 3 && e.y === 3 && e.side === 'n');
+  const edge = level.edges![index];
+  const original = edge.brush;
+  expect(level.edgeBrushes![original]).toMatchObject({ z0: 0.75, z1: 1.25 });
+  resizeWall(level, index, 0.25);
+  const shorter = edge.brush;
+  expect(level.edgeBrushes![shorter]).toMatchObject({ z0: 0.75, z1: 1 });
+  expect(level.edgeBrushes![original].z1).toBe(1.25);
+  resizeWall(level, index, 0.5);
+  expect(edge.brush).toBe(original);
+  applyBorders(level, map, [wall], presets, 'local:' + original, 'zero', 0.25);
+  expect(edge.brush).toBe(shorter);
+  expect(() => resizeWall(level, index, 0)).toThrow();
+  expect(pack.validateLevel(level)).toEqual([]);
 });
 
 it('reuses existing brushes and preserves history when repainting the same window', () => {

@@ -27,6 +27,8 @@ Select a brush or click **Paint** and drag across the grid. Choose Brush, Rectan
 
 Choose **Edge** for walls that sit between cells. Pick a material, hover over a border, then click or drag along a straight line. Green previews placement or replacement. **Erase** previews removal in red. Escape cancels an unfinished stroke. Undo restores the whole run.
 
+For **Thin wall** or **Railing**, set **Height** before painting. Height is measured from the base of each segment. For example, a 0.50 wall on a 0.25 floor reaches 0.75. To resize a single segment, choose **Select**, click a cell on either side and change **Height** under the corresponding edge in the Inspector. Press Enter to apply. The base and any switch link stay in place. Other segments sharing the brush keep their height.
+
 Solid edge walls and low railings default to 0.12 units thick, centered on the border. In **Catalog** select **Edges**, pick the level brush and adjust **Thickness** from 0 (flat) to 0.5. This affects all placements of that brush. Sheet materials such as fences, glass and sliding doors stay flat.
 
 **Higher floor** seats each segment on the higher side, useful for railings around pits. **Lower floor** starts on the lower side. **World zero** fixes the base at 0. The exported heights are absolute, so repaint an edge to realign it after changing the terrain.
@@ -43,7 +45,7 @@ Explore maps can set `enemy` on a `zombie_spawn` in JSON. Choose `possessed` (de
 
 **Catalog** edits shared cell and edge brushes. Select a surface and click a texture to change every use of the brush. Create a new brush for local variations. **Objects** places the player start, enemy spawns, props, pickups and lights. Click an empty spot to place, drag a marker to move, or select one to inspect or remove it. Clear Center for fine positioning.
 
-**3D** toggles the live renderer. Select a grid cell to jump to it. Drag inside the viewport to look, use WASD to fly, Q/E to descend or rise, and Player start to reset. The preview displays geometry, props, pickups and lighting. Use **Playtest** to launch a copy of the current draft with gameplay in a new tab. **Play original** uses the last saved file.
+**3D** toggles the live renderer. In **Select** mode, a single click inspects a cell without moving the camera. Double-click a cell to jump there. Drag inside the viewport to look, use WASD to fly, Q/E to descend or rise, and Player start to reset. The preview displays geometry, props, pickups and lighting. Use **Playtest** to launch a copy of the current draft with gameplay in a new tab. **Play original** uses the last saved file.
 
 **Save** (Ctrl/Cmd+S) writes v2 JSON into `src/content/levels/` through the local Vite server. Replacing an existing level requires confirmation and a matching disk version. Use File > Save as for a different name. **Export JSON** downloads an independent copy, including incomplete drafts. Save or export before closing or manually reloading. A Vite-triggered reload attempts to preserve drafts and undo history in session storage.
 

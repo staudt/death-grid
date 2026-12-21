@@ -11,6 +11,25 @@ function scene() {
 }
 
 describe('bullet tracers', () => {
+  it('tapers from a bright core to a soft glow and clips each side independently', () => {
+    const v = new View(640, 360);
+    v.F = 300;
+    v.horizon = 180;
+    v.depth.fill(100);
+    const tracers = new Tracers();
+    tracers.add(5, 0, 1.5, 5, 0, -0.5, 'round');
+    const center = 170 * v.W + 320;
+    v.depth[center - 1] = 2;
+    tracers.update(0.015);
+    tracers.render(v);
+    expect(v.buf[center - 1]).toBe(0);
+    expect(v.buf[center] & 255).toBeGreaterThan(v.buf[center + 1] & 255);
+    expect(v.buf[center + 1] & 255).toBeGreaterThan(v.buf[center + 2] & 255);
+    expect(v.buf[center + 2] & 255).toBeGreaterThan(0);
+    expect(v.buf[center + 4] & 255).toBeLessThan(15);
+    expect(v.buf[center + 5]).toBe(0);
+  });
+
   it('moves the bright tip toward the endpoint and leaves no pixels after expiry', () => {
     const { v, tracers } = scene();
     tracers.add(5, -3, 0.5, 5, 3, 0.5, 'round');

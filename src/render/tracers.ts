@@ -60,22 +60,41 @@ export class Tracers {
       const y0 = v.horizon + F * (v.eyeZ - s.z - a * s.dz) * iz0;
       const dx = W / 2 + F * (lateral + b * dl) * iz1 - x0;
       const dy = v.horizon + F * (v.eyeZ - s.z - b * s.dz) * iz1 - y0;
-      const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)));
+      // Draw one cross-section per column (or row for steep shots). This keeps
+      // additive light from doubling up and compensates for diagonal slopes.
+      const horizontal = Math.abs(dx) >= Math.abs(dy);
+      const start = Math.round(horizontal ? x0 : y0);
+      const end = Math.round(horizontal ? x0 + dx : y0 + dy);
+      const steps = Math.abs(end - start);
+      const sign = end < start ? -1 : 1;
+      const major = horizontal ? W : H;
+      const minor = horizontal ? H : W;
+      const span = Math.max(Math.abs(dx), Math.abs(dy));
+      const tilt = span ? Math.hypot(dx, dy) / span : 1;
+      const radius = Math.max(2, H / 360 * (s.style === 'pellet' ? 3 : 4.5)) * tilt;
       const fade = Math.min(1, (1 - progress) * 4);
       const green = s.style === 'incoming' ? 105 : 211;
-      for (let i = 0; i <= steps; i++) {
+      const first = Math.max(0, sign > 0 ? -start : start - major + 1);
+      const last = Math.min(steps, sign > 0 ? major - 1 - start : start);
+      for (let i = first; i <= last; i++) {
         const t = steps ? i / steps : 1;
-        const px = Math.round(x0 + dx * t);
-        const py = Math.round(y0 + dy * t);
-        if (px < 0 || py < 0 || px >= W || py >= H) continue;
-        const idx = py * W + px;
-        if ((iz0 + (iz1 - iz0) * t) * depth[idx] <= 1) continue;
-        const alpha = fade * (0.12 + 0.88 * t);
-        const c = buf[idx];
-        const r = Math.min(255, (c & 255) + 255 * alpha);
-        const g = Math.min(255, ((c >>> 8) & 255) + green * alpha);
-        const blue = Math.min(255, ((c >>> 16) & 255) + 95 * alpha * t);
-        buf[idx] = 0xff000000 | (blue << 16) | (g << 8) | r;
+        const along = start + sign * i;
+        const center = horizontal ? y0 + dy * t : x0 + dx * t;
+        const width = radius * (0.55 + 0.45 * t);
+        const iz = iz0 + (iz1 - iz0) * t;
+        const light = fade * (0.12 + 0.88 * t);
+        const limit = Math.min(minor - 1, Math.floor(center + width));
+        for (let j = Math.max(0, Math.ceil(center - width)); j <= limit; j++) {
+          const idx = horizontal ? j * W + along : along * W + j;
+          if (iz * depth[idx] <= 1) continue;
+          const edge = 1 - Math.abs(j - center) / width;
+          const alpha = light * edge * edge * (3 - 2 * edge);
+          const c = buf[idx];
+          const r = Math.min(255, (c & 255) + 255 * alpha);
+          const g = Math.min(255, ((c >>> 8) & 255) + green * alpha * edge);
+          const blue = Math.min(255, ((c >>> 16) & 255) + 155 * alpha * edge * edge * t);
+          buf[idx] = 0xff000000 | (blue << 16) | (g << 8) | r;
+        }
       }
     }
   }

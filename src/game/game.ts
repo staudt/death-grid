@@ -184,7 +184,7 @@ export class Game {
       onKill: (a, headshot) => this.onKill(a, headshot),
     };
     this.zombies = new ZombieManager(this.ctx, this.assets.enemyPreview, this.assets.roster);
-    this.route = level.mode === 'explore' && this.map.entities.some(e => e.type === 'encounter' || e.type === 'exit')
+    this.route = level.mode === 'explore' && this.map.entities.some(e => e.type === 'encounter' || e.type === 'exit' || e.type === 'zombie_spawn')
       ? new Route(this.map, this.zombies) : undefined;
     this.weapons = new Weapons(this.ctx);
     this.weapons.reset();

@@ -139,3 +139,5 @@ dialog input { cursor: text }
   main { grid-template-rows: auto auto minmax(0,1fr) 26px }
   main nav { flex-wrap: wrap; gap: 3px }
 }
+#details .facing { display: grid; grid-template-columns: repeat(3, 34px); gap: 4px; padding: 6px 0 8px; border-bottom: 1px solid #252e38 }
+#details .facing button { padding: 4px 0; line-height: 1 }

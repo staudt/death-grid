@@ -1,4 +1,5 @@
 import type { GameMap } from '../src/world/map';
+import { sentryFacing } from '../src/game/route';
 
 export interface GridView {
   x: number;
@@ -112,6 +113,17 @@ export function drawGrid(canvas: HTMLCanvasElement, map: GameMap, view: GridView
       }
       ctx.fill();
       ctx.stroke();
+      if (e.type === 'zombie_spawn') {
+        // Where the idle enemy looks; dashed while it defaults to its encounter.
+        const a = sentryFacing(e, map.entities);
+        ctx.beginPath();
+        ctx.setLineDash(typeof e.angle === 'number' ? [] : [2, 2]);
+        ctx.moveTo(Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.85);
+        ctx.lineTo(Math.cos(a) * r * 1.9, Math.sin(a) * r * 1.9);
+        ctx.strokeStyle = '#ff7d85';
+        ctx.lineWidth = Math.max(1.5, r * 0.3);
+        ctx.stroke();
+      }
       ctx.restore();
     }
     for (const light of map.data.lights) {

@@ -948,6 +948,42 @@ describe('Zombie FSM', () => {
     expect(Math.hypot(z.x - 8.5, z.y - 2.5)).toBeGreaterThan(0.4);
   });
 
+  it('stands idle facing its placement until the player enters its sight cone', () => {
+    const { ctx, raw } = mockCtx(room, 8.5, 2.5);
+    const mgr = manager(ctx);
+    const z = mgr.spawn(2.5, 2.5, 'possessed', Math.PI);
+    expect(z.state).toBe('idle');
+    expect(z.facing).toBeCloseTo(Math.PI);
+    run(mgr, raw, 2);
+    expect(z.state).toBe('idle');
+    expect([z.x, z.y]).toEqual([2.5, 2.5]);
+    expect(z.facing).toBeCloseTo(Math.PI);
+    // Sneaking up from behind still rouses it at arm's length.
+    raw.player.x = 3.8;
+    run(mgr, raw, 0.4);
+    expect(z.state).toBe('chase');
+
+    const seen = mgr.spawn(2.5, 3.5, 'possessed', 0);
+    raw.player.x = 8.5;
+    raw.player.y = 3.5;
+    run(mgr, raw, 0.7);
+    expect(seen.state).not.toBe('idle');
+  });
+
+  it('wakes an idle enemy on a hit or an explicit rouse', () => {
+    const { ctx, raw } = mockCtx(room, 8.5, 2.5);
+    const mgr = manager(ctx);
+    const shot = mgr.spawn(2.5, 1.5, 'possessed', Math.PI);
+    expect(shot.hurt(5, { z: 0.5, force: 0, dirX: -1, dirY: 0 })).toBe(false);
+    expect(shot.state).toBe('chase');
+    const called = mgr.spawn(2.5, 3.5, 'bruiser', Math.PI);
+    called.wake(0.2);
+    run(mgr, raw, 0.1);
+    expect(called.state).toBe('idle');
+    run(mgr, raw, 0.15);
+    expect(called.state).toBe('chase');
+  });
+
   it('no damage if the player steps out of reach before the claws land', () => {
     const { ctx, raw } = mockCtx(room, 3.4, 2.5);
     const mgr = manager(ctx);

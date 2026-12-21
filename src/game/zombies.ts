@@ -80,9 +80,11 @@ export class ZombieManager {
       (o.x - x) ** 2 + (o.y - y) ** 2 < (o.radius + radius) ** 2);
   }
 
-  spawn(x: number, y: number, name: EnemyName = 'possessed') {
+  /** Rise out of the ground, or stand idle facing `idleFacing` until roused. */
+  spawn(x: number, y: number, name: EnemyName = 'possessed', idleFacing?: number) {
     const z = new Zombie(this.ctx, this.field, x, y, this.orbs, this.variant(name));
     z.z = this.ctx.map.floorAt(x, y);
+    if (idleFacing !== undefined) z.standIdle(idleFacing);
     this.zombies.push(z);
     this.ctx.actors.push(z);
     return z;

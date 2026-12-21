@@ -98,6 +98,7 @@ test('a Possessed caught in an Electrician volley gets up and retaliates', async
   await page.waitForFunction(() => window.game.state === 'playing');
   const result = await page.evaluate(() => {
     const g = window.game;
+    g.zombies.clear();
     const caster = g.zombies.spawn(4.5, 21.5, 'electrician');
     const victim = g.zombies.spawn(3, 21.5, 'possessed');
     let fell = false;
@@ -466,12 +467,12 @@ for (const scenario of [
         if (d < 0.05) break;
         p.moveAndSlide((x - p.x) * 0.1 / d, (y - p.y) * 0.1 / d, g.map);
         g.update(1 / 60);
-        if (!g.zombies.aliveCount) continue;
+        // Every enemy stands idle from the start. Count and resolve each group as it is roused.
+        const awake = g.zombies.zombies.filter(z => z.alive && z.roused);
+        if (!awake.length) continue;
         if (smgAt < 0 && g.weapons.hud().weapons.every(w => w.owned)) smgAt = groups.length;
-        groups.push(g.zombies.aliveCount);
-        for (const z of g.zombies.zombies) {
-          if (z.alive) z.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
-        }
+        groups.push(awake.length);
+        for (const z of awake) z.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
       }
     }
     return { groups, smgAt, state: g.state, height: p.groundZ, health: g.zombies.zombies.map(z => z.maxHp) };
@@ -489,8 +490,10 @@ test('fight through the courtyard, climb to the switch and escape', async ({ pag
   await page.getByRole('button', { name: 'Click to start' }).click();
   const hud = page.locator('.dg-hud');
   await expect(hud).toContainText('Enter the courtyard');
+  // Both courtyard enemies already stand at their marks, idle until the player arrives.
+  expect(await page.evaluate(() => window.game.zombies.zombies.map(z => z.state))).toEqual(['idle', 'idle']);
   await page.keyboard.down('w');
-  await page.waitForFunction(() => window.game.zombies.aliveCount === 2);
+  await page.waitForFunction(() => window.game.zombies.zombies.every(z => !z.idle));
   await page.keyboard.up('w');
   await expect(hud).toContainText('2 remaining');
   // Resolve combat deterministically through the normal damage and kill handlers.
@@ -514,5 +517,5 @@ test('fight through the courtyard, climb to the switch and escape', async ({ pag
   await page.keyboard.up('w');
   await page.getByRole('button', { name: 'Restart' }).click();
   await expect(hud).toContainText('Enter the courtyard');
-  expect(await page.evaluate(() => window.game.zombies.aliveCount)).toBe(0);
+  expect(await page.evaluate(() => window.game.zombies.zombies.map(z => z.state))).toEqual(['idle', 'idle']);
 });

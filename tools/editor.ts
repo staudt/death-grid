@@ -310,6 +310,7 @@ function objectControls(host: HTMLElement, inside: (p: { x: number; y: number })
       detachEntities(level);
       level.entities[index].angle = n * Math.PI / 180;
     });
+    if (e.type === 'zombie_spawn' && map.data.mode === 'explore') facingControls(index, e.angle);
     if (map.data.mode === 'explore' && ['encounter', 'zombie_spawn', 'exit'].includes(e.type)) {
       const key = e.type === 'exit' ? 'hint' : 'group';
       const row = document.createElement('label');
@@ -330,6 +331,44 @@ function objectControls(host: HTMLElement, inside: (p: { x: number; y: number })
       host.append(row);
     }
   });
+  /** Idle enemies face this way. Blank faces the group's nearest encounter trigger. */
+  function facingControls(index: number, angle: number | undefined) {
+    const set = (degrees: number | undefined) => edit((level) => {
+      detachEntities(level);
+      const target = level.entities[index];
+      if (degrees === undefined) delete target.angle;
+      else target.angle = +(((degrees % 360) + 360) % 360 * Math.PI / 180).toFixed(4);
+    });
+    const row = document.createElement('label');
+    row.className = 'row';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.step = '15';
+    input.placeholder = 'Toward encounter';
+    input.value = typeof angle === 'number' ? String(Math.round(angle * 180 / Math.PI)) : '';
+    input.onchange = () => set(input.value.trim() === '' ? undefined : Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : undefined);
+    row.append('Facing (degrees)', input);
+    host.append(row);
+    // Screen directions: +x is east and +y is south on the grid.
+    const compass = document.createElement('div');
+    compass.className = 'facing';
+    for (const [label, degrees, title] of [
+      ['↖', 225, 'Northwest'], ['↑', 270, 'North'], ['↗', 315, 'Northeast'],
+      ['←', 180, 'West'], ['•', undefined, 'Toward encounter'], ['→', 0, 'East'],
+      ['↙', 135, 'Southwest'], ['↓', 90, 'South'], ['↘', 45, 'Southeast'],
+    ] as const) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.title = 'Face ' + title.toLowerCase();
+      button.ariaLabel = button.title;
+      const current = typeof angle === 'number' ? Math.round((angle * 180 / Math.PI + 360) % 360) : undefined;
+      button.ariaPressed = String(current === degrees);
+      button.onclick = () => set(degrees);
+      compass.append(button);
+    }
+    host.append(compass);
+  }
   map.data.lights.forEach((l, index) => {
     if (!inside(l)) return;
     line(host, 'Point light', '');

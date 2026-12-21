@@ -12,7 +12,23 @@ import { Route } from './route';
 const bank = createBank(pack.textures);
 const level = () => structuredClone(rooftops) as unknown as LevelDataV2;
 
-it('fires each group once across shared trigger cells and gates the exit on all groups and kills', () => {
+/** Stand-in enemies: each placed sentry stays idle until woken. */
+function fakeEnemies() {
+  const placed: { x: number; y: number; kind: EnemyName; facing: number; alive: boolean; roused: boolean; wake(): void }[] = [];
+  return {
+    placed,
+    get aliveCount() { return placed.filter(s => s.alive).length; },
+    get awake() { return placed.filter(s => s.alive && s.roused).length; },
+    kill() { for (const s of placed) { s.alive = false; s.roused = true; } },
+    spawn(x: number, y: number, kind: EnemyName, facing: number) {
+      const s = { x, y, kind, facing, alive: true, roused: false, wake() { this.roused = true; } };
+      placed.push(s);
+      return s;
+    },
+  };
+}
+
+it('places every enemy idle at load and rouses each group once across shared trigger cells', () => {
   const data = level();
   data.entities.push(
     { type: 'encounter', x: 5.5, y: 4.5, group: 'yard' },
@@ -21,26 +37,58 @@ it('fires each group once across shared trigger cells and gates the exit on all 
   );
   expect(pack.validateLevel(data)).toEqual([]);
   const map = new GameMap(data, bank);
-  const enemies = { aliveCount: 0, spawn() { this.aliveCount++; } };
+  const enemies = fakeEnemies();
   const route = new Route(map, enemies);
+  expect(enemies.aliveCount).toBe(3);
+  expect(enemies.awake).toBe(0);
+  expect(route.objective()).not.toContain('remaining');
   expect(route.update(17.5, 4.5)).toBe('blocked');
   expect(route.update(17.6, 4.5)).toBeUndefined();
   route.update(4.1, 4.2);
   route.update(4.2, 4.5);
   route.update(5.5, 4.5);
   route.update(4.5, 4.5);
-  expect(enemies.aliveCount).toBe(2);
-  enemies.aliveCount = 0;
+  expect(enemies.awake).toBe(2);
+  expect(route.objective()).toBe('Clear the area · 2 remaining');
+  for (const s of enemies.placed.slice(0, 2)) s.alive = false;
   expect(route.update(17.5, 4.5)).toBe('blocked');
   route.update(6.5, 4.5);
-  expect(enemies.aliveCount).toBe(1);
+  expect(enemies.awake).toBe(1);
   expect(route.update(17.5, 4.5)).toBe('blocked');
-  enemies.aliveCount = 0;
+  enemies.kill();
   expect(route.update(17.5, 4.5)).toBe('victory');
 
-  const restart = new Route(map, enemies);
+  const again = fakeEnemies();
+  const restart = new Route(map, again);
   restart.update(4.5, 4.5);
-  expect(enemies.aliveCount).toBe(2);
+  expect(again.awake).toBe(2);
+});
+
+it('faces placed enemies along their angle or toward their encounter', () => {
+  const data = level();
+  data.entities = data.entities.filter(e => e.type !== 'zombie_spawn');
+  data.entities.push(
+    { type: 'zombie_spawn', x: 9.5, y: 5.5, group: 'yard', angle: 1.25 },
+    { type: 'zombie_spawn', x: 9.5, y: 4.5, group: 'yard' },
+  );
+  const map = new GameMap(data, bank);
+  const enemies = fakeEnemies();
+  new Route(map, enemies);
+  const trigger = map.entities.find(e => e.type === 'encounter' && e.group === 'yard')!;
+  expect(enemies.placed[0].facing).toBe(1.25);
+  expect(enemies.placed[1].facing).toBeCloseTo(Math.atan2(trigger.y - 4.5, trigger.x - 9.5));
+});
+
+it('rouses the whole group when one member notices the player or is shot first', () => {
+  const map = new GameMap(level(), bank);
+  const enemies = fakeEnemies();
+  const route = new Route(map, enemies);
+  enemies.placed[0].roused = true;
+  route.update(17.5, 4.5);
+  expect(enemies.awake).toBe(2);
+  expect(route.objective()).toBe('Clear the area · 2 remaining');
+  enemies.kill();
+  expect(route.update(17.5, 4.5)).toBe('victory');
 });
 
 it.each([freight, mercado])('covers every walkable approach to each fight in $name', data => {
@@ -86,24 +134,22 @@ it('spawns the Freight Loop hordes with the possessed and specialist roster', ()
   const data = freight as unknown as LevelDataV2;
   expect(pack.validateLevel(data)).toEqual([]);
   const map = new GameMap(data, bank);
-  const spawned: EnemyName[] = [];
-  const route = new Route(map, {
-    aliveCount: 0,
-    spawn(_x, _y, enemy) {
-      if (enemy !== undefined) spawned.push(enemy);
-    },
-  });
-  const roster = {
+  const enemies = fakeEnemies();
+  const route = new Route(map, enemies);
+  expect(enemies.placed).toHaveLength(30);
+  const rosters = {
     receiving: ['possessed', 'possessed', 'possessed', 'possessed', 'possessed', 'possessed'],
     dispatch: ['possessed', 'possessed', 'possessed', 'possessed', 'possessed'],
     substation: ['electrician', 'possessed', 'possessed', 'possessed', 'possessed', 'possessed', 'possessed', 'sprinter'],
     gantry: ['possessed', 'possessed', 'possessed', 'sprinter'],
     roof: ['bruiser', 'electrician', 'possessed', 'possessed', 'possessed', 'possessed', 'possessed'],
   };
-  for (const [group, enemies] of Object.entries(roster)) {
+  for (const [group, roster] of Object.entries(rosters)) {
     const trigger = map.entities.find(e => e.type === 'encounter' && e.group === group)!;
     route.update(trigger.x, trigger.y);
-    expect(spawned.splice(0).sort(), group).toEqual(enemies);
+    const woken = enemies.placed.filter(s => s.alive && s.roused);
+    expect(woken.map(s => s.kind).sort(), group).toEqual(roster);
+    for (const s of woken) s.alive = false;
   }
   expect(map.entities.some(e => e.type === 'prop' && e.name === 'dead_body')).toBe(false);
 });
@@ -115,17 +161,4 @@ it('checks brush and explicit route markers before play', () => {
   expect(pack.validateLevel(data)).toContain('Encounter needs an enemy spawn in group yard');
   data.mode = 'waves';
   expect(pack.validateLevel(data)).toContain('exit requires Explore mode');
-});
-
-it('retries occupied encounter markers after the player leaves the trigger', () => {
-  const map = new GameMap(level(), bank);
-  const enemies = { aliveCount: 0, canSpawn: () => false, spawn() { this.aliveCount++; } };
-  const route = new Route(map, enemies);
-  route.update(4.5, 4.5);
-  expect(enemies.aliveCount).toBe(0);
-  expect(route.update(17.5, 4.5)).toBe('blocked');
-  enemies.canSpawn = () => true;
-  route.update(17.5, 4.5);
-  route.update(17.5, 4.5);
-  expect(enemies.aliveCount).toBe(2);
 });

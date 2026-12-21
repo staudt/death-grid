@@ -1,18 +1,50 @@
 import type { EntityDef, GameMap } from '../world/map';
-import { isEnemy } from './roster';
-import type { Spawner } from './waves';
+import { isEnemy, type EnemyName } from './roster';
 
-/** Explore routes use cell entry and one-shot spawn groups. Rebuilt on restart. */
+/** A placed enemy as the route sees it. */
+export interface Sentry {
+  readonly alive: boolean;
+  /** Awake, or reacting to a rouse. */
+  readonly roused: boolean;
+  wake(): void;
+}
+
+/** What an explore route needs from the zombie system. */
+export interface RouteEnemies {
+  spawn(x: number, y: number, kind: EnemyName, idleFacing: number): Sentry;
+  readonly aliveCount: number;
+}
+
+/** Facing for a placed enemy: its own angle, else toward the nearest encounter of its group. */
+export function sentryFacing(e: EntityDef, entities: readonly EntityDef[]) {
+  if (typeof e.angle === 'number') return e.angle;
+  let best = Infinity;
+  let facing = 0;
+  for (const t of entities) {
+    if (t.type !== 'encounter' || (t.group ?? '') !== (e.group ?? '')) continue;
+    const d = (t.x - e.x) ** 2 + (t.y - e.y) ** 2;
+    if (d < best && d > 1e-6) {
+      best = d;
+      facing = Math.atan2(t.y - e.y, t.x - e.x);
+    }
+  }
+  return facing;
+}
+
+/**
+ * Explore routes place every enemy at load, standing idle. Entering an encounter cell,
+ * or any member noticing the player or taking a hit, rouses the whole group once.
+ * Rebuilt on restart.
+ */
 export class Route {
   private readonly triggers = new Map<number, Set<string>>();
   private readonly exits = new Set<number>();
   private readonly pending = new Set<string>();
-  private readonly spawns = new Map<string, EntityDef[]>();
-  private readonly waiting: EntityDef[] = [];
+  private readonly groups = new Map<string, Sentry[]>();
   private exitHint?: string;
   private lastCell = -1;
 
-  constructor(private readonly map: GameMap, private readonly enemies: Spawner) {
+  constructor(private readonly map: GameMap, private readonly enemies: RouteEnemies) {
     for (const e of map.entities) {
       const cell = map.idx(Math.floor(e.x), Math.floor(e.y));
       const group = e.group ?? '';
@@ -26,10 +58,18 @@ export class Route {
         this.triggers.get(cell)!.add(group);
       }
       if (e.type === 'zombie_spawn') {
-        if (!this.spawns.has(group)) this.spawns.set(group, []);
-        this.spawns.get(group)!.push(e);
+        this.pending.add(group);
+        const kind = isEnemy(e.enemy) ? e.enemy : 'possessed';
+        const sentry = enemies.spawn(e.x, e.y, kind, sentryFacing(e, map.entities));
+        if (!this.groups.has(group)) this.groups.set(group, []);
+        this.groups.get(group)!.push(sentry);
       }
     }
+  }
+
+  private rouse(group: string) {
+    if (!this.pending.delete(group)) return;
+    for (const s of this.groups.get(group) ?? []) s.wake();
   }
 
   update(x: number, y: number) {
@@ -38,28 +78,28 @@ export class Route {
     this.lastCell = cell;
     if (entered) {
       const groups = this.triggers.get(cell);
-      if (groups) {
-        for (const group of groups) {
-          if (!this.pending.delete(group)) continue;
-          this.waiting.push(...this.spawns.get(group) ?? []);
-        }
-      }
+      if (groups) for (const group of groups) this.rouse(group);
     }
-    // An enemy from a previous fight can still be standing on an encounter marker.
-    let blocked = 0;
-    for (const p of this.waiting) {
-      const kind = isEnemy(p.enemy) ? p.enemy : 'possessed';
-      if (this.enemies.canSpawn?.(p.x, p.y, kind) === false) this.waiting[blocked++] = p;
-      else this.enemies.spawn(p.x, p.y, kind);
+    for (const group of this.pending) {
+      if (this.groups.get(group)?.some(s => s.roused)) this.rouse(group);
     }
-    this.waiting.length = blocked;
     if (!this.exits.has(cell)) return;
-    if (!blocked && !this.pending.size && !this.enemies.aliveCount) return 'victory';
+    if (!this.pending.size && !this.enemies.aliveCount) return 'victory';
     if (entered) return 'blocked';
   }
 
+  /** Living enemies in groups that have been roused. */
+  private get engaged() {
+    let n = 0;
+    for (const [group, list] of this.groups) {
+      if (this.pending.has(group)) continue;
+      for (const s of list) if (s.alive) n++;
+    }
+    return n;
+  }
+
   objective() {
-    const alive = this.enemies.aliveCount + this.waiting.length;
+    const alive = this.engaged;
     if (alive) return 'Clear the area · ' + alive + ' remaining';
     if (this.pending.size) return this.map.data.objective ?? 'Explore the area';
     if (!this.exits.size) return 'Area clear';

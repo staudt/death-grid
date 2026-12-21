@@ -9,7 +9,7 @@ import { FlowField } from './pathing';
 import type { Actor, GameContext, HitInfo, HitZone } from './types';
 
 export type ZombieKind = 'possessed' | 'sprinter' | 'bruiser';
-export type ZombieState = 'spawning' | 'chase' | 'attack' | 'pain' | 'knockdown' | 'down' | 'getUp' | 'dead'
+export type ZombieState = 'idle' | 'spawning' | 'chase' | 'attack' | 'pain' | 'knockdown' | 'down' | 'getUp' | 'dead'
   | 'charge' | 'leap' | 'evade';
 
 export interface EnemyPreview {
@@ -106,6 +106,10 @@ export function zombieHeight(kind: ZombieKind) {
   return BASE_HEIGHT * ZOMBIE_KINDS[kind].scale;
 }
 const SPAWN_TIME = 0.6;
+/** Idle enemies notice the player inside this forward cone and range, or anywhere within earshot. */
+const SIGHT_CONE = 70 * Math.PI / 180;
+const SIGHT_RANGE = 14;
+const NOTICE_RANGE = 1.6;
 const REACH = 0.75;
 const REACH_SLACK = 0.2;
 /** Steer straight at the player when within this distance and in sight. */
@@ -198,6 +202,8 @@ export class Zombie implements Actor {
   private orbOffset = 0;
   private groanT: number;
   private hurtSfxT = 0;
+  /** Seconds until a roused idle enemy starts moving; negative while undisturbed. */
+  private wakeIn = -1;
   private impact = 0;
   private legDamage = 0;
   private reelExtra = 0;
@@ -420,6 +426,7 @@ export class Zombie implements Actor {
       if (this.state !== 'pain') this.enter('pain');
       if (legs) this.reelExtra = LEG_REEL_EXTRA;
     }
+    if (this.state === 'idle') this.enter('chase');
     return false;
   }
 
@@ -464,6 +471,10 @@ export class Zombie implements Actor {
     this.updateGroan(dt);
 
     switch (this.state) {
+      case 'idle':
+        this.moveSpeed = 0;
+        this.updateIdle(dt);
+        break;
       case 'spawning':
         if (this.stateT >= SPAWN_TIME) this.enter('chase');
         this.moveSpeed = 0;
@@ -544,6 +555,50 @@ export class Zombie implements Actor {
     this.state = s;
     this.stateT = 0;
     this.hitDealt = false;
+  }
+
+  /** Stand where the level placed it until roused. */
+  get idle() {
+    return this.state === 'idle';
+  }
+
+  /** Awake, or reacting to a rouse and about to move. */
+  get roused() {
+    return this.state !== 'idle' || this.wakeIn >= 0;
+  }
+
+  /** Hold position facing `facing` until woken, the player is spotted or it takes a hit. */
+  standIdle(facing: number) {
+    this.enter('idle');
+    this.facing = wrapAngle(facing);
+    this.wakeIn = -1;
+  }
+
+  /** Rouse an idle enemy after a short, staggered reaction. */
+  wake(delay = this.ctx.rng.range(0.05, 0.35)) {
+    if (this.state !== 'idle') return;
+    this.wakeIn = this.wakeIn < 0 ? delay : Math.min(this.wakeIn, delay);
+  }
+
+  private updateIdle(dt: number) {
+    if (this.wakeIn >= 0) {
+      this.wakeIn -= dt;
+      if (this.wakeIn <= 0) this.enter('chase');
+      return;
+    }
+    this.losT -= dt;
+    if (this.losT > 0) return;
+    this.losT = 0.2;
+    const p = this.ctx.player;
+    if (p.health <= 0) return;
+    const dx = p.x - this.x;
+    const dy = p.y - this.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > SIGHT_RANGE) return;
+    const ahead = Math.abs(wrapAngle(Math.atan2(dy, dx) - this.facing)) <= SIGHT_CONE;
+    if (dist > NOTICE_RANGE && !ahead) return;
+    if (!this.ctx.map.lineOfSight(this.x, this.y, p.x, p.y, this.z + this.height * 0.9, p.eyeZ())) return;
+    this.wake(dist > NOTICE_RANGE ? this.ctx.rng.range(0.15, 0.4) : 0.05);
   }
 
   private updateGroan(dt: number) {
@@ -1052,13 +1107,13 @@ export class Zombie implements Actor {
   /* ---------------------------------- render ---------------------------------- */
 
   private get usingCombat() {
-    return this.state === 'attack' || this.state === 'dead' || this.state === 'spawning' ||
+    return this.state === 'attack' || this.state === 'dead' || this.state === 'spawning' || this.state === 'idle' ||
       (this.state === 'chase' && this.moveSpeed <= 0.15);
   }
 
   private get bruiserAtlas() {
     if (this.state === 'attack') return this.ranged ? this.preview.rotary : this.preview.boot;
-    if (this.state === 'chase' || this.state === 'spawning') return this.preview.carry;
+    if (this.state === 'chase' || this.state === 'spawning' || this.state === 'idle') return this.preview.carry;
   }
 
   private get leapAtlas() {

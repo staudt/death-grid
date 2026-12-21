@@ -144,7 +144,16 @@ test('author encounter groups and an exit in an explore room', async ({ page }) 
   const spawn = page.getByLabel('Enemy spawn group');
   await spawn.fill('courtyard');
   await spawn.press('Tab');
+  const facing = page.getByLabel('Facing (degrees)');
+  await expect(facing).toHaveValue('');
+  await page.getByRole('button', { name: 'Face north', exact: true }).click();
+  await expect(facing).toHaveValue('270');
   await place('zombie_spawn', 8);
+  await facing.fill('45');
+  await facing.press('Tab');
+  await expect(page.getByRole('button', { name: 'Face southeast' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Face toward encounter' }).click();
+  await expect(facing).toHaveValue('');
   await spawn.fill('roof');
   await spawn.press('Tab');
   await spawn.fill(' ');
@@ -160,7 +169,7 @@ test('author encounter groups and an exit in an explore room', async ({ page }) 
   const level = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
   expect(level.entities.slice(1)).toEqual([
     { type: 'encounter', x: 6.5, y: 6.5, group: 'courtyard' },
-    { type: 'zombie_spawn', x: 7.5, y: 6.5, group: 'courtyard' },
+    { type: 'zombie_spawn', x: 7.5, y: 6.5, group: 'courtyard', angle: 4.7124 },
     { type: 'zombie_spawn', x: 8.5, y: 6.5 },
     { type: 'exit', x: 9.5, y: 6.5, hint: 'Find the green door' },
   ]);

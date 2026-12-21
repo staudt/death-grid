@@ -14,7 +14,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
-| L5 Editor | Done | `/tools/editor.html`: block painter with per-segment wall heights and a live 3D view |
+| L5 Editor | Done | `/tools/editor.html`: resizable levels, per-segment wall heights and a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | In progress | F2.1 switches and F2.2 encounters and exits complete. Lifts deferred |
 | Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
@@ -29,6 +29,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Resize existing levels.** File → Resize level previews a draft at 5–96 cells per side. Horizontal and vertical anchors control which sides grow or shrink. The editor keeps existing walls on expansion, seals cropped borders, shifts heights, objects, lights and switch links, and prevents cropping the player start. Undo restores the entire draft. Check navigation after cropping.
 
 **Editor wall height and camera.** Set Height in Edge mode for solid thin walls and railings. In the Inspector, edit Height on either side of a wall to resize that segment alone. The editor reuses a matching brush or creates one, keeping the base and switch link. Catalog edits still apply to the whole brush. In Select mode, double-click the grid to jump the live camera. Single clicks and arrow keys only change selection.
 

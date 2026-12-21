@@ -9,6 +9,7 @@ import { applyBorders, borderBase, borderRun, nearestBorder, resizeWall, wallHei
 import { createPalette } from './editorPalette';
 import { createPreview } from './editorPreview';
 import { setupFiles } from './editorFiles';
+import { setupResize } from './editorResize';
 import { detachEntities, nearestObject, place, problems, region, removeObject, type ObjectRef } from './editorWorld';
 import { Draft, cover, paint, setHeight, type Layer } from './editorModel';
 
@@ -42,6 +43,7 @@ const palette = createPalette(el('palette'), () => draft.current, edit, (key, ed
   } else brush.value = key;
 });
 const disk = setupFiles(picker, drafts, load, (level) => problems(new GameMap(level, bank, { deferLighting: true })), refresh);
+setupResize(() => draft.current, next => edit(level => Object.assign(level, next)));
 for (const [name, value] of [['Player start', 'player_start'], ['Enemy spawn', 'zombie_spawn'], ['Point light', 'light']]) {
   objectType.add(new Option(name, value));
 }
@@ -74,7 +76,22 @@ function updateEdgeControls(reset = false) {
 }
 
 function refresh(loading = false) {
+  const previous = map;
   map = new GameMap(draft.current, bank, { deferLighting: true });
+  const resized = !loading && (previous.w !== map.w || previous.h !== map.h);
+  el('size').textContent = map.w + ' × ' + map.h;
+  if (resized) {
+    // The start moves with the terrain, including on undo and redo.
+    const before = previous.entities.find(e => e.type === 'player_start');
+    const after = map.entities.find(e => e.type === 'player_start');
+    const dx = before && after ? Math.round(after.x - before.x) : 0;
+    const dy = before && after ? Math.round(after.y - before.y) : 0;
+    view.col = Math.max(0, Math.min(map.w - 1, view.col + dx));
+    view.row = Math.max(0, Math.min(map.h - 1, view.row + dy));
+    live.cam.x = Math.max(0.5, Math.min(map.w - 0.5, live.cam.x + dx));
+    live.cam.y = Math.max(0.5, Math.min(map.h - 0.5, live.cam.y + dy));
+    preview = [];
+  }
   exploreObjects.hidden = exploreObjects.disabled = map.data.mode !== 'explore';
   for (const marker of exploreMarkers) marker.hidden = exploreObjects.hidden;
   if (exploreObjects.disabled && objectType.selectedOptions[0]?.parentElement === exploreObjects) {
@@ -114,7 +131,8 @@ function refresh(loading = false) {
   if ([...brush.options].some((o) => o.value === chosen)) brush.value = chosen;
   if (!loading) {
     inspect();
-    draw();
+    if (resized) fit();
+    else draw();
   }
 }
 
@@ -491,7 +509,6 @@ function load() {
   const start = map.entities.find((e) => e.type === 'player_start' && map.inBounds(e.x, e.y));
   view.col = Math.floor(start?.x ?? 0);
   view.row = Math.floor(start?.y ?? 0);
-  el('size').textContent = map.w + ' × ' + map.h;
   el<HTMLAnchorElement>('play').href = import.meta.env.BASE_URL + '?level=' + encodeURIComponent(name);
   const url = new URL(location.href);
   url.searchParams.set('level', name);
@@ -594,7 +611,7 @@ edgeBrush.onchange = () => {
 edgeBase.onchange = draw;
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || !draft) return;
-  if (el<HTMLDialogElement>('project').open) return;
+  if (document.querySelector('dialog[open]')) return;
   const key = e.key.toLowerCase();
   if ((e.metaKey || e.ctrlKey) && key === 's') {
     e.preventDefault();

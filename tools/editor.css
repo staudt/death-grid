@@ -110,6 +110,13 @@ aside .actions button, aside .actions select { padding: 6px; font-size: 12px }
 dialog { background: #161b22; color: inherit; border: 1px solid #485b68; border-radius: 10px; padding: 22px; width: min(420px, 95vw); max-height: 90vh }
 dialog::backdrop { background: #030810b0 }
 dialog label { display: block; margin: 6px 0 }
+#resizePreview { display: block; width: 100%; background: #0b1016; border-radius: 6px }
+.resizeKey { display: flex; justify-content: center; gap: 18px; margin-top: 6px }
+.resizeKey span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; background: #65809b }
+.resizeKey span:nth-child(2)::before, #applyResize { background: var(--mint); color: #102a21 }
+.resizeKey span:nth-child(3)::before { background: #ff957e }
+#resizeSummary { font-size: 13px }
+#applyResize:disabled { opacity: .5; cursor: default }
 dialog input { cursor: text }
 #details button { padding: 5px 8px }
 #details input[type=number] { max-width: 80px }

@@ -23,6 +23,8 @@ Run `npm run dev` and open [the editor](http://localhost:5173/tools/editor.html?
 
 **File** creates rooms (5-96 cells per side), opens a file by name, saves a copy or imports JSON. For a first map, choose Explore. Waves mode also needs an enemy spawn that can reach the player. **Checks** lists border, start and navigation problems. The route check uses the game's grid flow field.
 
+Use **File → Resize level** to change a draft to 5–96 cells per side. The anchors keep a side or the center fixed. For example, anchor **Right** to add columns on the left. New space gets a solid perimeter. Existing walls stay in place, so paint floor over the old border wherever you want a passage. The preview shows what a crop removes, including cells replaced by the new border. Move the player start first if it would be lost. Resize is one undo step. Run **Checks** before saving to catch disconnected spawns.
+
 Select a brush or click **Paint** and drag across the grid. Choose Brush, Rectangle, Fill or Eyedropper. Shift-drag pans while painting. Press Escape to return to selection. A stroke skips cells containing embedded entities. **Keep heights** preserves per-cell height overrides. Uncheck it to use the new brush's defaults, for example when replacing a pit with a full wall.
 
 Choose **Edge** for walls that sit between cells. Pick a material, hover over a border, then click or drag along a straight line. Green previews placement or replacement. **Erase** previews removal in red. Escape cancels an unfinished stroke. Undo restores the whole run.

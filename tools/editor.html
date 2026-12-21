@@ -91,6 +91,7 @@
       <h2>Level files</h2>
       <label>File name<input id="fileName" required pattern="[A-Za-z0-9_\-]{1,64}"></label>
       <div class="actions"><button id="openFile" type="button">Open from disk</button><button id="saveAs" type="button">Save as</button></div>
+      <button type="button" id="resizeLevel">Resize level</button>
       <h2>Create a room</h2>
       <label>Title<input id="title" required maxlength="64" value="New room"></label>
       <div class="actions">
@@ -103,6 +104,27 @@
       <input id="import" aria-label="Import JSON" type="file" accept=".json">
       <p id="fileError" role="alert"></p>
       <button type="button" id="cancel">Close</button>
+    </form>
+  </dialog>
+  <dialog id="resizeDialog" aria-labelledby="resizeTitle">
+    <form id="resizeForm">
+      <h2 id="resizeTitle">Resize level</h2>
+      <div class="actions">
+        <label>Width<input id="resizeWidth" type="number" min="5" max="96" required></label>
+        <label>Height<input id="resizeHeight" type="number" min="5" max="96" required></label>
+      </div>
+      <div class="actions">
+        <label>Horizontal anchor<select id="anchorX">
+          <option value="0">Left</option><option value="0.5">Center</option><option value="1">Right</option>
+        </select></label>
+        <label>Vertical anchor<select id="anchorY">
+          <option value="0">Top</option><option value="0.5">Center</option><option value="1">Bottom</option>
+        </select></label>
+      </div>
+      <canvas id="resizePreview" width="720" height="300" aria-label="Resize preview"></canvas>
+      <div class="resizeKey"><span>Kept</span><span>Added</span><span>Removed</span></div>
+      <p id="resizeSummary" role="status"></p>
+      <div class="actions"><button id="cancelResize" type="button">Cancel</button><button id="applyResize">Resize</button></div>
     </form>
   </dialog>
   <script type="module" src="./editor.ts"></script>

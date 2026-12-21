@@ -19,6 +19,41 @@ test('inspect a shared door from both sides and find its texture', async ({ page
   await expect(page.locator('#results img')).toHaveCount(1);
 });
 
+test('resize an existing draft, protect its start and restore it with undo', async ({ page }) => {
+  await page.goto('/tools/editor.html?level=testbed');
+  await page.locator('#files').click();
+  await page.locator('#resizeLevel').click();
+  const width = page.locator('#resizeWidth');
+  const apply = page.locator('#applyResize');
+  await expect(width).toHaveValue('16');
+  await width.fill('8');
+  await expect(page.locator('#resizeSummary')).toContainText('player start');
+  await expect(apply).toBeDisabled();
+  await width.fill('20');
+  await page.locator('#anchorX').selectOption('1');
+  await apply.click();
+  await expect(page.locator('#size')).toHaveText('20 × 12');
+  await expect(page.locator('h1')).toHaveText('Cell 11, 6');
+  await page.locator('#undo').click();
+  await expect(page.locator('#size')).toHaveText('16 × 12');
+  await expect(page.locator('h1')).toHaveText('Cell 7, 6');
+  await page.locator('#redo').click();
+  const pending = page.waitForEvent('download');
+  await page.locator('#export').click();
+  const level = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+  expect(level.rows[6]).toHaveLength(20);
+  expect(level.rows[6][11]).toBe('P');
+  expect(level.edges).toContainEqual({ x: 17, y: 10, side: 'n', brush: 'S', opens: '18,10n' });
+  await page.locator('#files').click();
+  await page.locator('#resizeLevel').click();
+  await width.fill('14');
+  await expect(apply).toHaveText('Crop and resize');
+  await apply.click();
+  await expect(page.locator('#size')).toHaveText('14 × 12');
+  await page.locator('#undo').click();
+  await expect(page.locator('#size')).toHaveText('20 × 12');
+});
+
 test('select the same map cell after panning and zooming', async ({ page }) => {
   await page.goto('/tools/editor.html?level=testbed');
   await expect(page.locator('h1')).toHaveText('Cell 7, 6');

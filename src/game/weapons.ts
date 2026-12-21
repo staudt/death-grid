@@ -907,6 +907,17 @@ export class Weapons {
       const dx = Math.cos(ang);
       const dy = Math.sin(ang);
       const r = tracePellet(map, actors, p.x, p.y, eyeZ, dx, dy, slope, def.range);
+      // Offset only the visual origin. Converge on the actual hit, including elevated targets.
+      const show = def.id === 'smg' ? this.burstShots % 3 === 0 : i < 2;
+      if (show && r.t > 0.4) {
+        const side = 0.13 * (1 - this.aimK);
+        const hipDrop = def.id === 'smg' ? 0.035 : 0.1;
+        const drop = hipDrop * (1 - this.aimK) + 0.035 * this.aimK;
+        effects.tracers.add(
+          p.x + dx * 0.35 - dy * side, p.y + dy * 0.35 + dx * side, eyeZ + slope * 0.35 - drop,
+          p.x + dx * r.t, p.y + dy * r.t, eyeZ + slope * r.t, def.id === 'shotgun' ? 'pellet' : 'round',
+        );
+      }
       if (r.kind === 'none') continue;
       const hx = p.x + dx * r.t;
       const hy = p.y + dy * r.t;

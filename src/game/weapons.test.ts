@@ -352,8 +352,9 @@ describe('SMG recoil', () => {
     const player = Object.assign(new Player(), { x: 1.5, y: 1.5 });
     const rng = makeRng(7);
     vi.spyOn(rng, 'next').mockReturnValue(0.5); // center the random spread
+    const add = vi.fn();
     const gun = new Weapons({
-      player, map, rng, actors: [], effects: { impact: vi.fn(), shell: vi.fn() },
+      player, map, rng, actors: [], effects: { tracers: { add }, impact: vi.fn(), shell: vi.fn() },
       sfx: { play: vi.fn() }, addLight: vi.fn(),
     } as unknown as GameContext);
     let firing = false;
@@ -365,6 +366,7 @@ describe('SMG recoil', () => {
     for (let i = 0; i < 180 && ray.mock.calls.length < 28; i++) gun.update(1 / 60, input);
     const shots = ray.mock.calls;
     expect(shots).toHaveLength(28);
+    expect(add).toHaveBeenCalledTimes(10);
     expect(shots[0][5]).toBe(0);
     expect(shots[10][5]).toBeGreaterThan(shots[1][5]);
     expect(shots[10][4]).toBeGreaterThan(0);

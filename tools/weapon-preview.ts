@@ -40,7 +40,7 @@ const ctx = {
   rng: makeRng(7),
   atlases,
   actors: [],
-  effects: { blood() {}, impact() {}, bloodPool() {}, shell: () => counters.shells++, update() {}, collectSprites() {} },
+  effects: { tracers: { add() {} }, blood() {}, impact() {}, bloodPool() {}, shell: () => counters.shells++, update() {}, collectSprites() {} },
   sfx: {
     play: (n: string) => counters.sfx.push(n),
     setListener() {},

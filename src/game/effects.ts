@@ -1,3 +1,4 @@
+import { Tracers } from '../render/tracers';
 import type { Rng } from '../core/rng';
 import { buildAtlas, pick, ramp, type SpriteSpec } from '../content/props';
 import type { LoadedAtlas, WorldSprite } from '../render/sprites';
@@ -236,6 +237,7 @@ interface Decal {
 }
 
 export class Effects implements EffectsApi {
+  readonly tracers = new Tracers();
   readonly atlas: LoadedAtlas;
   private pool: Particle[] = [];
   private cursor = 0;
@@ -450,6 +452,7 @@ export class Effects implements EffectsApi {
   }
 
   update(dt: number) {
+    this.tracers.update(dt);
     const map = this.map;
     for (const p of this.pool) {
       if (!p.alive) continue;

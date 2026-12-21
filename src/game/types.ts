@@ -1,3 +1,4 @@
+import type { Tracers } from '../render/tracers';
 import type { Rng } from '../core/rng';
 import type { PostParams } from '../render/postfx';
 import type { LoadedAtlas, WorldSprite } from '../render/sprites';
@@ -69,6 +70,7 @@ export interface SfxApi {
 }
 
 export interface EffectsApi {
+  tracers: Pick<Tracers, 'add'>;
   /** Blood burst at a hit point, sprayed along (dirX, dirY). */
   blood(x: number, y: number, z: number, dirX: number, dirY: number, amount: number): void;
   /** Dust/spark puff where a bullet hits a wall. */

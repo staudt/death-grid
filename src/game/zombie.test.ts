@@ -222,7 +222,7 @@ function mockCtx(rows: string[], px: number, py: number) {
     rng: makeRng(7),
     atlases: new Map<string, LoadedAtlas>(),
     actors: [] as unknown[],
-    effects: { blood: vi.fn(), bloodPool: vi.fn(), impact: vi.fn(), shell: vi.fn(), update: vi.fn(), collectSprites: vi.fn() },
+    effects: { tracers: { add: vi.fn() }, blood: vi.fn(), bloodPool: vi.fn(), impact: vi.fn(), shell: vi.fn(), update: vi.fn(), collectSprites: vi.fn() },
     sfx: { play: vi.fn(), setListener: vi.fn(), setAmbience: vi.fn(), setVolume: vi.fn(), unlock: vi.fn() },
     hud: {},
     damagePlayer: vi.fn(),
@@ -756,6 +756,7 @@ describe('Zombie FSM', () => {
       run(mgr, raw, 1 / 60);
     }
     expect(raw.addLight.mock.calls.length).toBeGreaterThan(24);
+    expect(raw.effects.tracers.add).toHaveBeenCalledTimes(Math.ceil(raw.addLight.mock.calls.length / 3));
     expect(raw.damagePlayer.mock.calls.length).toBeGreaterThan(raw.addLight.mock.calls.length * 0.6);
   });
 
@@ -770,6 +771,7 @@ describe('Zombie FSM', () => {
     vi.spyOn(raw.map, 'lineOfSight').mockReturnValue(false);
     run(mgr, raw, 4.5);
     expect(raw.addLight).toHaveBeenCalledTimes(56);
+    expect(raw.effects.tracers.add).toHaveBeenCalledOnce();
     expect(z.state).toBe('chase');
     expect(raw.damagePlayer).toHaveBeenCalledOnce();
   });

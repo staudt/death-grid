@@ -476,6 +476,7 @@ export class Game {
     this.zombies.collectSprites(sprites, cam.x, cam.y);
     this.effects.collectSprites(sprites);
     renderSprites(v, sprites);
+    this.effects.tracers.render(v);
     if (this.rain) this.rain.render(v);
 
     // Viewmodel lit by the world at the player's position

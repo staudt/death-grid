@@ -1038,7 +1038,11 @@ export class Zombie implements Actor {
     // Keep a tight stream on the target, with every third round spraying wider.
     const spread = this.shots % 3 === 0 ? ROTARY_SPREAD : ROTARY_CORE;
     const angle = this.aimAngle + ctx.rng.range(-spread, spread);
-    fireEnemyShot(ctx, this, this.neighbors, x, y, z, angle, this.aimSlope, ctx.map.w + ctx.map.h, 3, 0.2);
+    const { distance } = fireEnemyShot(ctx, this, this.neighbors, x, y, z, angle, this.aimSlope, ctx.map.w + ctx.map.h, 3, 0.2);
+    if (this.shots % 3 === 1) {
+      ctx.effects.tracers.add(x, y, z, x + Math.cos(angle) * distance, y + Math.sin(angle) * distance,
+        z + this.aimSlope * distance, 'incoming');
+    }
   }
 
   /* -------------------------------- movement -------------------------------- */

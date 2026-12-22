@@ -275,7 +275,7 @@ describe('Zombie FSM', () => {
     const z = mgr.spawn(7.5 + distance, 6.5, kind);
     run(mgr, raw, 0.62);
     z.x = 7.5 + distance;
-    const gun = new Weapons(ctx);
+    const gun = equipGun(ctx, 'pistol');
     const tap = (action: string) => gun.update(1 / 60, {
       pressed: (key: string) => key === action, isDown: () => false,
     } as unknown as Input);
@@ -344,21 +344,22 @@ describe('Zombie FSM', () => {
     return { mgr, raw, z, ctx };
   }
 
-  function equipShotgun(ctx: GameContext) {
+  function equipGun(ctx: GameContext, id: 'pistol' | 'shotgun') {
     const gun = new Weapons(ctx);
+    gun.give(id);
     for (let tick = 0; tick < 36; tick++) {
       gun.update(1 / 60, {
-        pressed: (key: string) => tick === 0 && key === 'slot3', isDown: () => false,
+        pressed: () => false, isDown: () => false,
       } as unknown as Input);
     }
-    expect(gun.hud().ammoType).toBe('SHELLS');
+    expect(gun.currentId).toBe(id);
     return gun;
   }
 
   it('uses the standing leg multiplier for the entire blast that starts a fall', () => {
     const { ctx, raw, z } = sprinterPreview();
     raw.player.eyeZ = () => 0.16;
-    const gun = equipShotgun(ctx);
+    const gun = equipGun(ctx, 'shotgun');
     gun.update(1 / 60, { pressed: (key: string) => key === 'fire', isDown: () => false } as unknown as Input);
     expect(z.state).toBe('knockdown');
     expect(z.hp).toBeCloseTo(120 - 8 * 11 * 0.6);
@@ -367,7 +368,7 @@ describe('Zombie FSM', () => {
   it.each([0.6, 0.36])('takes two close shotgun blasts at aim height %f', eye => {
     const { ctx, raw, z } = sprinterPreview();
     raw.player.eyeZ = () => eye;
-    const gun = equipShotgun(ctx);
+    const gun = equipGun(ctx, 'shotgun');
     const fire = { pressed: (key: string) => key === 'fire', isDown: () => false } as unknown as Input;
     const idle = { pressed: () => false, isDown: () => false } as unknown as Input;
     gun.update(1 / 60, fire);
@@ -447,7 +448,7 @@ describe('Zombie FSM', () => {
     Object.assign(raw, { shake: vi.fn(), kick: vi.fn(), hud: { hitMarker: vi.fn() } });
     raw.player.angle = Math.PI;
     raw.player.eyeZ = () => 0.16;
-    const gun = new Weapons(ctx);
+    const gun = equipGun(ctx, 'pistol');
     for (let shot = 1; shot <= count; shot++) {
       // Keep range fixed across shots despite shove and movement.
       z.x = 1.4;
@@ -823,7 +824,7 @@ describe('Zombie FSM', () => {
       const { ctx, raw, z } = motionPreview(1.4 + distance, 'rotary');
       Object.assign(raw, { shake: vi.fn(), kick: vi.fn(), hud: { hitMarker: vi.fn() } });
       raw.player.angle = Math.PI;
-      const gun = equipShotgun(ctx);
+      const gun = equipGun(ctx, 'shotgun');
       const fire = { pressed: (key: string) => key === 'fire', isDown: () => false } as unknown as Input;
       gun.update(1 / 60, fire);
       expect(z.hp).toBeLessThan(z.maxHp);

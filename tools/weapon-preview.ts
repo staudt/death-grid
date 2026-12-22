@@ -98,6 +98,8 @@ function apply() {
 
 const api = {
   press(a: string) {
+    const gun = ({ slot2: 'pistol', slot3: 'shotgun', slot4: 'smg' } as Record<string, string>)[a];
+    if (gun && !weapons.has(gun)) weapons.give(gun);
     releasedSet.add(a);
     pressedSet.add(a);
   },
@@ -150,7 +152,6 @@ btn('1 machete', () => api.press('slot1'));
 btn('2 .38 revolver', () => api.press('slot2'));
 btn('3 shotgun', () => api.press('slot3'));
 btn('4 smg', () => api.press('slot4'));
-btn('give smg', () => weapons.give('smg'));
 btn('reset', () => weapons.reset());
 function refresh() {
   toggles.fire.classList.toggle('on', down.has('fire'));
@@ -162,7 +163,6 @@ function refresh() {
 
 // hash flags
 if (params.has('weapon')) {
-  weapons.give(params.get('weapon')!);
   api.press(`slot${{ machete: 1, pistol: 2, revolver: 2, shotgun: 3, smg: 4 }[params.get('weapon')!] ?? 3}`);
 }
 if (params.has('aim')) api.hold('aim', true);

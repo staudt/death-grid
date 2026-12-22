@@ -101,6 +101,9 @@
     { "x": 12.1, "y": 11.8, "color": [ 1, 0.72, 0.4 ], "radius": 4, "intensity": 0.72 }
   ],
   "entities": [
+    { "type": "pickup", "name": "weapon_revolver", "x": 2.65, "y": 3.5 },
+    { "type": "pickup", "name": "weapon_shotgun", "x": 5.5, "y": 3.5 },
+    { "type": "pickup", "name": "weapon_smg", "x": 10.5, "y": 8.5 },
     { "type": "player_start", "x": 2.65, "y": 4.7, "angle": -1.57 },
     { "type": "prop", "name": "favela_plant", "x": 1.38, "y": 1.4 },
     { "type": "prop", "name": "favela_tv", "x": 3.77, "y": 1.45 },

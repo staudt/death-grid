@@ -345,6 +345,25 @@ describe('last round auto-reload', () => {
   });
 });
 
+describe('weapon pickups', () => {
+  it('resets ownership and ammo, and leaves unusable duplicates for later', () => {
+    const guns = new Weapons({} as GameContext);
+    expect(guns.currentId).toBe('machete');
+    expect(guns.hud().weapons.filter(w => w.owned).map(w => w.slot)).toEqual([1]);
+    expect(guns.give('pistol')).toBe(true);
+    expect(guns.give('pistol')).toBe(false);
+    expect(guns.give('smg')).toBe(true);
+    expect(guns.give('smg')).toBe(true);
+    expect(guns.give('smg')).toBe(false);
+    expect(guns.give('shotgun')).toBe(true);
+    expect(guns.hud().weapons.every(w => w.owned)).toBe(true);
+    guns.reset();
+    expect(guns.hud().weapons.filter(w => w.owned).map(w => w.slot)).toEqual([1]);
+    expect(guns.addAmmo('9MM', 1)).toBe(true);
+    expect(guns.has('smg')).toBe(false);
+  });
+});
+
 describe('SMG recoil', () => {
   function burst(aiming: boolean) {
     const map = new GameMap(testbed as unknown as LevelData, createBank(textures));

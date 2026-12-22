@@ -55,6 +55,9 @@
     { "x": 1.6, "y": 17.5, "radius": 5, "color": [0.3, 0.5, 1.0], "intensity": 0.7 }
   ],
   "entities": [
+    { "type": "pickup", "name": "weapon_revolver", "x": 16.5, "y": 11.2 },
+    { "type": "pickup", "name": "weapon_shotgun", "x": 18.5, "y": 10.5 },
+    { "type": "pickup", "name": "weapon_smg", "x": 16.5, "y": 7.5 },
     { "type": "prop", "name": "streetlamp", "x": 9.5, "y": 1.6 },
     { "type": "prop", "name": "streetlamp", "x": 22.5, "y": 18.4 },
     { "type": "prop", "name": "barrel_fire", "x": 3.5, "y": 8.5 },

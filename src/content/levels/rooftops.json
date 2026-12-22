@@ -47,6 +47,9 @@
     { "x": 17.5, "y": 4.5, "radius": 2, "color": [0.2, 1, 0.5], "intensity": 1.5 }
   ],
   "entities": [
+    { "type": "pickup", "name": "weapon_revolver", "x": 3.25, "y": 4.5 },
+    { "type": "pickup", "name": "weapon_shotgun", "x": 7, "y": 4.5 },
+    { "type": "pickup", "name": "weapon_smg", "x": 11, "y": 4.5 },
     { "type": "player_start", "x": 1.5, "y": 4.5, "angle": 0 },
     { "type": "encounter", "x": 4.5, "y": 4.5, "group": "yard" },
     { "type": "zombie_spawn", "x": 9.5, "y": 2.5, "group": "yard" },

@@ -52,7 +52,7 @@ exploreObjects.label = 'Explore';
 exploreObjects.append(new Option('Encounter trigger', 'encounter'), new Option('Exit trigger', 'exit'));
 objectType.append(exploreObjects);
 for (const name of Object.keys(pack.props)) {
-  const type = /^(medkit|ammo_|armor_|keycard_)/.test(name) ? 'pickup' : 'prop';
+  const type = /^(medkit|ammo_|armor_|keycard_|weapon_)/.test(name) ? 'pickup' : 'prop';
   objectType.add(new Option(type + ' / ' + name, type + ':' + name));
 }
 let moving: { ref?: ObjectRef; x: number; y: number; startX: number; startY: number } | undefined;

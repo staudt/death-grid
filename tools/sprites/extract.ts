@@ -11,7 +11,7 @@
  *   tools/sprites/out/<name>-overlay-*.png
  */
 import sharp from 'sharp';
-import { extractHud } from './hud';
+import { extractHud, itemArt } from './hud';
 import { addRearSight, shotgunSights } from './shotgun';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
@@ -512,6 +512,15 @@ async function runManifest(path: string): Promise<void> {
     for (let i = 3; i < keyed.data.length; i += 4) keyed.data[i] = keyed.data[i] >= 128 ? 255 : 0;
   }
   const ex = m.mode === 'grid' ? extractGrid(m, keyed) : extractBands(m, keyed);
+  if (m.name === 'props') {
+    for (const [i, name] of ['weapon_revolver', 'weapon_shotgun', 'weapon_smg'].entries()) {
+      const art = await itemArt(ROOT, i + 1, 112);
+      const { data, info } = await art.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const img = { width: info.width, height: info.height, data: new Uint8Array(data) };
+      const index = ex.frames.push({ img, ax: Math.round(img.width / 2), ay: img.height - 1 }) - 1;
+      ex.anims.push({ name, frames: [[index]], fps: 1, loop: false });
+    }
+  }
   if (m.views) await addViews(m, ex, m.views);
   if (m.poseSheet) {
     const cells = await replacePoses(ex, m.poseSheet);

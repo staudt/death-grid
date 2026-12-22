@@ -24,11 +24,13 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | Favela building kit | Done | 51 textures, 16 props, three sliding door presets and two walkable examples |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
 | [P1–P5 Performance](PERFORMANCE.md) | Backlog | Measure frame pacing on desktop and laptop before choosing renderer changes |
-| A Art pipeline & polish | In progress | Player and Bruiser tracers have wider, glowing tips. Matching SMG recoil from the hip and down sights, lower hip position, clear iron sights and inspection playable. Pickup, scenery and SMG sheets complete. Faster close-range shocks, faster tracking minigun bursts and four-way enemy sprites playable. Enemy infighting, charged kicks and stronger sprint and jump kicks playable. Compact bitmap HUD with four visible injury stages playable. Automatic reloads, last-magazine warnings and crowd collision playable. Slot 1 machete supports the three-swing combo, charged chops, sprint attacks and jump attacks. Electrician volleys, Sprinter follow-up attacks, Bruiser hip fire, kick recovery, seated knockdowns and distinct death poses playable in preview. Shotgun iron sights and raised reload, inspection for the shotgun and six-shot .38, default .38, stronger headshot blood spray and cumulative leg knockdowns playable |
+| A Art pipeline & polish | In progress | Machete-only start and three firearm pickups on all seven maps. Player and Bruiser tracers have wider, glowing tips. Matching SMG recoil from the hip and down sights, lower hip position, clear iron sights and inspection playable. Pickup, scenery and SMG sheets complete. Faster close-range shocks, faster tracking minigun bursts and four-way enemy sprites playable. Enemy infighting, charged kicks and stronger sprint and jump kicks playable. Compact bitmap HUD with four visible injury stages playable. Automatic reloads, last-magazine warnings and crowd collision playable. Slot 1 machete supports the three-swing combo, charged chops, sprint attacks and jump attacks. Electrician volleys, Sprinter follow-up attacks, Bruiser hip fire, kick recovery, seated knockdowns and distinct death poses playable in preview. Shotgun iron sights and raised reload, inspection for the shotgun and six-shot .38, collectible .38, stronger headshot blood spray and cumulative leg knockdowns playable |
 
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Machete-only start.** New runs and restarts begin in slot 1. All seven shipped maps have visible .38, shotgun and SMG pickups. Use Objects in the editor to place them on custom maps. Existing custom levels that use `ammo_9mm` to unlock the SMG now need an explicit `weapon_smg` pickup. Ammo boxes only add reserves. Rebuild the pickup frames from the HUD sheet with `npm run sprites -- props`.
 
 **Resize existing levels.** File → Resize level previews a draft at 5–96 cells per side. Horizontal and vertical anchors control which sides grow or shrink. The editor keeps existing walls on expansion, seals cropped borders, shifts heights, objects, lights and switch links, and prevents cropping the player start. Undo restores the entire draft. Check navigation after cropping.
 
@@ -42,7 +44,7 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 **Enemy cleanup.** The game uses only Possessed, Sprinter, Electrician and Bruiser art. Unnamed spawns use Possessed. Survival waves mix in Sprinters and Bruisers. Sprinters follow paths through closed doors before their first sighting. The shared eight-direction sheet and its manifest have been retired.
 
-**Moonrise Market.** The default is now [mercado](http://localhost:5173/?level=mercado). Edit it in the [level editor](http://localhost:5173/tools/editor.html?level=mercado). Two enemies meet the player on the steps, two at the landing and three in the apartment. The 9mm pickup equips the SMG before four enemies in the market. The plaza has 16 Possessed, two Sprinters, one Electrician and one Bruiser. Clear all groups and reach the green garage. The earlier survival map remains at `/?level=alley`.
+**Moonrise Market.** The default is now [mercado](http://localhost:5173/?level=mercado). Edit it in the [level editor](http://localhost:5173/tools/editor.html?level=mercado). Two enemies meet the player on the steps, two at the landing and three in the apartment. The SMG is in the passage before the market fight. The plaza has 16 Possessed, two Sprinters, one Electrician and one Bruiser. Clear all groups and reach the green garage. The earlier survival map remains at `/?level=alley`.
 
 **Favela interiors.** Open [Favela Courtyard](http://localhost:5173/tools/editor.html?level=courtyard) or play `/?level=courtyard`. Start in the living room, turn right for the kitchen and bath or turn around for the lane. Press F at the doors. The bedroom and market face the house. The garage is at the east end. The [brush guide](../assets/favela/README.md) lists room combinations and prop names.
 
@@ -58,7 +60,7 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 
 **SMG handling.** A full magazine climbs about 31% of the screen from the hip or down sights. Hold fire to see the initial climb, right pull, left sweep and final right correction. The sight and shots recover together after release. Right-click tightens spread while keeping the same recoil pattern. Press I for the receiver and charging handle inspection. Aim, fire or reload to interrupt it.
 
-**Freight SMG.** Walk straight ahead from spawn in `/?level=freight`. The 9mm box before the armor vest equips the slot 4 SMG for the receiving fight.
+**Freight SMG.** Walk straight ahead from spawn in `/?level=freight`. Pick up the slot 4 SMG before the armor vest for the receiving fight.
 
 **World and weapon sprites.** The game and editor share the props atlas with seven pickups and eight scenery objects, including a four-frame burning barrel. Slot 4 uses the new SMG sheet for hip fire, reload and iron sights. Run `npm run sprites -- props` and `npm run sprites -- smg` to rebuild. Check `/tools/art-preview.html` and `/tools/weapon-preview.html#weapon=smg`.
 

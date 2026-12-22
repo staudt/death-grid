@@ -177,7 +177,7 @@ Run `npm run sprites -- hud` to build the PNGs in `public/sprites/hud/`. Preview
 
 - `assets/sheets/hud-portrait.png` supplies the healthy portrait, glances, grin and grimace from its first two rows. Keep the eyes aligned across expressions.
 - `assets/sheets/hud-damage.png` supplies six 512-pixel square cells in two rows. The first row shows light, moderate and heavy injuries. The second shows critical injuries, death and a wounded grimace. The extractor aligns these with the healthy face and writes them into the last two rows of the 64-pixel runtime atlas.
-- `assets/sheets/hud-items.png` uses four columns and two rows with transparent padding. Put the machete, revolver, shotgun and SMG on top. Put the medical cross, shield, cartridges and shells below.
+- `assets/sheets/hud-items.png` uses four columns and two rows with transparent padding. Put the machete, revolver, shotgun and SMG on top. Put the medical cross, shield, cartridges and shells below. The props extractor also uses the three gun cells at 112 pixels for world pickups. Run `npm run sprites -- props` after changing them.
 - `src/ui/digits.ts` defines the shaded bitmap numerals for counters and slot numbers.
 
 ## 5. Ready-to-paste prompts

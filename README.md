@@ -13,7 +13,7 @@ npm run build      # BASE_PATH=/<repo>/ npm run build for GitHub Pages
 
 Vite 8 needs Node 20.19+ or 22.12+.
 
-[Moonrise Market](http://localhost:5173/) is the default level. Climb the blue-lit stairs, turn left into the apartment and take the right-hand passage into the market. The 9mm pickup in the passage equips the SMG. Turn right at the coolers, then left into the plaza. Clear all five fights and enter the green garage on the far side. Use `/?level=mercado` for a direct link or `/?level=alley` for the original survival map.
+[Moonrise Market](http://localhost:5173/) is the default level. Climb the blue-lit stairs, turn left into the apartment and take the right-hand passage into the market. Collect the revolver near the start, the shotgun on the stairs and the SMG in the passage. Turn right at the coolers, then left into the plaza. Clear all five fights and enter the green garage on the far side. Use `/?level=mercado` for a direct link or `/?level=alley` for the original survival map.
 
 Play [Freight Loop](http://localhost:5173/?level=freight) for five encounters with 25 Possessed, two Sprinters, two Electricians and a Bruiser. Follow the amber lights through the loading yard and tiled passage. Climb the stairs between the burning barrels, turn left and clear the roof. Walk into the green bay to finish.
 
@@ -45,7 +45,7 @@ Place an **Exit trigger** where the player should finish. Every encounter group 
 
 Explore maps can set `enemy` on a `zombie_spawn` in JSON. Choose `possessed` (default), `sprinter`, `electrician` or `bruiser`. The four preview overrides still replace every enemy for that run.
 
-**Catalog** edits shared cell and edge brushes. Select a surface and click a texture to change every use of the brush. Create a new brush for local variations. **Objects** places the player start, enemy spawns, props, pickups and lights. Click an empty spot to place, drag a marker to move, or select one to inspect or remove it. Clear Center for fine positioning.
+**Catalog** edits shared cell and edge brushes. Select a surface and click a texture to change every use of the brush. Create a new brush for local variations. **Objects** places the player start, enemy spawns, props, pickups and lights. Click an empty spot to place, drag a marker to move, or select one to inspect or remove it. Clear Center for fine positioning. To place a firearm, choose `pickup / weapon_revolver`, `pickup / weapon_shotgun` or `pickup / weapon_smg` in Objects.
 
 **3D** toggles the live renderer. In **Select** mode, a single click inspects a cell without moving the camera. Double-click a cell to jump there. Drag inside the viewport to look, use WASD to fly, Q/E to descend or rise, and Player start to reset. The preview displays geometry, props, pickups and lighting. Use **Playtest** to launch a copy of the current draft with gameplay in a new tab. **Play original** uses the last saved file.
 
@@ -86,9 +86,13 @@ Open `/?level=testbed` to explore without waves. The sliding door sits beside th
 | Charged kick | Hold E for one second, then release |
 | Use / open door | F |
 | Switch weapon | 1–6 or mouse wheel |
-| Draw .38 revolver | 2 (starting weapon, six rounds, unlimited reserve) |
-| Draw machete | 1 (available from the start) |
+| Draw machete | 1 (starting weapon) |
+| Draw .38 revolver | 2 (six rounds, unlimited reserve) |
+| Draw shotgun | 3 |
+| Draw SMG | 4 |
 | Pause | Esc |
+
+Each run starts with only the machete. Walk over a firearm to pick it up and equip it. Shells and 9mm ammunition can be collected before you find the corresponding gun.
 
 Hold the machete overhead to charge a chop from 46 to 80 damage. The gold meter fills in one second. Movement slows while charging. Sprinting swings deal the usual 46 damage with a higher chance of knocking enemies down. Jump attacks deal 54 damage and almost always drop lighter enemies.
 

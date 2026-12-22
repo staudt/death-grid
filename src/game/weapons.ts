@@ -600,14 +600,13 @@ export interface WeaponHud {
   weapons: { slot: number; name: string; owned: boolean; active: boolean }[];
 }
 
-const START_SHELLS = 24;
 const GIVE_RESERVE: Record<string, number> = { smg: 90, shotgun: 12, pistol: 0 };
 
 export class Weapons {
   private readonly defs = WEAPON_DEFS;
   private cores: WeaponCore[] = [];
   private owned: boolean[] = [];
-  private pool: AmmoPool;
+  private pool!: AmmoPool;
   private cur = 0;
   /** Weapon switch in progress. */
   private sw: { phase: 'out' | 'in'; t: number } | null = null;
@@ -659,9 +658,6 @@ export class Weapons {
   private vF = 320;
 
   constructor(private readonly ctx: GameContext) {
-    const caps: Record<string, number> = {};
-    for (const d of this.defs) if (d.reserveMax >= 0) caps[d.ammoType] = Math.max(caps[d.ammoType] ?? 0, d.reserveMax);
-    this.pool = new AmmoPool(caps);
     this.reset();
   }
 
@@ -713,31 +709,33 @@ export class Weapons {
     return this.pool.add(type, n) > 0;
   }
 
-  /** Give a weapon (and some ammo). Switches to it the first time it is picked up. */
-  give(id: string) {
-    const i = this.defs.findIndex((d) => d.id === id);
-    if (i < 0) return;
-    const d = this.defs[i];
-    if (!this.owned[i]) {
-      this.owned[i] = true;
-      this.cores[i].mag = d.startMag;
-      this.pool.add(d.ammoType, GIVE_RESERVE[d.id] ?? d.magSize);
-      this.requestSwitch(i);
-    } else {
-      this.pool.add(d.ammoType, GIVE_RESERVE[d.id] || d.magSize);
-    }
+  has(id: string) {
+    return this.defs.some((d, i) => d.id === id && this.owned[i]);
   }
 
-  /** New game: start with the .38 drawn and a loaded shotgun in slot 3. */
+  /** Equip new weapons. Leave duplicates on the ground if no reserve ammo fits. */
+  give(id: string) {
+    const i = this.defs.findIndex((d) => d.id === id);
+    if (i < 0) return false;
+    const d = this.defs[i];
+    const reserve = GIVE_RESERVE[id] ?? d.magSize;
+    if (this.owned[i]) return this.addAmmo(d.ammoType, reserve);
+    this.owned[i] = true;
+    this.cores[i].mag = d.startMag;
+    this.pool.add(d.ammoType, reserve);
+    this.requestSwitch(i);
+    return true;
+  }
+
+  /** Each run starts with just the machete. */
   reset() {
     const caps: Record<string, number> = {};
     for (const d of this.defs) if (d.reserveMax >= 0) caps[d.ammoType] = Math.max(caps[d.ammoType] ?? 0, d.reserveMax);
     this.pool = new AmmoPool(caps);
-    this.cores = this.defs.map((d) => new WeaponCore(d, this.pool));
+    this.cores = this.defs.map((d) => new WeaponCore(d, this.pool, 0));
     this.machete.reset();
-    this.owned = this.defs.map((d) => d.id === 'machete' || d.id === 'pistol' || d.id === 'shotgun');
-    this.cur = this.defs.findIndex((d) => d.id === 'pistol');
-    this.pool.set('SHELLS', START_SHELLS);
+    this.owned = this.defs.map((d) => d.id === 'machete');
+    this.cur = this.owned.indexOf(true);
     this.sw = null;
     this.pending = null;
     this.aimK = 0;

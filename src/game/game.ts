@@ -187,7 +187,6 @@ export class Game {
     this.route = level.mode === 'explore' && this.map.entities.some(e => e.type === 'encounter' || e.type === 'exit' || e.type === 'zombie_spawn')
       ? new Route(this.map, this.zombies) : undefined;
     this.weapons = new Weapons(this.ctx);
-    this.weapons.reset();
     this.waves = level.mode === 'explore' ? undefined : new WaveDirector(this.ctx, this.zombies, this.spawnPoints, undefined, {
       onIntermission: (w) => {
         this.stats.wave = w;
@@ -351,13 +350,23 @@ export class Game {
     const r = this.ctx.rng.next();
     if (r < 0.1) this.pickups.spawn(a.x, a.y, 'ammo_shells', 0.4);
     else if (r < 0.14) this.pickups.spawn(a.x, a.y, 'medkit', 0.4);
-    else if (r < 0.18 && this.weapons.hud().weapons.some((w) => w.name.toLowerCase().includes('smg') && w.owned))
+    else if (r < 0.18 && this.weapons.has('smg'))
       this.pickups.spawn(a.x, a.y, 'ammo_9mm', 0.4);
   }
 
   private applyPickup(kind: PickupKind): boolean {
     const p = this.player;
     switch (kind) {
+      case 'weapon_revolver':
+      case 'weapon_shotgun':
+      case 'weapon_smg': {
+        const id = { weapon_revolver: 'pistol', weapon_shotgun: 'shotgun', weapon_smg: 'smg' }[kind];
+        const duplicate = this.weapons.has(id);
+        if (!this.weapons.give(id)) return false;
+        this.sfx.play('pickup_ammo');
+        this.hud.feed(duplicate ? 'AMMO' : id === 'pistol' ? '.38 REVOLVER' : id.toUpperCase());
+        return true;
+      }
       case 'medkit':
         if (p.health >= 100) return false;
         p.health = Math.min(100, p.health + 30);
@@ -376,18 +385,11 @@ export class Game {
         this.sfx.play('pickup_ammo');
         this.hud.feed('+8 SHELLS');
         return true;
-      case 'ammo_9mm': {
-        const hasSmg = this.weapons.hud().weapons.some((w) => w.name.toLowerCase().includes('smg') && w.owned);
-        if (!hasSmg) {
-          this.weapons.give('smg');
-          this.hud.feed('SMG');
-        } else {
-          if (!this.weapons.addAmmo('9MM', 30)) return false;
-          this.hud.feed('+30 9MM');
-        }
+      case 'ammo_9mm':
+        if (!this.weapons.addAmmo('9MM', 30)) return false;
+        this.hud.feed('+30 9MM');
         this.sfx.play('pickup_ammo');
         return true;
-      }
       default: {
         const color = kind.replace('keycard_', '');
         p.keys.add(color);
@@ -402,7 +404,7 @@ export class Game {
   private dropSupplies(wave: number) {
     const p = this.player;
     const kinds: PickupKind[] = ['ammo_shells', 'ammo_shells', 'medkit'];
-    if (wave === 2) kinds.push('ammo_9mm');
+    if (wave === 2) kinds.push(this.weapons.has('smg') ? 'ammo_9mm' : 'weapon_smg');
     if (wave >= 3) kinds.push('armor_vest', 'ammo_9mm');
     const rng = this.ctx.rng;
     for (const k of kinds) {

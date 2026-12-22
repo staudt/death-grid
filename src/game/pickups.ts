@@ -2,6 +2,9 @@ import type { LoadedAtlas, WorldSprite } from '../render/sprites';
 import type { Player } from './player';
 
 export type PickupKind =
+  | 'weapon_revolver'
+  | 'weapon_shotgun'
+  | 'weapon_smg'
   | 'medkit'
   | 'ammo_shells'
   | 'ammo_9mm'
@@ -47,7 +50,7 @@ export class Pickups {
     }
   }
 
-  collectSprites(out: WorldSprite[], atlas: LoadedAtlas | undefined, heights: Record<string, { height: number }>, floorAt: (x: number, y: number) => number = () => 0) {
+  collectSprites(out: WorldSprite[], atlas: LoadedAtlas | undefined, heights: Record<string, { height: number; fullbright?: boolean }>, floorAt: (x: number, y: number) => number = () => 0) {
     if (!atlas) return;
     for (const it of this.items) {
       const anim = atlas.anims[it.kind];
@@ -62,6 +65,7 @@ export class Pickups {
         height: (h * atlas.refHeight) / atlas.frames[frame].h,
         atlas,
         frame,
+        fullbright: heights[it.kind]?.fullbright,
         // gentle pulse so pickups read in the dark
         flash: 0.05 + (Math.sin(it.phase * 1.3) * 0.5 + 0.5) * 0.08,
       });

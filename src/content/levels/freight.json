@@ -95,7 +95,9 @@
   ],
   "entities": [
     {"type": "player_start", "x": 1.5, "y": 21.5, "angle": 0},
-    {"type": "pickup", "x": 3, "y": 21.5, "name": "ammo_9mm"},
+    {"type": "pickup", "x": 10.5, "y": 21.5, "name": "weapon_revolver"},
+    {"type": "pickup", "x": 14, "y": 21.5, "name": "weapon_shotgun"},
+    {"type": "pickup", "x": 3, "y": 21.5, "name": "weapon_smg"},
     {"type": "pickup", "x": 4.5, "y": 21.5, "name": "armor_vest"},
     {"type": "encounter", "x": 5.5, "y": 20.5, "group": "receiving"},
     {"type": "encounter", "x": 5.5, "y": 21.5, "group": "receiving"},

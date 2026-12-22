@@ -43,5 +43,10 @@
     { "x": 6.9, "y": 4.5, "radius": 4, "color": [0.12, 0.69, 1], "intensity": 1.7 },
     { "x": 11.5, "y": 2.5, "radius": 3, "color": [1, 0.55, 0.21], "intensity": 0.8, "flicker": 0.03 }
   ],
-  "entities": [{ "type": "player_start", "x": 1.6, "y": 4.5, "angle": 0 }]
+  "entities": [
+    { "type": "player_start", "x": 1.6, "y": 4.5, "angle": 0 },
+    { "type": "pickup", "name": "weapon_revolver", "x": 3.5, "y": 4.5 },
+    { "type": "pickup", "name": "weapon_shotgun", "x": 6.5, "y": 4.5 },
+    { "type": "pickup", "name": "weapon_smg", "x": 11.5, "y": 4.5 }
+  ]
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { Game } from '../../src/game/game';
 
 declare global {
@@ -11,17 +11,32 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => { throw error; });
 });
 
+// Move a real pickup to the player for tests that need a specific firearm.
+async function collectGun(page: Page, kind: 'weapon_revolver' | 'weapon_shotgun' | 'weapon_smg' = 'weapon_revolver') {
+  const time = await page.evaluate(kind => {
+    const g = window.game;
+    const item = g.pickups.items.find(item => item.kind === kind)!;
+    item.x = g.player.x;
+    item.y = g.player.y;
+    return g.time;
+  }, kind);
+  await page.waitForFunction(t => window.game.time >= t + 0.65, time);
+  expect(await page.evaluate(() => window.game.weapons.currentId)).toBe(
+    kind === 'weapon_revolver' ? 'pistol' : kind === 'weapon_shotgun' ? 'shotgun' : 'smg',
+  );
+}
+
 test('bottom bar loads the portrait and raster icons and tracks the active firearm', async ({ page }) => {
   await page.goto('/?level=freight');
   await page.getByRole('button', { name: 'Click to start' }).click();
   const bar = page.locator('.dg-bar');
-  await expect(bar.locator('.dg-slot.active')).toHaveAttribute('title', '.38 REVOLVER');
+  await expect(bar.locator('.dg-slot.active')).toHaveAttribute('title', 'MACHETE');
   await expect(bar.locator('img')).toHaveCount(7);
   await expect.poll(() => bar.evaluate(root => Array.from(root.querySelectorAll('img')).every(img =>
     img.naturalWidth > 0 && img.src.endsWith('.png')))).toBe(true);
   await expect.poll(() => bar.locator('canvas').evaluate(face =>
     (face as HTMLCanvasElement).getContext('2d')!.getImageData(32, 32, 1, 1).data[3])).toBe(255);
-  await page.keyboard.press('3');
+  await collectGun(page, 'weapon_shotgun');
   await expect(bar.locator('.dg-slot.active')).toHaveAttribute('title', 'SHOTGUN');
   await expect(bar.locator('.dg-ammo-icon img')).toHaveAttribute('src', /shell\.png$/);
   await expect(bar.locator('.dg-ammo-mag.dg-digits')).toHaveText('6');
@@ -33,9 +48,9 @@ test('slot 1 starts with a machete that swings and blocks without an ammo count'
   await page.waitForFunction(() => window.game.state === 'playing');
   const hud = () => page.evaluate(() => window.game.weapons.hud());
   expect((await hud()).weapons.find((weapon) => weapon.slot === 1)).toMatchObject({
-    name: 'MACHETE', owned: true, active: false,
+    name: 'MACHETE', owned: true, active: true,
   });
-  expect((await hud()).ammoType).toBe('.38');
+  expect((await hud()).weapons.filter(w => w.owned)).toHaveLength(1);
 
   await page.keyboard.press('1');
   await expect(page.locator('.dg-ammo-mag')).toHaveText('MACHETE');
@@ -74,16 +89,20 @@ test('slot 1 starts with a machete that swings and blocks without an ammo count'
   await page.waitForFunction(() => !window.game.weapons.blocking);
 
   await page.keyboard.press('2');
-  await expect(page.locator('.dg-ammo-mag')).toHaveText('6');
+  await page.mouse.wheel(0, 100);
+  const before = await page.evaluate(() => window.game.time);
+  await page.waitForFunction(t => window.game.time > t + 0.5, before);
+  expect((await hud()).ammoType).toBe('');
 });
 
 test('preview a nonlethal knockdown and recovery in the courtyard', async ({ page }) => {
   await page.goto('/?level=rooftops&enemy=sprinter');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.keyboard.down('w');
-  await page.waitForFunction(() => window.game.zombies.aliveCount === 2);
+  await page.waitForFunction(() => window.game.zombies.zombies.some(z => z.roused));
   await page.keyboard.up('w');
   await page.waitForFunction(() => window.game.zombies.zombies[0].state === 'chase');
+  expect(await page.evaluate(() => window.game.weapons.has('pistol'))).toBe(true);
   const hp = await page.evaluate(() => window.game.zombies.zombies[0].hp);
   await page.keyboard.press('k');
   await page.waitForFunction(() => window.game.zombies.zombies[0].state === 'down');
@@ -143,6 +162,7 @@ test('the Bruiser kick holds fire until the player gets up before the burst', as
   await page.goto('/?level=testbed&enemy=bruiser');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
+  await collectGun(page);
   await page.evaluate(() => {
     const game = window.game;
     game.zombies.clear();
@@ -163,6 +183,7 @@ test('holding E fills the meter and kicks only on release', async ({ page }) => 
   await page.goto('/?level=testbed&enemy=possessed');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
+  await collectGun(page);
   await page.keyboard.down('e');
   const meter = page.locator('.dg-melee-meter');
   await expect(meter).toBeVisible();
@@ -202,6 +223,7 @@ test('a kick blocks held fire until the weapon comes back up', async ({ page }) 
   await page.goto('/?level=testbed');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
+  await collectGun(page);
   await page.keyboard.press('e');
   await page.waitForFunction(() => window.game.zombies.kickTime < 0.3);
   await page.mouse.down();
@@ -216,6 +238,7 @@ test('a low .38 hit trips a nearby Possessed and a headshot finishes it after re
   await page.goto('/?level=testbed');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
+  await collectGun(page);
   await page.keyboard.press('2');
   await page.waitForFunction(() => window.game.weapons.hud().ammoType === '.38');
   await page.evaluate(() => {
@@ -246,12 +269,7 @@ for (const slot of [2, 3, 4]) {
     await page.getByRole('button', { name: 'Click to start' }).click();
     await page.waitForFunction(() => window.game.state === 'playing');
     const ammo = slot === 4 ? 30 : 6;
-    if (slot !== 2) {
-      if (slot === 4) await page.evaluate(() => window.game.weapons.give('smg'));
-      else await page.keyboard.press('3');
-      await page.waitForFunction(id => window.game.weapons.hud().weapons.some(w => w.slot === id && w.active), slot);
-      await page.waitForTimeout(350);
-    }
+    await collectGun(page, slot === 2 ? 'weapon_revolver' : slot === 3 ? 'weapon_shotgun' : 'weapon_smg');
     const inspect = async () => {
       await page.keyboard.press('i');
       await page.waitForFunction(() => window.game.weapons.inspecting);
@@ -272,10 +290,11 @@ for (const slot of [2, 3, 4]) {
   });
 }
 
-test('new runs start with a six-shot revolver that fires once per press and reloads', async ({ page }) => {
+test('the collected six-shot revolver fires once per press and reloads', async ({ page }) => {
   await page.goto('/?level=testbed');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
+  await collectGun(page);
   const hud = () => page.evaluate(() => window.game.weapons.hud());
   expect((await hud()).weapons.find((weapon) => weapon.slot === 2)).toMatchObject({
     name: '.38 REVOLVER',
@@ -297,10 +316,7 @@ test('new runs start with a six-shot revolver that fires once per press and relo
   await page.waitForFunction(() => window.game.weapons.hud().ammoMag === 4);
   await page.mouse.up();
 
-  await page.keyboard.press('3');
-  await page.waitForFunction(() => window.game.weapons.hud().weapons.some((weapon) =>
-    weapon.slot === 3 && weapon.active,
-  ));
+  await collectGun(page, 'weapon_shotgun');
   await page.keyboard.press('2');
   await page.waitForFunction(() => window.game.weapons.hud().weapons.some((weapon) =>
     weapon.slot === 2 && weapon.active,
@@ -318,6 +334,7 @@ test('RELOAD appears above the reticle for the last two rounds and clears on aut
   await page.goto('/?level=testbed');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
+  await collectGun(page);
   const prompt = page.locator('.dg-reload-prompt');
   const ammo = page.locator('.dg-ammo-mag');
   for (let mag = 6; mag > 0; mag--) {
@@ -342,6 +359,24 @@ test('RELOAD appears above the reticle for the last two rounds and clears on aut
   await expect(ammo).toHaveText('RELOADING');
   await expect(prompt).toBeHidden();
   await expect(ammo).toHaveText('6');
+});
+
+test('ammo collected before a gun stays in reserve without unlocking the gun', async ({ page }) => {
+  await page.goto('/?level=testbed');
+  await page.getByRole('button', { name: 'Click to start' }).click();
+  await page.waitForFunction(() => window.game.state === 'playing');
+  await page.evaluate(() => {
+    const { pickups, player } = window.game;
+    pickups.spawn(player.x, player.y, 'ammo_shells');
+    pickups.spawn(player.x, player.y, 'ammo_9mm');
+  });
+  await page.waitForFunction(() => !window.game.pickups.items.some(i => i.kind.startsWith('ammo_')));
+  const hud = () => page.evaluate(() => window.game.weapons.hud());
+  expect((await hud()).weapons.filter(w => w.owned).map(w => w.slot)).toEqual([1]);
+  await collectGun(page, 'weapon_shotgun');
+  expect(await hud()).toMatchObject({ ammoMag: 6, ammoReserve: 20 });
+  await collectGun(page, 'weapon_smg');
+  expect(await hud()).toMatchObject({ ammoMag: 30, ammoReserve: 120 });
 });
 
 test('last magazine warns above the reticle until ammo is picked up', async ({ page }) => {
@@ -388,6 +423,7 @@ test('start a survival run, walk, pause and restart', async ({ page }) => {
   await page.goto('/?level=alley');
   await page.getByRole('button', { name: 'Click to start' }).click();
   await expect(page.locator('.dg-hud')).toContainText(/Wave 1/i);
+  await collectGun(page);
   const start = await page.evaluate(() => window.game.player.y);
   await page.keyboard.down('w');
   await page.waitForFunction((y) => window.game.player.y < y - 0.2, start);
@@ -396,6 +432,7 @@ test('start a survival run, walk, pause and restart', async ({ page }) => {
   await page.getByRole('button', { name: 'Restart' }).click();
   await page.waitForFunction(() => window.game.state === 'playing');
   expect(await page.evaluate(() => window.game.player.y)).toBeCloseTo(start);
+  expect(await page.evaluate(() => window.game.weapons.hud().weapons.filter(w => w.owned).map(w => w.slot))).toEqual([1]);
 });
 
 test('explore the testbed and walk through a sliding door', async ({ page }) => {
@@ -470,14 +507,15 @@ for (const scenario of [
         // Every enemy stands idle from the start. Count and resolve each group as it is roused.
         const awake = g.zombies.zombies.filter(z => z.alive && z.roused);
         if (!awake.length) continue;
-        if (smgAt < 0 && g.weapons.hud().weapons.every(w => w.owned)) smgAt = groups.length;
+        if (smgAt < 0 && g.weapons.has('smg')) smgAt = groups.length;
         groups.push(awake.length);
         for (const z of awake) z.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
       }
     }
-    return { groups, smgAt, state: g.state, height: p.groundZ, health: g.zombies.zombies.map(z => z.maxHp) };
+    return { groups, smgAt, allGuns: g.weapons.hud().weapons.every(w => w.owned), state: g.state, height: p.groundZ, health: g.zombies.zombies.map(z => z.maxHp) };
   }, scenario.path);
   expect(result.groups).toEqual(scenario.groups);
+  expect(result.allGuns).toBe(true);
   expect(result.smgAt).toBe(scenario.smgAt);
   expect(result.health).toEqual(expect.arrayContaining([105, 120]));
   expect(result.height).toBe(1);

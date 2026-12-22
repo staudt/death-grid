@@ -31,14 +31,14 @@ const CONTROLS: [string[], string][] = [
   [['LMB'], 'Fire / Machete (hold to charge)'],
   [['RMB'], 'Aim / Block melee (hold with machete)'],
   [['R'], 'Reload'],
-  [['I'], 'Inspect shotgun or .38'],
+  [['I'], 'Inspect firearm'],
   [['Shift'], 'Sprint'],
   [['Ctrl', 'C'], 'Crouch'],
   [['Space'], 'Jump'],
   [['E'], 'Kick (hold to charge)'],
   [['F'], 'Use'],
   [['1'], 'Draw machete'],
-  [['1-6', 'Wheel'], 'Weapons'],
+  [['2–4', 'Wheel'], 'Switch collected weapons'],
   [['Esc'], 'Pause'],
 ];
 

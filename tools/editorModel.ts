@@ -1,4 +1,4 @@
-import { decodeHeight, encodeHeight, HEIGHT_STEP, type LevelDataV2 } from '../src/world/levelFormat';
+import { decodeHeight, encodeHeight, HEIGHT_STEP, type BrushDef, type LevelDataV2 } from '../src/world/levelFormat';
 
 export type Layer = 'floorZ' | 'ceilZ';
 
@@ -40,17 +40,47 @@ export function setHeight(level: LevelDataV2, x: number, y: number, layer: Layer
   setChar(level[layer] ??= [], x, y, encodeHeight(value, level.zBase));
 }
 
-/** A sky cell needs a ceiling material before a finite ceiling can render. */
-export function cover(level: LevelDataV2, x: number, y: number, texture: string) {
-  const original = level.brushes[level.rows[y][x]];
-  if (original.ceil === null || !(original.ceil ?? level.defaultCeil)) {
-    const brush = { ...original, ceil: texture };
-    const match = Object.keys(level.brushes).find((k) => JSON.stringify(level.brushes[k]) === JSON.stringify(brush));
-    const key = match ?? [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].find((k) => !level.brushes[k]);
-    if (!key) throw new Error('No free brush characters for a ceiling.');
-    level.brushes[key] = brush;
-    setChar(level.rows, x, y, key);
+export type CellSurface = 'side' | 'sideUpper' | 'floor' | 'ceil';
+
+function freeBrushKey(level: LevelDataV2) {
+  for (const key of 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') {
+    if (!level.brushes[key]) return key;
   }
+  // Large palettes can exhaust ASCII. Keep each additional letter one UTF-16 unit wide.
+  for (let code = 0xc0; code < 0xd800; code++) {
+    const key = String.fromCharCode(code);
+    if (/\p{L}/u.test(key) && !level.brushes[key]) return key;
+  }
+  throw new Error('No free brush characters for this material combination.');
+}
+
+/** Reuse material combinations without changing the shared brush or adjacent cells. */
+function assignBrush(level: LevelDataV2, x: number, y: number, brush: BrushDef) {
+  const signature = (b: BrushDef) => JSON.stringify(Object.entries(b).sort(([a], [b]) => a.localeCompare(b)));
+  const wanted = signature(brush);
+  const keys = Object.keys(level.brushes);
+  const match = keys.find(k => signature(level.brushes[k]) === wanted);
+  const key = match ?? freeBrushKey(level);
+  if (!match) level.brushes[key] = brush;
+  setChar(level.rows, x, y, key);
+}
+
+/** An empty choice restores automatic wall mapping, the default floor or open sky. */
+export function setCellTexture(level: LevelDataV2, x: number, y: number, field: CellSurface, texture: string) {
+  const original = level.brushes[level.rows[y][x]] ?? {};
+  if (field === 'ceil') {
+    if (!texture) return setHeight(level, x, y, 'ceilZ', Infinity);
+    const top = decodeHeight(level.ceilZ?.[y]?.[x], level.zBase) ?? original.ceilZ;
+    if (top === Infinity || original.ceil === null || !(original.ceil ?? level.defaultCeil)) {
+      const floor = decodeHeight(level.floorZ?.[y]?.[x], level.zBase) ?? original.floorZ ?? 0;
+      setHeight(level, x, y, 'ceilZ', Math.round(floor / HEIGHT_STEP) * HEIGHT_STEP + 1);
+    }
+  }
+  if (original[field] === texture || (!texture && !original[field])) return;
+  const brush = { ...original };
+  if (texture) brush[field] = texture;
+  else delete brush[field];
+  assignBrush(level, x, y, brush);
 }
 
 export function paint(level: LevelDataV2, x: number, y: number, brush: string, keep: boolean) {

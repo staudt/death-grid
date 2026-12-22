@@ -19,6 +19,61 @@ test('inspect a shared door from both sides and find its texture', async ({ page
   await expect(page.locator('#results img')).toHaveCount(1);
 });
 
+test('choose wall, floor and ceiling textures for one block and export them', async ({ page }) => {
+  await page.goto('/tools/editor.html?level=testbed');
+  await expect(page.locator('h1')).toHaveText('Cell 7, 6');
+  await page.locator('#camera').click();
+  const grid = page.locator('#grid');
+  await grid.press('ArrowUp');
+  await grid.press('ArrowUp');
+  await page.getByLabel('Raise Floor').click();
+  const scene = page.locator('#scene');
+  // The testbed revolver overlaps the center of this face. Sample to its left.
+  const redBrick = () => scene.evaluate((canvas: HTMLCanvasElement) => {
+    const data = canvas.getContext('2d')!.getImageData(170, 200, 20, 10).data;
+    let warmth = 0;
+    for (let i = 0; i < data.length; i += 4) warmth += data[i] - data[i + 2];
+    return warmth > 0;
+  });
+  const picker = (name: string) => page.getByRole('button', { name: name + ' texture', exact: true });
+  const choose = async (surface: string, texture: string, filter = '') => {
+    await picker(surface).click();
+    const dialog = page.getByRole('dialog');
+    if (filter) await dialog.getByRole('searchbox').fill(filter);
+    await dialog.getByRole('button', { name: texture, exact: true }).click();
+    await expect(picker(surface)).toContainText(texture);
+  };
+  await choose('Floor', 'floor_tile');
+  await choose('Ceiling', 'ceiling_light_panel', 'light panel');
+  await expect(page.locator('#details')).toContainText('1.25');
+  await choose('Wall', 'brick_red');
+  await expect.poll(redBrick).toBe(true);
+  await choose('Wall', 'metal_shutter');
+  await expect.poll(redBrick).toBe(false);
+  await page.locator('#undo').click();
+  await expect.poll(redBrick).toBe(true);
+  await page.locator('#redo').click();
+  await expect.poll(redBrick).toBe(false);
+  await choose('Upper wall', 'concrete');
+  await choose('Ceiling', 'Open sky');
+  await page.locator('#undo').click();
+  await expect(picker('Ceiling')).toContainText('ceiling_light_panel');
+  await page.locator('#redo').click();
+  await expect(picker('Ceiling')).toContainText('Open sky');
+  await page.locator('#undo').click();
+  await grid.press('ArrowRight');
+  await expect(picker('Wall')).toContainText('Automatic');
+  await expect(picker('Floor')).toContainText('wet_asphalt');
+  await expect(picker('Ceiling')).toContainText('Open sky');
+  const pending = page.waitForEvent('download');
+  await page.locator('#export').click();
+  const level = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+  expect(level.brushes[level.rows[4][7]]).toMatchObject({
+    side: 'metal_shutter', sideUpper: 'concrete', floor: 'floor_tile', ceil: 'ceiling_light_panel',
+  });
+  expect(level.rows[4][8]).toBe('.');
+});
+
 test('resize an existing draft, protect its start and restore it with undo', async ({ page }) => {
   await page.goto('/tools/editor.html?level=testbed');
   await page.locator('#files').click();

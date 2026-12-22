@@ -27,6 +27,8 @@ Use **File → Resize level** to change a draft to 5–96 cells per side. The an
 
 Select a brush or click **Paint** and drag across the grid. Choose Brush, Rectangle, Fill or Eyedropper. Shift-drag pans while painting. Press Escape to return to selection. A stroke skips cells containing embedded entities. **Keep heights** preserves per-cell height overrides. Uncheck it to use the new brush's defaults, for example when replacing a pit with a full wall.
 
+To change one block, click **Select**, click the cell and open **Wall**, **Floor**, **Ceiling** or **Upper wall** under **Materials** in the Inspector. Search by texture name or choose a thumbnail. **Wall** covers the sides of raised floors. **Upper wall** covers the vertical faces of lowered ceilings and follows Wall unless you choose a separate texture. Choosing a ceiling over open sky adds a roof one unit above the floor. Choose **Open sky** to remove it. Use **Catalog** for changes to every cell sharing a brush.
+
 Choose **Edge** for walls that sit between cells. Pick a material, hover over a border, then click or drag along a straight line. Green previews placement or replacement. **Erase** previews removal in red. Escape cancels an unfinished stroke. Undo restores the whole run.
 
 For **Thin wall** or **Railing**, set **Height** before painting. Height is measured from the base of each segment. For example, a 0.50 wall on a 0.25 floor reaches 0.75. To resize a single segment, choose **Select**, click a cell on either side and change **Height** under the corresponding edge in the Inspector. Press Enter to apply. The base and any switch link stay in place. Other segments sharing the brush keep their height.

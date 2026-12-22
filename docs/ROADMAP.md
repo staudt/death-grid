@@ -14,7 +14,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
-| L5 Editor | Done | `/tools/editor.html`: resizable levels, individual wall heights, enemy type previews and a live 3D view |
+| L5 Editor | Done | `/tools/editor.html`: resizable levels, block texture pickers, individual wall heights, enemy type previews and a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | In progress | F2.1 switches and F2.2 encounters and exits complete. Lifts deferred |
 | Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
@@ -29,6 +29,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Block textures.** Select a cell and click a surface under Materials in the Inspector to search the texture thumbnails. Each choice applies to one cell using a matching or new brush. Wall controls raised sides and Upper wall can override it for ceiling drops. Choosing a ceiling over open sky uses the same height as Cover. Catalog still edits shared brushes.
 
 **Enemy type picker.** Select an Explore spawn in Objects to choose Possessed, Sprinter, Electrician or Bruiser beside its idle sprite. The Inspector preserves facing and group. Possessed is the default when `enemy` is omitted. Waves still choose their own roster.
 

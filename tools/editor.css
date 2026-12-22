@@ -110,6 +110,16 @@ aside .actions button, aside .actions select { padding: 6px; font-size: 12px }
 dialog { background: #161b22; color: inherit; border: 1px solid #485b68; border-radius: 10px; padding: 22px; width: min(420px, 95vw); max-height: 90vh }
 dialog::backdrop { background: #030810b0 }
 dialog label { display: block; margin: 6px 0 }
+#details .surface { display: flex; width: 100%; align-items: center; gap: 9px; text-align: left; margin: 5px 0 }
+.surface img, .surface .automatic { width: 36px; height: 36px; flex: none; border-radius: 4px; image-rendering: pixelated }
+.surface .automatic { border: 1px dashed var(--muted) }
+.surface::after { content: '▾'; margin-left: auto; color: var(--mint) }
+.surface .value { text-align: left; overflow-wrap: anywhere; margin: 0; font: 12px Consolas, monospace }
+#textureDialog { width: min(670px, 95vw); padding-top: 12px }
+#textureChoices { margin-top: 10px; max-height: 56dvh; overflow: auto; padding-right: 6px }
+#textureChoices .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 7px }
+#textureChoices button { overflow-wrap: anywhere; font-size: 12px; padding: 6px }
+#textureChoices img { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated; margin-bottom: 5px; border-radius: 3px }
 #resizePreview { display: block; width: 100%; background: #0b1016; border-radius: 6px }
 .resizeKey { display: flex; justify-content: center; gap: 18px; margin-top: 6px }
 .resizeKey span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; background: #65809b }

@@ -12,7 +12,7 @@ import { createPreview, enemyPortrait } from './editorPreview';
 import { setupFiles } from './editorFiles';
 import { setupResize } from './editorResize';
 import { detachEntities, nearestObject, place, problems, region, removeObject, type ObjectRef } from './editorWorld';
-import { Draft, cover, paint, setHeight, type Layer } from './editorModel';
+import { Draft, paint, setCellTexture, setHeight, type CellSurface, type Layer } from './editorModel';
 
 function el<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T;
@@ -168,11 +168,11 @@ function stepper(label: string, layer: Layer, z: number) {
   controls.append(row.lastElementChild!);
   if (z === Infinity) {
     button('Cover', 'Add ceiling', () => edit((level) => {
-      const material = Object.keys(pack.textures).find((key) => pack.textures[key].category === 'ceiling');
+      const b = level.brushes[level.rows[y][x]];
+      const material = (b.ceil === undefined ? level.defaultCeil : b.ceil) ??
+        Object.keys(pack.textures).find((key) => pack.textures[key].category === 'ceiling');
       if (!material) throw new Error('This pack has no ceiling texture.');
-      cover(level, x, y, material);
-      const floor = map.floorZ[map.idx(x, y)];
-      setHeight(level, x, y, layer, Math.round(floor / HEIGHT_STEP) * HEIGHT_STEP + 1);
+      setCellTexture(level, x, y, 'ceil', material);
     }));
   } else {
     button('+', 'Raise ' + label, () => adjust(1));
@@ -246,6 +246,69 @@ function showCatalog(open: boolean) {
 
 const height = (z: number) => z === Infinity ? 'Open sky' : String(+z.toFixed(3));
 
+const textureDialog = el<HTMLDialogElement>('textureDialog');
+const search = el<HTMLInputElement>('textureSearch');
+el('closeTextures').onclick = () => textureDialog.close();
+
+function surfacePicker(field: CellSurface, label: string, current: string, fallback: string, preview?: string) {
+  const { col: x, row: y } = view;
+  const button = document.createElement('button');
+  button.className = 'surface';
+  button.ariaLabel = label + ' texture';
+  button.setAttribute('aria-haspopup', 'dialog');
+  const swatch = preview ? thumbnail(preview) : document.createElement('span');
+  if (!preview) swatch.className = 'automatic';
+  const caption = document.createElement('div');
+  const title = document.createElement('span');
+  title.textContent = label;
+  const value = document.createElement('div');
+  value.className = 'value';
+  value.textContent = current || fallback;
+  caption.append(title, value);
+  button.append(swatch, caption);
+  details.append(button);
+  button.onclick = () => {
+    const choices = el('textureChoices');
+    el('textureTitle').textContent = label + ' texture · Cell ' + x + ', ' + y;
+    const first = field === 'floor' ? 'floor' : field === 'ceil' ? 'ceiling' : 'wall';
+    const option = (name: string) => {
+      const item = document.createElement('button');
+      item.setAttribute('aria-pressed', String(current === name));
+      if (name) item.append(thumbnail(name));
+      item.append(name || fallback);
+      item.onclick = () => {
+        textureDialog.close();
+        if (name === current) return;
+        const scroll = details.scrollTop;
+        edit(level => setCellTexture(level, x, y, field, name));
+        details.scrollTop = scroll;
+      };
+      return item;
+    };
+    const show = () => {
+      const query = search.value.trim().toLowerCase().replaceAll(' ', '_');
+      choices.replaceChildren();
+      if (!query) choices.append(option(''));
+      for (const category of new Set([first, 'wall', 'floor', 'ceiling', 'edge'])) {
+        const tiles = document.createElement('div');
+        tiles.className = 'tiles';
+        for (const [name, tex] of Object.entries(pack.textures)) {
+          if (tex.category === category && name.includes(query)) tiles.append(option(name));
+        }
+        if (!tiles.childElementCount) continue;
+        heading(choices, category);
+        choices.append(tiles);
+      }
+      if (!choices.childElementCount) choices.textContent = 'No matching textures';
+      choices.scrollTop = 0;
+    };
+    search.value = '';
+    search.oninput = show;
+    show();
+    textureDialog.showModal();
+  };
+}
+
 function inspect() {
   const { col: x, row: y } = view;
   const i = map.idx(x, y);
@@ -264,10 +327,13 @@ function inspect() {
   stepper('Ceiling', 'ceilZ', map.ceilZ[i]);
   if (map.ceilZ[i] !== Infinity) add('Clearance', height(Math.max(0, map.ceilZ[i] - map.floorZ[i])));
   heading(details, 'Materials');
-  material('Floor', map.floor[i]);
-  material('Ceiling', map.ceil[i]);
-  material('Side', map.sideLo[i]);
-  if (map.sideHi[i] !== map.sideLo[i]) material('Upper side', map.sideHi[i]);
+  const b = map.data.brushes[cell] ?? {};
+  const floor = bank.get(map.floor[i]).name;
+  const ceiling = map.ceil[i] ? bank.get(map.ceil[i]).name : '';
+  surfacePicker('side', 'Wall', b.side ?? '', 'Automatic', b.side);
+  surfacePicker('floor', 'Floor', b.floor ?? '', 'Default · ' + floor, floor);
+  surfacePicker('ceil', 'Ceiling', ceiling, 'Open sky', ceiling || map.data.sky);
+  surfacePicker('sideUpper', 'Upper wall', b.sideUpper ?? '', b.side ? 'Match wall' : 'Automatic', b.sideUpper ?? b.side);
   if (map.doorAt[i] >= 0) material('Door', map.doors[map.doorAt[i]].tex);
 
   // South and east edges belong to the neighboring cell.

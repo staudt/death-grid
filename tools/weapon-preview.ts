@@ -20,7 +20,7 @@ const atlases = new Map<string, LoadedAtlas>();
 try {
   atlases.set('shotgun', await loadAtlas('/', 'shotgun'));
 } catch (e) {
-  console.warn('shotgun atlas missing, using placeholder', e);
+  console.warn('shotgun atlas missing - run npm run sprites', e);
 }
 
 atlases.set('machete', await loadAtlas('/', 'machete'));

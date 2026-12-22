@@ -317,7 +317,7 @@ Create a square, three-by-three pixel-art portrait sheet of the same dark-haired
 
 ## 8. Aim-down-sights (ADS) art
 
-Aiming switches to a rear view. The shotgun centers its brass front bead in an open rear notch. The SMG uses a ring and post. All three guns use atlas frames with `src/content/adsSight.ts` as a fallback.
+Aiming switches to a rear view. The shotgun centers its brass front bead in an open rear notch. The SMG uses a ring and post. All three guns draw these views from the `ads` and `ads_fire` atlas animations. A gun without them shows no sight.
 
 To replace it, add one or two rows to the weapon's sheet and manifest:
 

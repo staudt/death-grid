@@ -1,7 +1,5 @@
-import { drawAdsSight, type SightKind } from '../content/adsSight';
 import { clamp, damp } from '../core/math';
 import type { Input } from '../input/input';
-import { placeholderAtlas } from '../content/placeholderGuns';
 import { drawScreenFrame, type LoadedAtlas } from '../render/sprites';
 import type { View } from '../render/view';
 import type { GameMap } from '../world/map';
@@ -620,7 +618,6 @@ export class Weapons {
   private pending: number | null = null;
   private prevFire = false;
   private events: WeaponEvent[] = [];
-  private atlasCache = new Map<string, LoadedAtlas>();
 
   private readonly machete = new Machete();
   get bladeCharge() { return this.machete.charge; }
@@ -1001,16 +998,6 @@ export class Weapons {
 
   /* ------------------------------------- viewmodel ------------------------------------ */
 
-  private atlasFor(def: WeaponDef): LoadedAtlas {
-    const hit = this.atlasCache.get(def.id);
-    if (hit) return hit;
-    const real = this.ctx.atlases.get(def.atlas);
-    const at = real ?? placeholderAtlas(def.id === 'pistol' ? 'pistol' : 'smg');
-    // Real art may arrive later; only cache once we have it (placeholders are cached by their module).
-    if (real) this.atlasCache.set(def.id, at);
-    return at;
-  }
-
   render(view: View, player: Player, dt: number) {
     this.vH = view.H;
     this.vF = view.F;
@@ -1020,7 +1007,9 @@ export class Weapons {
     // Which weapon/anim to draw (during switch_out we still hold the old one).
     const core = this.cores[this.cur];
     const def = core.def;
-    const atlas = this.atlasFor(def);
+    // Missing art was already reported at load time (npm run sprites); draw no viewmodel.
+    const atlas = this.ctx.atlases.get(def.atlas);
+    if (!atlas) return;
     let key: AnimKey;
     let progress: number;
     if (this.sw) {
@@ -1136,8 +1125,7 @@ export class Weapons {
 
   /**
    * Aim-down-sights view: the aim point sits exactly at screen center (where bullets go).
-   * Uses the atlas's `ads` / `ads_fire` anims when real art provides them (anchor = aim point),
-   * otherwise a procedural rear view (red dot or iron sights).
+   * Draws the atlas's `ads` / `ads_fire` anims (anchor = aim point). Weapons without them show no sight.
    */
   private renderAds(view: View, atlas: LoadedAtlas, def: WeaponDef, aimE: number, kick: number) {
     const { W, H } = view;
@@ -1147,13 +1135,9 @@ export class Weapons {
     const oy = ((1 - aimE) * 0.75 + this.bootLower * 0.55) * H - kick * 16 * u + this.swayY * 0.35;
     // Keep the SMG sight ring clear at full auto. The muzzle light and receiver glint still flash.
     const adsAnim = atlas.anims[def.id !== 'smg' && this.flash > 0.3 && atlas.anims.ads_fire ? 'ads_fire' : 'ads'];
-    if (adsAnim) {
-      const f = adsAnim.frames[0];
-      const idx = f[Math.min(f.length - 1, Math.floor((1 - this.flash) * f.length))];
-      drawScreenFrame(view, atlas, idx, W / 2 + ox, H / 2 + oy, H * def.view.scale, this.out);
-      return;
-    }
-    const kind: SightKind = def.id === 'pistol' ? 'iron' : def.id === 'shotgun' ? 'barrel' : 'reddot';
-    drawAdsSight(view, { kind, ox, oy, light: this.out, flash: this.flash, time: this.time });
+    if (!adsAnim) return;
+    const f = adsAnim.frames[0];
+    const idx = f[Math.min(f.length - 1, Math.floor((1 - this.flash) * f.length))];
+    drawScreenFrame(view, atlas, idx, W / 2 + ox, H / 2 + oy, H * def.view.scale, this.out);
   }
 }

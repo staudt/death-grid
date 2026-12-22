@@ -4,9 +4,12 @@ import { isEnemy, type EnemyName } from './roster';
 /** A placed enemy as the route sees it. */
 export interface Sentry {
   readonly alive: boolean;
-  /** Awake, or reacting to a rouse. */
+  /** Alerted or fighting. */
   readonly roused: boolean;
-  wake(): void;
+  /** Where an alerted member is heading to look. Undefined while calm or fighting. */
+  readonly lead?: { x: number; y: number };
+  /** Send a calm member to look at (x, y). It attacks only once it sees the player. */
+  alert(x: number, y: number): void;
 }
 
 /** What an explore route needs from the zombie system. */
@@ -32,12 +35,13 @@ export function sentryFacing(e: EntityDef, entities: readonly EntityDef[]) {
 }
 
 /**
- * Explore routes place every enemy at load, standing idle. Entering an encounter cell,
- * or any member noticing the player or taking a hit, rouses the whole group once.
- * Rebuilt on restart.
+ * Explore routes place every enemy at load, standing idle. Entering an encounter cell alerts
+ * the group toward that trigger. Any member becoming alert or spotting the player alerts the
+ * rest toward its lead. Members fight only what they see. Rebuilt on restart.
  */
 export class Route {
-  private readonly triggers = new Map<number, Set<string>>();
+  /** Trigger cell → group → trigger position. */
+  private readonly triggers = new Map<number, Map<string, { x: number; y: number }>>();
   private readonly exits = new Set<number>();
   private readonly pending = new Set<string>();
   private readonly groups = new Map<string, Sentry[]>();
@@ -54,8 +58,9 @@ export class Route {
       }
       if (e.type === 'encounter') {
         this.pending.add(group);
-        if (!this.triggers.has(cell)) this.triggers.set(cell, new Set());
-        this.triggers.get(cell)!.add(group);
+        if (!this.triggers.has(cell)) this.triggers.set(cell, new Map());
+        const groups = this.triggers.get(cell)!;
+        if (!groups.has(group)) groups.set(group, { x: e.x, y: e.y });
       }
       if (e.type === 'zombie_spawn') {
         this.pending.add(group);
@@ -67,9 +72,9 @@ export class Route {
     }
   }
 
-  private rouse(group: string) {
+  private rouse(group: string, x: number, y: number) {
     if (!this.pending.delete(group)) return;
-    for (const s of this.groups.get(group) ?? []) s.wake();
+    for (const s of this.groups.get(group) ?? []) s.alert(x, y);
   }
 
   update(x: number, y: number) {
@@ -78,10 +83,15 @@ export class Route {
     this.lastCell = cell;
     if (entered) {
       const groups = this.triggers.get(cell);
-      if (groups) for (const group of groups) this.rouse(group);
+      if (groups) for (const [group, at] of groups) this.rouse(group, at.x, at.y);
     }
     for (const group of this.pending) {
-      if (this.groups.get(group)?.some(s => s.roused)) this.rouse(group);
+      // A member that is fighting has seen the player, so it passes on where they are.
+      const first = this.groups.get(group)?.find(s => s.roused);
+      if (first) {
+        const lead = first.lead;
+        this.rouse(group, lead ? lead.x : x, lead ? lead.y : y);
+      }
     }
     if (!this.exits.has(cell)) return;
     if (!this.pending.size && !this.enemies.aliveCount) return 'victory';

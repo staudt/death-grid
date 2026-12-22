@@ -12,16 +12,25 @@ import { Route } from './route';
 const bank = createBank(pack.textures);
 const level = () => structuredClone(rooftops) as unknown as LevelDataV2;
 
-/** Stand-in enemies: each placed sentry stays idle until woken. */
+interface FakeSentry {
+  x: number; y: number; kind: EnemyName; facing: number; alive: boolean; roused: boolean;
+  lead?: { x: number; y: number };
+  alert(x: number, y: number): void;
+}
+
+/** Stand-in enemies: each placed sentry stays idle until alerted. */
 function fakeEnemies() {
-  const placed: { x: number; y: number; kind: EnemyName; facing: number; alive: boolean; roused: boolean; wake(): void }[] = [];
+  const placed: FakeSentry[] = [];
   return {
     placed,
     get aliveCount() { return placed.filter(s => s.alive).length; },
     get awake() { return placed.filter(s => s.alive && s.roused).length; },
     kill() { for (const s of placed) { s.alive = false; s.roused = true; } },
     spawn(x: number, y: number, kind: EnemyName, facing: number) {
-      const s = { x, y, kind, facing, alive: true, roused: false, wake() { this.roused = true; } };
+      const s: FakeSentry = {
+        x, y, kind, facing, alive: true, roused: false,
+        alert(x: number, y: number) { this.roused = true; this.lead = { x, y }; },
+      };
       placed.push(s);
       return s;
     },
@@ -49,6 +58,8 @@ it('places every enemy idle at load and rouses each group once across shared tri
   route.update(5.5, 4.5);
   route.update(4.5, 4.5);
   expect(enemies.awake).toBe(2);
+  // Members look toward the trigger, not straight at the player.
+  expect(enemies.placed[0].lead).toEqual({ x: 4.5, y: 4.5 });
   expect(route.objective()).toBe('Clear the area · 2 remaining');
   for (const s of enemies.placed.slice(0, 2)) s.alive = false;
   expect(route.update(17.5, 4.5)).toBe('blocked');
@@ -79,13 +90,15 @@ it('faces placed enemies along their angle or toward their encounter', () => {
   expect(enemies.placed[1].facing).toBeCloseTo(Math.atan2(trigger.y - 4.5, trigger.x - 9.5));
 });
 
-it('rouses the whole group when one member notices the player or is shot first', () => {
+it('alerts the whole group toward the lead of the first member to notice anything', () => {
   const map = new GameMap(level(), bank);
   const enemies = fakeEnemies();
   const route = new Route(map, enemies);
   enemies.placed[0].roused = true;
+  enemies.placed[0].lead = { x: 3.5, y: 2.5 };
   route.update(17.5, 4.5);
   expect(enemies.awake).toBe(2);
+  expect(enemies.placed[1].lead).toEqual({ x: 3.5, y: 2.5 });
   expect(route.objective()).toBe('Clear the area · 2 remaining');
   enemies.kill();
   expect(route.update(17.5, 4.5)).toBe('victory');

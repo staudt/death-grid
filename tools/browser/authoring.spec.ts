@@ -2,6 +2,33 @@ import testbed from '../../src/content/levels/testbed.json' with { type: 'json' 
 import { expect, test } from '@playwright/test';
 import type { WorldSprite } from '../../src/render/sprites';
 
+test('fenced enemies warn but allow saving and playtesting', async ({ page }) => {
+  const level = {
+    version: 2, name: 'Fence', mode: 'explore', rows: ['#####', '#...#', '#...#', '#...#', '#####'],
+    brushes: { '#': { floorZ: 2, side: 'brick_red' }, '.': {} },
+    defaultFloor: 'wet_asphalt', defaultCeil: null, sky: 'sky_night',
+    ambient: testbed.ambient, fog: testbed.fog, lights: [],
+    entities: [{ type: 'player_start', x: 1.5, y: 1.5 }, { type: 'zombie_spawn', x: 2.5, y: 3.5 }],
+    edgeBrushes: { fence: { tex: 'chainlink_fence', cutout: true, z1: 1.3 } },
+    edges: [1, 2, 3].map(x => ({ x, y: 3, side: 'n', brush: 'fence' })),
+  };
+  await page.goto('/tools/editor.html');
+  await page.locator('#files').click();
+  await page.locator('#import').setInputFiles({
+    name: 'fence_' + Date.now() + '.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(level)),
+  });
+  await expect(page.locator('#check')).toHaveText('Checks 1');
+  await page.locator('#check').click();
+  await expect(page.locator('#issues')).toContainText('Enemy at 2, 3 has no walking route');
+  await page.locator('#save').click();
+  await expect(page.locator('#notice')).toContainText('Saved');
+  const pending = page.waitForEvent('popup');
+  await page.locator('#test').click();
+  const game = await pending;
+  await expect(game.getByRole('button', { name: 'Click to start' })).toBeVisible();
+  await game.close();
+});
+
 test('preview, save and play individual enemy types in an Explore room', async ({ page }) => {
   const key = 'roster_' + Date.now();
   await page.goto('/tools/editor.html');

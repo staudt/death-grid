@@ -14,7 +14,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
-| L5 Editor | Done | `/tools/editor.html`: resizable levels, block texture pickers, individual wall heights, enemy type previews and a live 3D view |
+| L5 Editor | Done | `/tools/editor.html`: resizable levels, block texture pickers, individual wall heights, enemy type previews, spawn route warnings and a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | In progress | F2.1 switches and F2.2 encounters and exits complete. Lifts deferred |
 | Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
@@ -29,6 +29,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Fenced enemies.** Checks warns when an enemy has no walking route to the player start. You can save and playtest enclosed encounters. Spawns still need standing room.
 
 **Daylight hills.** The `sky_night` PNG override now shows a sunny hillside in Alley, Testbed, Freight, Rooftops and new rooms. `favela_sky` remains moonlit. Search Catalog for `sky` to choose either panorama. Rebuild both from `assets/favela/` with `npx tsx tools/favela.ts`. The procedural fallback still uses the original night sky when PNG overrides are unavailable.
 
@@ -315,7 +317,7 @@ It stays hand-editable and readable in diffs:
 - **Brush palette:** edit the level's `brushes` and `edgeBrushes` in a side panel, with a texture picker that reads from the `TextureBank`.
 - **Save/load:** dev-only Vite middleware in `vite.config.ts` that reads and writes `src/content/levels/*.json`.
 - **Play-test:** `/?level=<name>`. Play original loads the on-disk level. Playtest transfers the unsaved draft to a separate tab.
-- **Validation panel:** the map is closed, a player start exists, and every zombie spawn can reach the player (run `FlowField` from the start).
+- **Validation panel:** require a closed map, one player start and standing room for spawns. Use `FlowField` to warn about enemies without a walking route to the start.
 - Round-trip the existing `src/content/levels/testbed.json` through the editor with:
   - stairs, a pit, a raised platform, a crawl vent
   - a railing, a chainlink fence, a window with glass, an edge door

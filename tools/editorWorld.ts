@@ -74,23 +74,27 @@ export function removeObject(level: LevelDataV2, ref: ObjectRef) {
 
 export function problems(map: GameMap) {
   const errors = pack.validateLevel(map.data);
+  const warnings: string[] = [];
   const starts = map.entities.filter((e) => e.type === 'player_start');
   if (starts.length > 1) errors.push('Only one player start is allowed.');
   const pos = (e: EntityDef | LightDef) => Math.floor(e.x) + ', ' + Math.floor(e.y);
   const start = starts[0];
-  if (!start) return errors;
+  if (!start) return { errors, warnings };
   if (!map.isOpen(Math.floor(start.x), Math.floor(start.y))) {
     errors.push('Player needs standing room at ' + pos(start));
-    return errors;
+    return { errors, warnings };
   }
   const field = new FlowField();
   field.update(map, start.x, start.y);
   for (const e of map.entities) {
-    if (e.type === 'zombie_spawn' && !Number.isFinite(field.distAt(e.x, e.y))) {
-      errors.push('Spawn cannot reach player at ' + pos(e));
+    if (e.type !== 'zombie_spawn') continue;
+    if (!map.isOpen(Math.floor(e.x), Math.floor(e.y))) {
+      errors.push('Enemy needs standing room at ' + pos(e));
+    } else if (!Number.isFinite(field.distAt(e.x, e.y))) {
+      warnings.push('Enemy at ' + pos(e) + ' has no walking route to the player start.');
     }
   }
-  return errors;
+  return { errors, warnings };
 }
 
 export type PaintShape = 'free' | 'rect' | 'fill' | 'pick';

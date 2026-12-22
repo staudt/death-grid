@@ -43,7 +43,7 @@ const palette = createPalette(el('palette'), () => draft.current, edit, (key, ed
     updateEdgeControls(true);
   } else brush.value = key;
 });
-const disk = setupFiles(picker, drafts, load, (level) => problems(new GameMap(level, bank, { deferLighting: true })), refresh);
+const disk = setupFiles(picker, drafts, load, (level) => problems(new GameMap(level, bank, { deferLighting: true })).errors, refresh);
 setupResize(() => draft.current, next => edit(level => Object.assign(level, next)));
 for (const [name, value] of [['Player start', 'player_start'], ['Enemy spawn', 'zombie_spawn'], ['Point light', 'light']]) {
   objectType.add(new Option(name, value));
@@ -104,15 +104,18 @@ function refresh(loading = false) {
   el('play').title = 'Play the level from disk without draft edits';
   live.update(map, loading);
   el('play').hidden = !disk.has(picker.value);
-  const errors = problems(map);
+  const { errors, warnings } = problems(map);
+  const count = errors.length + warnings.length;
   el('issues').replaceChildren();
-  heading(el('issues'), errors.length ? 'Level issues' : 'All checks passed');
+  heading(el('issues'), errors.length ? 'Errors' : warnings.length ? 'Ready to playtest' : 'All checks passed');
   line(el('issues'), 'Level', draft.current.name);
   line(el('issues'), 'Mode', draft.current.mode);
   line(el('issues'), 'Objects', String(map.entities.length));
   line(el('issues'), 'Lights', String(map.data.lights.length));
   for (const error of errors) heading(el('issues'), error, 'p');
-  el('check').textContent = errors.length ? 'Checks ' + errors.length : 'Checks';
+  if (warnings.length) heading(el('issues'), 'Warnings (optional)');
+  for (const warning of warnings) heading(el('issues'), warning, 'p');
+  el('check').textContent = count ? 'Checks ' + count : 'Checks';
   el('notice').textContent = errors[0] ?? (draft.changed ? 'Unsaved draft' : '');
   const last = edgeBrush.value;
   edgeBrush.replaceChildren();

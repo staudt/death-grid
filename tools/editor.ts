@@ -149,10 +149,7 @@ function edit(apply: (level: LevelDataV2) => void) {
   }
 }
 
-function stepper(label: string, layer: Layer, z: number) {
-  const { col: x, row: y } = view;
-  line(details, label, height(z));
-  const row = details.lastElementChild!;
+function stepControls() {
   const controls = document.createElement('div');
   controls.className = 'stepper';
   const button = (text: string, title: string, action: () => void) => {
@@ -162,7 +159,16 @@ function stepper(label: string, layer: Layer, z: number) {
     b.setAttribute('aria-label', title);
     b.onclick = action;
     controls.append(b);
+    return b;
   };
+  return { controls, button };
+}
+
+function stepper(label: string, layer: Layer, z: number) {
+  const { col: x, row: y } = view;
+  line(details, label, height(z));
+  const row = details.lastElementChild!;
+  const { controls, button } = stepControls();
   const adjust = (delta: number) => edit((level) => {
     const next = (Math.round(z / HEIGHT_STEP) + delta) * HEIGHT_STEP;
     setHeight(level, x, y, layer, next);
@@ -353,16 +359,16 @@ function inspect() {
     const index = edges.findIndex(e => map.edgeSlot(e.x, e.y, e.side) === slot);
     const size = wallHeight(draft.current.edgeBrushes?.[edges[index]?.brush]);
     if (size !== undefined) {
-      const row = document.createElement('label');
+      const row = document.createElement('div');
       row.className = 'row';
+      const { controls, button } = stepControls();
       const input = edgeHeight.cloneNode() as HTMLInputElement;
       input.removeAttribute('id');
       input.disabled = false;
       input.setAttribute('aria-label', side + ' wall height');
       input.value = String(size);
       input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
-      input.onchange = () => {
-        const value = input.valueAsNumber;
+      const resize = (value: number) => {
         if (!(value > 0)) {
           input.value = String(size);
           return;
@@ -371,7 +377,12 @@ function inspect() {
         edit(level => resizeWall(level, index, value));
         details.scrollTop = scroll;
       };
-      row.append('Height', input);
+      input.onchange = () => resize(input.valueAsNumber);
+      const min = Number(input.min);
+      button('-', 'Lower ' + side + ' wall', () => resize(Math.max(min, size - HEIGHT_STEP))).disabled = size <= min;
+      controls.append(input);
+      button('+', 'Raise ' + side + ' wall', () => resize(size + HEIGHT_STEP));
+      row.append('Height', controls);
       details.append(row);
     }
     if (edge.thickness) {

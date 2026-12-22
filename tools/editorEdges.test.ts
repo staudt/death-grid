@@ -72,6 +72,20 @@ it('measures wall height from its base and reuses matching local variations', ()
   expect(pack.validateLevel(level)).toEqual([]);
 });
 
+it('lowers the top of a raised chain-link fence without moving its base', () => {
+  const level = structuredClone(toV2(selectLevel('testbed')));
+  const map = new GameMap(level, bank);
+  const fence: Border = { x: 3, y: 3, side: 'n' };
+  applyBorders(level, map, [fence], presets, 'Chainlink fence', 'high');
+  const index = level.edges!.findIndex(e => e.x === 3 && e.y === 3 && e.side === 'n');
+  const edge = level.edges![index];
+  const brush = () => level.edgeBrushes![edge.brush];
+  expect(brush()).toMatchObject({ z0: 1, z1: 2.3 });
+  resizeWall(level, index, 1.05);
+  expect(brush()).toMatchObject({ z0: 1, z1: 2.05, tex: 'chainlink_fence', cutout: true });
+  expect(pack.validateLevel(level)).toEqual([]);
+});
+
 it('reuses existing brushes and preserves history when repainting the same window', () => {
   const draft = new Draft(toV2(selectLevel('testbed')));
   const map = new GameMap(draft.current, bank);

@@ -37,7 +37,7 @@ export function borderBase(map: GameMap, { x, y, side }: Border, base: Base) {
 type Presets = Record<string, EdgeBrushDef>;
 
 export function wallHeight(b: EdgeBrushDef | undefined) {
-  if (!b || b.door || b.breakable || b.cutout || b.solid === false) return;
+  if (!b || b.door || b.breakable || b.reachThrough || b.solid === false) return;
   return +((b.z1 ?? 1) - (b.z0 ?? 0)).toFixed(4);
 }
 

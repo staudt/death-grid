@@ -14,7 +14,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
-| L5 Editor | Done | `/tools/editor.html`: resizable levels, block texture pickers, individual wall heights, enemy type previews, spawn route warnings and a live 3D view |
+| L5 Editor | Done | `/tools/editor.html`: resizable levels, block texture pickers, wall and fence height controls, enemy type previews, spawn route warnings and a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | In progress | F2.1 switches and F2.2 encounters and exits complete. Lifts deferred |
 | Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
@@ -29,6 +29,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Wall and fence heights.** Select a cell on either side of a thin wall, railing or chain-link fence. Under the edge in Inspector, use − or + to change its height by 0.25 or type an exact value. The bottom stays fixed. Edge mode also accepts a height before painting fences.
 
 **Fenced enemies.** Checks warns when an enemy has no walking route to the player start. You can save and playtest enclosed encounters. Spawns still need standing room.
 

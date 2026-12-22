@@ -239,6 +239,26 @@ test('paint low walls and resize just one segment from either side', async ({ pa
   await expect(east).toHaveValue('0.25');
 });
 
+test('step a single chain-link fence up and down from the inspector', async ({ page }) => {
+  await page.goto('/tools/editor.html?level=testbed');
+  await expect(page.locator('h1')).toHaveText('Cell 7, 6');
+  const grid = page.locator('#grid');
+  for (let i = 0; i < 6; i++) await grid.press('ArrowRight');
+  for (let i = 0; i < 3; i++) await grid.press('ArrowUp');
+  const size = page.getByLabel('East wall height');
+  await expect(size).toHaveValue('1.3');
+  await page.getByRole('button', { name: 'Lower East wall' }).click();
+  await expect(size).toHaveValue('1.05');
+  await expect(page.locator('#details')).toContainText('0 / 1.05');
+  await grid.press('ArrowUp');
+  await expect(size).toHaveValue('1.3');
+  await grid.press('ArrowDown');
+  await page.getByRole('button', { name: 'Raise East wall' }).click();
+  await expect(size).toHaveValue('1.3');
+  await page.locator('#undo').click();
+  await expect(size).toHaveValue('1.05');
+});
+
 test('edit a switch from either side of the wall', async ({ page }) => {
   await page.goto('/tools/editor.html?level=testbed');
   await expect(page.locator('h1')).toHaveText('Cell 7, 6');

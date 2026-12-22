@@ -236,7 +236,7 @@ Run `npx tsx tools/sprites/revolver.ts` to rebuild the atlas and [animation prev
 
 ```
 [paste RULES (shared) from 5.6, then:]
-Weapon: a 9mm semi-auto pistol, matte black, held in one hand, as in the subway concept. Sheet 1536x1024 px, 5 rows of frames, band pitch about 200 px, frames about 230x150 px, 6 slots of 256 px per row.
+Weapon: a 9mm semi-auto pistol, matte black, held in one hand. Sheet 1536x1024 px, 5 rows of frames, band pitch about 200 px, frames about 230x150 px, 6 slots of 256 px per row.
 ROWS top to bottom: 1 idle 4 frames (breathing); 2 fire 5 frames (1 rest, 2 flash and slide back, 3 flash fading and slide forward, 4-5 settle); 3 reload 6 frames (magazine drops, off hand brings new magazine, insert, slap, slide release, ready); 4 switch in 4 frames (rises from below); 5 switch out 4 frames (drops out of frame).
 ```
 
@@ -244,7 +244,7 @@ ROWS top to bottom: 1 idle 4 frames (breathing); 2 fire 5 frames (1 rest, 2 flas
 
 ```
 [paste RULES (shared) from 5.6, then:]
-Weapon: a compact SMG with a short top rail, foregrip and extended magazine, matte black with worn metal edges, as in the corridor concept. Sheet 1536x1024 px, 5 rows of frames, band pitch about 200 px, frames about 235x150 px, 6 slots of 256 px per row.
+Weapon: a compact SMG with a short top rail, foregrip and extended magazine, matte black with worn metal edges. Sheet 1536x1024 px, 5 rows of frames, band pitch about 200 px, frames about 235x150 px, 6 slots of 256 px per row.
 ROWS top to bottom: 1 idle 4 frames; 2 fire 4 frames that loop (flash and bolt movement alternate, the gun never changes scale); 3 reload 6 frames (magazine out, new magazine in, bolt pull, ready); 4 switch in 4 frames; 5 switch out 4 frames.
 ```
 

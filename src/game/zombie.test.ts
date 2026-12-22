@@ -1274,6 +1274,39 @@ describe('enemy perception', () => {
     expect(z.awareness).toBe('combat');
   });
 
+  it('lets a machete sneak attack kill an unaware Possessed outright', () => {
+    const { mgr } = listening(walled, 14.5, 2.5);
+    const hit = { z: 0.5, force: 0, dirX: 1, dirY: 0, melee: true };
+    const unaware = mgr.spawn(2.5, 2.5, 'possessed', Math.PI);
+    expect(unaware.hurt(46, hit)).toBe(true);
+    const hunter = mgr.spawn(2.5, 1.5, 'possessed');
+    expect(hunter.hurt(46, hit)).toBe(false);
+  });
+
+  it('knocks an unaware enemy down with a plain kick', () => {
+    const { mgr } = listening(walled, 14.5, 2.5);
+    const unaware = mgr.spawn(2.5, 2.5, 'possessed', Math.PI);
+    unaware.kickAway(1, 0, 0, 1.2);
+    expect(unaware.state).toBe('knockdown');
+    const bruiser = mgr.spawn(5.5, 2.5, 'bruiser', Math.PI);
+    bruiser.kickAway(1, 0, 0, 1.2);
+    expect(bruiser.state).toBe('pain');
+  });
+
+  it('goes to look at a fresh body it can see, once', () => {
+    // No noise hook: the death cry must not be what alerts it.
+    const { ctx, raw } = mockCtx(walled, 14.5, 2.5);
+    const mgr = manager(ctx);
+    const watcher = mgr.spawn(2.5, 2.5, 'possessed', 0);
+    const away = mgr.spawn(2.5, 1.5, 'possessed', Math.PI);
+    const victim = mgr.spawn(5.5, 2.5, 'possessed', 0);
+    victim.hurt(999, { z: 0.5, force: 0, dirX: 1, dirY: 0 });
+    run(mgr, raw, 0.5);
+    expect(watcher.awareness).toBe('alert');
+    expect(watcher.lead).toEqual({ x: 5.5, y: 2.5 });
+    expect(away.awareness).toBe('calm');
+  });
+
   it('keeps wave spawns hunting without sight', () => {
     const { raw, mgr } = listening(joined, 12.5, 2.5);
     const z = mgr.spawn(2.5, 2.5, 'possessed');

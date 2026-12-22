@@ -60,7 +60,8 @@ export function macheteHit(ctx: GameContext, attack: 'left' | 'right' | 'chop', 
   for (const contact of contacts) {
     const { actor, x, y, z, hit } = contact;
     if (!actor.alive) continue;
-    const head = actor.hitZone?.(hit.z) === 'head';
+    // A sneak attack gets the same strong marker as a headshot.
+    const head = actor.hitZone?.(hit.z) === 'head' || actor.unaware === true;
     killed = actor.hurt(damage, hit) || killed;
     headshot ||= head;
     effects.blood(x, y, z, hit.dirX, hit.dirY, head ? 10 : 5);

@@ -46,6 +46,8 @@ export interface Actor {
   /** Headshot multiplier for multi-pellet attacks, normally 2. */
   readonly pelletHeadMultiplier?: number;
   alive: boolean;
+  /** Hasn't spotted the player. Melee hits on it count as sneak attacks. */
+  readonly unaware?: boolean;
   /** Returns true if this hit killed it. */
   hurt(dmg: number, hit: HitInfo): boolean;
 }

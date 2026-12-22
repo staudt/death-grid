@@ -132,6 +132,10 @@ const SCAN = 70 * Math.PI / 180;
 const WANDER_RADIUS = 3;
 /** Return to calm after this long without new evidence. */
 const CALM_AFTER = 25;
+/** Melee damage multiplier against an enemy that hasn't spotted the player. */
+const SNEAK_DAMAGE = 2.5;
+/** A calm enemy that sees a body this fresh comes to look. */
+const CORPSE_FRESH = 60;
 const REACH = 0.75;
 const REACH_SLACK = 0.2;
 /** Steer straight at the player when within this distance and in sight. */
@@ -189,6 +193,7 @@ export class Zombie implements Actor {
   flash = 0;
   /** Order in which zombies died (for oldest-corpse culling). */
   deathSeq = 0;
+  diedAt = -Infinity;
 
   private readonly def: KindDef;
   private readonly speed: number;
@@ -248,6 +253,8 @@ export class Zombie implements Actor {
   private hurry = false;
   private wanderX = 0;
   private wanderY = 0;
+  /** The last body it went to look at, so it doesn't keep returning to it. */
+  private checkedCorpse?: Zombie;
   private impact = 0;
   private legDamage = 0;
   private reelExtra = 0;
@@ -320,7 +327,8 @@ export class Zombie implements Actor {
     if (!this.canBeKicked) return;
     const closePossessed = distance <= 0.8 && this.kind === 'possessed' && !this.preview.electric;
     const heavy = this.kind === 'bruiser';
-    const fall = closePossessed || (this.state === 'leap' && this.lift > 0) ||
+    // An unaware enemy is knocked off its feet. A Bruiser only staggers.
+    const fall = closePossessed || (this.unaware && !heavy) || (this.state === 'leap' && this.lift > 0) ||
       strength >= (heavy ? 1 : 0.5);
     const base = heavy ? 2.6 : (fall ? 8 : 5.2) * this.def.knockResist;
     const power = base + strength * (heavy ? 5 : 9);
@@ -422,6 +430,7 @@ export class Zombie implements Actor {
     const ctx = this.ctx;
     const zone = this.hitZone(hit.z);
     const legs = zone === 'legs';
+    if (hit.melee && this.unaware) dmg *= SNEAK_DAMAGE;
     this.hp -= dmg;
     this.flash = 1;
     // Give light hits a visible shove too. Keep the existing cap on heavy hits.
@@ -489,6 +498,7 @@ export class Zombie implements Actor {
     this.state = 'dead';
     this.stateT = 0;
     this.deathSeq = ++deathCounter;
+    this.diedAt = ctx.time;
     ctx.sfx.play('zombie_death', { x: this.x, y: this.y, pitch: this.def.pitch });
     ctx.noise?.({ x: this.x, y: this.y, radius: NOISE.enemyDeath });
     const droplets = headshot ? (hit.force >= 2 ? 40 : 20) : 12;
@@ -764,6 +774,7 @@ export class Zombie implements Actor {
     const apparent = dist <= NEAR_SIGHT || !p.crouching ? dist : NEAR_SIGHT + (dist - NEAR_SIGHT) / CROUCH_SIGHT;
     if (off > cone || apparent > range || !map.lineOfSight(this.x, this.y, p.x, p.y, eye, p.eyeZ())) {
       this.spot = Math.max(0, this.spot - SEE_INTERVAL * 0.5);
+      if (calm) this.lookForCorpses(eye);
       return;
     }
     const far = clamp((apparent - NEAR_SIGHT) / (range - NEAR_SIGHT), 0, 1);
@@ -771,6 +782,26 @@ export class Zombie implements Actor {
     this.spot += SEE_INTERVAL / fill;
     if (this.spot >= 1) this.engage();
     else if (this.spot >= 0.5 && calm) this.investigate(p.x, p.y, true, dist);
+  }
+
+  /** A calm enemy that sees a fresh body nearby goes to look at it. */
+  private lookForCorpses(eye: number) {
+    const { map, time } = this.ctx;
+    let nearest: Zombie | undefined;
+    let best = CALM_RANGE;
+    for (const o of this.neighbors) {
+      if (o.alive || o === this.checkedCorpse || time - o.diedAt > CORPSE_FRESH) continue;
+      const dx = o.x - this.x;
+      const dy = o.y - this.y;
+      const d = Math.hypot(dx, dy);
+      if (d >= best || Math.abs(wrapAngle(Math.atan2(dy, dx) - this.facing)) > CALM_CONE) continue;
+      if (!map.lineOfSight(this.x, this.y, o.x, o.y, eye, o.z + 0.15)) continue;
+      best = d;
+      nearest = o;
+    }
+    if (!nearest) return;
+    this.checkedCorpse = nearest;
+    this.investigate(nearest.x, nearest.y, true, best);
   }
 
   private lookAround() {

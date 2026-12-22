@@ -1,3 +1,4 @@
+import { NOISE } from './noise';
 import type { Actor, GameContext, HitInfo } from './types';
 
 interface Contact {
@@ -48,7 +49,7 @@ export function macheteHit(ctx: GameContext, attack: 'left' | 'right' | 'chop', 
 
     contacts.push({
       actor, distance, x, y, z,
-      hit: { z: (z - feet) / actor.height, force, dirX, dirY, macheteDropChance },
+      hit: { z: (z - feet) / actor.height, force, dirX, dirY, macheteDropChance, melee: true },
     });
   }
 
@@ -69,6 +70,7 @@ export function macheteHit(ctx: GameContext, attack: 'left' | 'right' | 'chop', 
   }
 
   if (hitAny) {
+    ctx.noise?.({ x: player.x, y: player.y, radius: NOISE.macheteHit, fromPlayer: true });
     hud.hitMarker(killed, headshot);
     ctx.shake(chop ? 0.22 : 0.16);
   }

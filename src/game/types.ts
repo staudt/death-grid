@@ -3,6 +3,7 @@ import type { Rng } from '../core/rng';
 import type { PostParams } from '../render/postfx';
 import type { LoadedAtlas, WorldSprite } from '../render/sprites';
 import type { GameMap } from '../world/map';
+import type { Noise } from './noise';
 import type { Player } from './player';
 
 /**
@@ -18,6 +19,8 @@ export interface HitInfo {
   /** True for individual pellets from a shotgun blast. */
   shotgunPellet?: boolean;
   macheteDropChance?: number;
+  /** Close-quarters player hit (machete). Unaware enemies take sneak-attack damage. */
+  melee?: boolean;
   /** Knockback impulse along (dirX, dirY). */
   force: number;
   dirX: number;
@@ -127,4 +130,6 @@ export interface GameContext {
   damagePlayer(dmg: number, fromX: number, fromY: number, source?: 'melee' | 'shock'): boolean | void;
   /** Called by zombies on death (scoring / wave director). */
   onKill(actor: Actor, headshot: boolean): void;
+  /** Make a sound enemies can hear. Omitted by tools and tests that don't need hearing. */
+  noise?(n: Noise): void;
 }

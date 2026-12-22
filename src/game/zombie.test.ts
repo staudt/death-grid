@@ -1133,6 +1133,18 @@ describe('Zombie FSM', () => {
     expect(out.length).toBe(2);
     expect(out[0].tint).toBeDefined();
   });
+
+  it('merges nearby noises from the same source within a tick', () => {
+    const { ctx } = mockCtx(room, 8.5, 2.5);
+    const mgr = manager(ctx);
+    mgr.hear({ x: 8.5, y: 2.5, radius: 3, fromPlayer: true });
+    mgr.hear({ x: 8.7, y: 2.5, radius: 16, fromPlayer: true });
+    mgr.hear({ x: 8.6, y: 2.5, radius: 5 });
+    mgr.hear({ x: 2.5, y: 2.5, radius: 4, fromPlayer: true });
+    expect(mgr.pendingNoises.map(n => n.radius)).toEqual([16, 5, 4]);
+    mgr.update(1 / 60);
+    expect(mgr.pendingNoises.length).toBe(0);
+  });
 });
 
 describe('machete attacks', () => {

@@ -4,6 +4,7 @@ import type { GameMap } from '../world/map';
 import type { ElectricOrbs } from './electricOrbs';
 import { PLAYER_RADIUS } from './player';
 import { fireEnemyShot } from './enemyShot';
+import { NOISE } from './noise';
 import { rayCircle } from './weapons';
 import { FlowField } from './pathing';
 import type { Actor, GameContext, HitInfo, HitZone } from './types';
@@ -396,6 +397,7 @@ export class Zombie implements Actor {
     }
     if (this.hurtSfxT <= 0) {
       ctx.sfx.play('zombie_hurt', { x: this.x, y: this.y, pitch: this.def.pitch });
+      ctx.noise?.({ x: this.x, y: this.y, radius: NOISE.enemyHurt });
       this.hurtSfxT = 0.25;
     }
     if (!this.canBeKicked) return false;
@@ -442,6 +444,7 @@ export class Zombie implements Actor {
     this.stateT = 0;
     this.deathSeq = ++deathCounter;
     ctx.sfx.play('zombie_death', { x: this.x, y: this.y, pitch: this.def.pitch });
+    ctx.noise?.({ x: this.x, y: this.y, radius: NOISE.enemyDeath });
     const droplets = headshot ? (hit.force >= 2 ? 40 : 20) : 12;
     ctx.effects.blood(this.x, this.y, clamp(hit.z * this.height, 0.15, this.height), hit.dirX, hit.dirY, droplets);
     this.rival = undefined;
@@ -808,6 +811,7 @@ export class Zombie implements Actor {
     if (edge && edge.edgeSlot !== undefined && !edge.locked) {
       if (edge.open >= 1) edge.hold = Math.max(edge.hold, 1.5);
       else {
+        if (edge.dir <= 0) this.ctx.noise?.({ x: this.x, y: this.y, radius: NOISE.door });
         edge.dir = 1;
         wait = true;
       }
@@ -822,7 +826,10 @@ export class Zombie implements Actor {
       const door = map.doors[di];
       if (door.locked) continue;
       if (door.open >= 1) door.hold = Math.max(door.hold, 1.5);
-      else if (door.dir <= 0) door.dir = 1;
+      else if (door.dir <= 0) {
+        door.dir = 1;
+        this.ctx.noise?.({ x: this.x, y: this.y, radius: NOISE.door });
+      }
       if (door.open < 0.85 && k === 1) wait = true;
     }
     return wait;
@@ -1032,6 +1039,7 @@ export class Zombie implements Actor {
     const x = this.x + this.muzzleX;
     const y = this.y + this.muzzleY;
     ctx.sfx.play('smg_fire', { x: this.x, y: this.y, pitch: 0.8 });
+    ctx.noise?.({ x: this.x, y: this.y, radius: NOISE.minigun });
     ctx.addLight({ x, y, radius: 2, r: 1, g: 0.65, b: 0.15, ttl: 0.08, maxTtl: 0.08 });
     const z = this.z + this.height * 0.53;
     if (!ctx.map.lineOfSight(this.x, this.y, x, y, z, z)) return;

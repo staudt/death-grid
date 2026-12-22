@@ -11,6 +11,7 @@ import { Rain } from '../render/weather';
 import type { Hud, HudState } from '../ui/hud';
 import { CROUCH_HEIGHT, STAND_HEIGHT, GameMap, type Door, type DynamicLight, type LevelData } from '../world/map';
 import { Effects } from './effects';
+import { NOISE } from './noise';
 import { Pickups, type PickupKind } from './pickups';
 import { Player, PLAYER_RADIUS } from './player';
 import type { Settings } from './settings';
@@ -82,6 +83,7 @@ export class Game {
   private kickHeld = 0;
   private trauma = 0;
   private lastStepPhase = 0;
+  private wasGrounded = true;
   private spawnPoints: { x: number; y: number }[] = [];
   private streak = 0;
 
@@ -182,6 +184,7 @@ export class Game {
       },
       damagePlayer: (dmg, fx, fy, source) => this.damagePlayer(dmg, fx, fy, source),
       onKill: (a, headshot) => this.onKill(a, headshot),
+      noise: (n) => this.zombies.hear(n),
     };
     this.zombies = new ZombieManager(this.ctx, this.assets.enemyPreview, this.assets.roster);
     this.route = level.mode === 'explore' && this.map.entities.some(e => e.type === 'encounter' || e.type === 'exit' || e.type === 'zombie_spawn')
@@ -265,9 +268,15 @@ export class Game {
     // Footsteps synced to the head bob
     if (p.grounded && p.bobAmount > 0.3) {
       const step = Math.floor(p.bobPhase / Math.PI);
-      if (step !== this.lastStepPhase) this.sfx.play('footstep', { volume: p.sprinting ? 0.45 : 0.3 });
+      if (step !== this.lastStepPhase) {
+        this.sfx.play('footstep', { volume: p.sprinting ? 0.45 : 0.3 });
+        const radius = p.crouching ? NOISE.stepCrouch : p.sprinting ? NOISE.stepSprint : NOISE.stepWalk;
+        ctx.noise?.({ x: p.x, y: p.y, radius, fromPlayer: true });
+      }
       this.lastStepPhase = step;
     }
+    if (p.grounded && !this.wasGrounded) ctx.noise?.({ x: p.x, y: p.y, radius: NOISE.land, fromPlayer: true });
+    this.wasGrounded = p.grounded;
 
     for (const l of this.transient) l.ttl -= dt;
     this.transient = this.transient.filter((l) => l.ttl > 0);
@@ -289,10 +298,10 @@ export class Game {
       return;
     }
     d.dir = d.open >= 1 || d.dir > 0 ? -1 : 1;
-    this.sfx.play('door_open', {
-      x: d.cx + (d.edgeSlot === undefined || d.planeY ? 0.5 : 0),
-      y: d.cy + (d.edgeSlot === undefined || !d.planeY ? 0.5 : 0),
-    });
+    const x = d.cx + (d.edgeSlot === undefined || d.planeY ? 0.5 : 0);
+    const y = d.cy + (d.edgeSlot === undefined || !d.planeY ? 0.5 : 0);
+    this.sfx.play('door_open', { x, y });
+    this.ctx.noise?.({ x: this.player.x, y: this.player.y, radius: NOISE.door, fromPlayer: true });
   }
 
   private doorHint({ door: d, isSwitch }: { door: Door; isSwitch: boolean }) {

@@ -6,6 +6,7 @@ import { drawScreenFrame, type LoadedAtlas } from '../render/sprites';
 import type { View } from '../render/view';
 import type { GameMap } from '../world/map';
 import { Machete } from './machete';
+import { NOISE } from './noise';
 import type { Player } from './player';
 import type { Actor, GameContext, SfxName } from './types';
 
@@ -70,6 +71,8 @@ export interface WeaponDef {
   };
   sfx: { fire: SfxName; pump?: SfxName; insert?: SfxName; dry: SfxName; switch: SfxName; reloadStart?: SfxName; reloadDone?: SfxName };
   muzzleLight: { r: number; g: number; b: number; radius: number; ttl: number };
+  /** Hearing radius in tiles for each shot or swing (see NOISE). */
+  noise: number;
   /**
    * Viewmodel layout (fractions of screen width/height for the anchor; scale as a fraction of H).
    * reloadLift/reloadShift: while reloading the gun is raised by reloadLift * H and pulled left by
@@ -97,6 +100,7 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
     anims: { idle: 'idle' }, times: NO_TIMES,
     sfx: { fire: 'machete_swing', dry: 'dry_fire', switch: 'weapon_switch' },
     muzzleLight: { r: 0, g: 0, b: 0, radius: 0, ttl: 0 },
+    noise: NOISE.macheteSwing,
     view: { x: 0.5, y: 1, scale: 0.0056, adsX: 0, adsLift: 0, kick: 0 },
   },
   {
@@ -129,6 +133,7 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
       reloadStart: 'revolver_open', insert: 'revolver_load', reloadDone: 'revolver_close',
     },
     muzzleLight: { ...MUZZLE, g: 0.8, r: 1.4 },
+    noise: NOISE.revolver,
     view: { x: 0.95, y: 1.08, scale: 1 / 270, adsX: 0.74, adsLift: 0.03, kick: 0.45, reloadLift: 0.118, reloadShift: 0.014, reloadZoom: 0.2 },
     startMag: 6,
   },
@@ -167,6 +172,7 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
     times: { pump: 0.56, reloadStart: 0.28, reloadInsert: 0.42, reloadEnd: 0.3, reload: 0, switchIn: 0.3, switchOut: 0.2, insertAt: 0.55 },
     sfx: { fire: 'shotgun_fire', pump: 'shotgun_pump', insert: 'shell_insert', dry: 'dry_fire', switch: 'weapon_switch' },
     muzzleLight: { ...MUZZLE, radius: 4.5, r: 1.9, g: 1.0, b: 0.35 },
+    noise: NOISE.shotgun,
     view: { x: 0.95, y: 1.08, scale: 0.0047, adsX: 0.72, adsLift: 0.03, kick: 1, reloadLift: 0.115, reloadShift: 0.08, reloadZoom: 0.06 },
     startMag: 6,
   },
@@ -196,6 +202,7 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
     times: { ...NO_TIMES, reload: 1.5 },
     sfx: { fire: 'smg_fire', dry: 'dry_fire', switch: 'weapon_switch', reloadStart: 'weapon_switch', reloadDone: 'weapon_switch' },
     muzzleLight: { ...MUZZLE, radius: 3.6, g: 0.8 },
+    noise: NOISE.smg,
     view: { x: 0.95, y: 1.135, scale: 0.0047, adsX: 0.8, adsLift: 0.03, kick: 0.28 },
     startMag: 30,
   },
@@ -949,10 +956,13 @@ export class Weapons {
         const [x0, y0, x1, y1] = map.edgeEnds(r.edge);
         effects.shatter(x0, y0, x1, y1, eb.z0, eb.z1, dx, dy);
         sfx.play('glass_break', { x: hx, y: hy });
+        this.ctx.noise?.({ x: hx, y: hy, radius: NOISE.glassBreak });
       } else {
         effects.impact(hx, hy, clamp(r.z, 0.02, 0.98));
         if (!wallSfx) {
           sfx.play('impact_wall', { x: hx, y: hy, volume: 0.6 });
+          // Step back off the surface so the source sits in open space.
+          this.ctx.noise?.({ x: hx - dx * 0.1, y: hy - dy * 0.1, radius: NOISE.bulletImpact });
           wallSfx = true;
         }
       }
@@ -986,6 +996,7 @@ export class Weapons {
       maxTtl: m.ttl,
     });
     sfx.play(def.sfx.fire);
+    this.ctx.noise?.({ x: p.x, y: p.y, radius: def.noise, fromPlayer: true });
   }
 
   /* ------------------------------------- viewmodel ------------------------------------ */

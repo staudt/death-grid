@@ -2,6 +2,7 @@ import { electricAtlas } from '../content/electric';
 import type { LoadedAtlas, WorldSprite } from '../render/sprites';
 import type { DynamicLight } from '../world/map';
 import { fireEnemyShot } from './enemyShot';
+import { NOISE } from './noise';
 import type { GameContext } from './types';
 import type { Zombie } from './zombie';
 
@@ -62,6 +63,7 @@ export class ElectricOrbs {
       o.x -= o.dx * 0.04;
       o.y -= o.dy * 0.04;
       this.ctx.sfx.play('electric_impact', { x: o.x, y: o.y });
+      this.ctx.noise?.({ x: o.x, y: o.y, radius: NOISE.orbImpact });
     }
   }
 

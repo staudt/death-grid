@@ -1,6 +1,7 @@
 import type { WorldSprite } from '../render/sprites';
 import { ElectricOrbs } from './electricOrbs';
 import { PLAYER_RADIUS } from './player';
+import { NOISE, type Noise } from './noise';
 import { FlowField } from './pathing';
 import type { GameContext } from './types';
 import type { EnemyName } from './roster';
@@ -8,6 +9,7 @@ import { Zombie, zombieHeight, zombieRadius, type EnemyPreview } from './zombie'
 
 /** Dead zombies kept around as corpses before the oldest are removed. */
 export const MAX_CORPSES = 40;
+const MAX_NOISES = 32;
 
 /** Owns every zombie: spawning, updating, corpse culling and sprite collection. */
 export class ZombieManager {
@@ -15,6 +17,7 @@ export class ZombieManager {
   readonly zombies: Zombie[] = [];
   readonly orbs: ElectricOrbs;
   private readonly reeled = new Set<Zombie>();
+  private readonly noises: Noise[] = [];
   private lastKick = -Infinity;
   chargedKick = false;
 
@@ -24,6 +27,24 @@ export class ZombieManager {
     private readonly roster?: ReadonlyMap<EnemyName, EnemyPreview>,
   ) {
     this.orbs = new ElectricOrbs(ctx);
+  }
+
+  /** Queue a sound for the next update. Nearby sounds of the same kind merge, so automatic fire costs one check. */
+  hear(n: Noise) {
+    const list = this.noises;
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i];
+      if (Math.abs(o.x - n.x) > 1 || Math.abs(o.y - n.y) > 1 || !o.fromPlayer !== !n.fromPlayer ||
+          o.knownX !== undefined || n.knownX !== undefined) continue;
+      o.radius = Math.max(o.radius, n.radius);
+      return;
+    }
+    if (list.length < MAX_NOISES) list.push({ ...n });
+  }
+
+  /** Sounds waiting for delivery (tests and debugging). */
+  get pendingNoises(): readonly Noise[] {
+    return this.noises;
   }
 
   get kickTime() {
@@ -56,6 +77,7 @@ export class ZombieManager {
     }
     sfx.play('kick_swing');
     if (!target) return;
+    this.ctx.noise?.({ x: p.x, y: p.y, radius: NOISE.kick, fromPlayer: true });
     // Momentum sets a minimum strength without stacking past a full charge.
     const jumping = !p.grounded;
     const momentum = running && jumping ? 0.8 : running || jumping ? 0.6 : 0;
@@ -112,6 +134,7 @@ export class ZombieManager {
     }
     this.orbs.update(dt, list);
     this.field.update(map, player.x, player.y, dt);
+    this.noises.length = 0;
     // Resolve secondary pushes before anyone moves. They never trigger another transfer.
     for (const z of list) z.shareImpulse(list);
     let dead = 0;
@@ -179,6 +202,7 @@ export class ZombieManager {
   /** Remove every zombie (living and dead), e.g. on level restart. */
   clear() {
     this.reeled.clear();
+    this.noises.length = 0;
     this.orbs.clear();
     this.lastKick = -Infinity;
     this.chargedKick = false;

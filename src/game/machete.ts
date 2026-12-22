@@ -104,6 +104,7 @@ export class Machete {
       // Release directly from the raised chop, past its usual swing sound.
       elapsed += 3 * FRAME;
       ctx.sfx.play(def.sfx.fire, { pitch: 0.88 - 0.18 * power });
+      ctx.noise?.({ x: ctx.player.x, y: ctx.player.y, radius: def.noise, fromPlayer: true });
     }
     this.time = elapsed;
   }
@@ -130,6 +131,7 @@ export class Machete {
     const after = this.time / FRAME;
     if (before < swing.contact - 1.15 && after >= swing.contact - 1.15) {
       ctx.sfx.play(def.sfx.fire, { pitch: swing.pitch });
+      ctx.noise?.({ x: ctx.player.x, y: ctx.player.y, radius: def.noise, fromPlayer: true });
     }
     if (before < swing.contact && after >= swing.contact) {
       // Keep a jump attack through landing and a running cut through a collision.

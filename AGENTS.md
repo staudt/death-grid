@@ -1,10 +1,19 @@
 # Repository Guidelines
 
-Read "Where we left off" in [the roadmap](docs/ROADMAP.md) before starting. Update the handoff and status table as work advances.
+Read "Where we left off" in [the roadmap](docs/ROADMAP.md) before starting. Update the handoff and status table as work advances. [The gameplay reference](docs/GAMEPLAY.md) describes how shipped systems behave now: update the relevant section when a change alters behaviour, and keep the handoff to what the next session needs.
+
+## Working alongside other agents
+
+The owner, Claude Code and OpenAI's Astra all commit to this repository, usually under the owner's name, so git authorship does not show who wrote what.
+
+- Astra produces all image assets: source sheets and concept art in `assets/` and the textures built from them. Code may wire up or retire art, but don't redraw, regenerate or replace sheets without the owner's approval.
+- Treat untracked files, especially in `assets/`, as someone else's work in progress. Don't commit, move or delete them.
+- Check `git status`, `git log` and the handoff before starting, and don't pick up a step another agent has in progress.
+- Keep refactors of shared code small and in their own commits, and record renamed or removed modules in the handoff so the other agent isn't working from a stale picture.
 
 ## Project Structure
 
-Dead Grid is a TypeScript survival shooter built with Vite. Start at `src/main.ts` for asset loading and level selection. Gameplay lives in `src/game/`, map logic in `src/world/`, the pack and level JSON in `src/content/`, and the software raycaster in `src/render/`. WebGL2 handles presentation and post-processing.
+Dead Grid is a TypeScript first-person shooter built with Vite: a linear, Doom-like run of levels. Every level plays as Explore (placed enemies, encounters and exits); other modes may return later. Start at `src/main.ts` for asset loading and level selection. Gameplay lives in `src/game/`, map logic in `src/world/`, the pack and level JSON in `src/content/`, and the software raycaster in `src/render/`. WebGL2 handles presentation and post-processing.
 
 Keep source sprite sheets in `assets/`. The extractor in `tools/sprites/` writes runtime sprites to `public/sprites/`. See `docs/ART_SPEC.md` for sheet layouts. Texture and sound overrides live in `public/textures/` and `public/sfx/`.
 
@@ -31,7 +40,7 @@ Use `npm test` for fast checks. Run `npm run test:browser` separately for input,
 
 If Vitest fails across all suites reading `config` in Git Bash, retry `npx vitest run` in PowerShell. Prefer Node for scripted edits on Windows.
 
-Check visual changes in-game or run `npm run snap` and inspect the PNGs in `tools/snap-out/`. Compare the default alley level for regressions.
+Check visual changes in-game or run `npm run snap` and inspect the PNGs in `tools/snap-out/`. The fixed views cover alley and testbed. Also play Mercado, the default level, for regressions.
 
 ## Commits and Pull Requests
 

@@ -8,7 +8,7 @@ Reported performance was 80–120 FPS on desktop and 30–40 FPS on a laptop wit
 
 Start with the existing settings. Test 360p and 300p with bloom both on and off on each machine. Hold the display resolution, browser, camera path and encounter state constant. Record the actual canvas size, device pixel ratio and refresh rate. Warm up first and repeat each run.
 
-Build a repeatable browser benchmark and optional developer overlay for Mercado's start, its plaza fight and Alley survival. Track average, p95 and p99 frame intervals, missed frame budgets, visible sprites and dynamic light counts. Time simulation, world rendering, sprites and presentation separately. Use GPU timing where supported, since the CPU time to submit WebGL commands can miss GPU work.
+Build a repeatable browser benchmark and optional developer overlay for Mercado's start, its plaza fight and the Freight Loop rooftop fight. Track average, p95 and p99 frame intervals, missed frame budgets, visible sprites and dynamic light counts. Time simulation, world rendering, sprites and presentation separately. Use GPU timing where supported, since the CPU time to submit WebGL commands can miss GPU work.
 
 If lowering internal resolution helps most, investigate P2 first. If disabling bloom helps most, prioritize P3. Leave the renderer alone if the results show acceptable pacing. Recheck the same scenes after each experiment.
 

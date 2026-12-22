@@ -21,7 +21,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | F3 Decals & animated textures | Backlog | Blood and bullet holes, scrolling and animated textures |
 | F4 Atmosphere | Backlog | Reflections, blob shadows, height-aware light, sound zones, water |
 | Moonrise Market | Done | Default Explore level with all four enemy types, four weapons and a 20-enemy plaza finale |
-| Favela building kit | Done | 51 textures, 16 props, three sliding door presets and two walkable examples |
+| Favela building kit | Done | Daylight and moonlit panoramas, 16 props, three sliding door presets and two walkable examples |
 | C2 Game data as content | Backlog | Weapons, enemies, waves and sfx as pack data. Once the new theme is decided |
 | [P1–P5 Performance](PERFORMANCE.md) | Backlog | Measure frame pacing on desktop and laptop before choosing renderer changes |
 | A Art pipeline & polish | In progress | Machete-only start and three firearm pickups on all seven maps. Player and Bruiser tracers have wider, glowing tips. Matching SMG recoil from the hip and down sights, lower hip position, clear iron sights and inspection playable. Pickup, scenery and SMG sheets complete. Faster close-range shocks, faster tracking minigun bursts and four-way enemy sprites playable. Enemy infighting, charged kicks and stronger sprint and jump kicks playable. Compact bitmap HUD with four visible injury stages playable. Automatic reloads, last-magazine warnings and crowd collision playable. Slot 1 machete supports the three-swing combo, charged chops, sprint attacks and jump attacks. Electrician volleys, Sprinter follow-up attacks, Bruiser hip fire, kick recovery, seated knockdowns and distinct death poses playable in preview. Shotgun iron sights and raised reload, inspection for the shotgun and six-shot .38, collectible .38, stronger headshot blood spray and cumulative leg knockdowns playable |
@@ -29,6 +29,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Daylight hills.** The `sky_night` PNG override now shows a sunny hillside in Alley, Testbed, Freight, Rooftops and new rooms. `favela_sky` remains moonlit. Search Catalog for `sky` to choose either panorama. Rebuild both from `assets/favela/` with `npx tsx tools/favela.ts`. The procedural fallback still uses the original night sky when PNG overrides are unavailable.
 
 **Block textures.** Select a cell and click a surface under Materials in the Inspector to search the texture thumbnails. Each choice applies to one cell using a matching or new brush. Wall controls raised sides and Upper wall can override it for ceiling drops. Choosing a ceiling over open sky uses the same height as Cover. Catalog still edits shared brushes.
 

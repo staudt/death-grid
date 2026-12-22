@@ -1,5 +1,53 @@
 import testbed from '../../src/content/levels/testbed.json' with { type: 'json' };
 import { expect, test } from '@playwright/test';
+import type { WorldSprite } from '../../src/render/sprites';
+
+test('preview, save and play individual enemy types in an Explore room', async ({ page }) => {
+  const key = 'roster_' + Date.now();
+  await page.goto('/tools/editor.html');
+  await page.locator('#files').click();
+  await page.locator('#fileName').fill(key);
+  await page.locator('#create').click();
+  await page.locator('#objects').click();
+  await page.locator('#objectType').selectOption('zombie_spawn');
+  const grid = page.locator('#grid');
+  const { width, height } = (await grid.boundingBox())!;
+  const scale = Math.min((width - 60) / 16, (height - 60) / 12, 96);
+  const type = page.getByLabel('Enemy type');
+  const names = ['possessed', 'sprinter', 'electrician', 'bruiser'];
+  for (const [i, name] of names.entries()) {
+    await grid.click({ position: { x: width / 2 + (i * 2 - 3.5) * scale, y: height / 2 + scale / 2 } });
+    await expect(type).toHaveValue('possessed');
+    await type.selectOption(name);
+    const image = page.getByRole('img', { name: name + ' preview' });
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalHeight)).toBeGreaterThan(0);
+  }
+  await page.locator('#undo').click();
+  await expect(type).toHaveValue('possessed');
+  await page.locator('#redo').click();
+  await expect(type).toHaveValue('bruiser');
+  await page.locator('#save').click();
+  await expect(page.locator('#notice')).toContainText('Saved');
+  await page.reload();
+  await page.locator('#files').click();
+  await page.locator('#fileName').fill(key);
+  await page.locator('#openFile').click();
+  await expect(page.locator('#level')).toHaveValue(key);
+  const pending = page.waitForEvent('popup');
+  await page.locator('#test').click();
+  const game = await pending;
+  await game.bringToFront();
+  await game.getByRole('button', { name: 'Click to start' }).click();
+  await game.waitForFunction(() => window.game.state === 'playing');
+  const kinds = await game.evaluate(() => {
+    const g = window.game;
+    const sprites: WorldSprite[] = [];
+    g.zombies.collectSprites(sprites, g.player.x, g.player.y);
+    return sprites.map(s => s.atlas.name.split('-')[0]);
+  });
+  expect(kinds).toEqual(names);
+  await game.close();
+});
 
 test('create, edit, save, reopen and play a room with the live renderer', async ({ page }) => {
   const key = 'room_' + Date.now();

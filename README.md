@@ -39,11 +39,13 @@ Use the inspector to change a floor or ceiling in quarter-unit steps. With the g
 
 To create a switch, paint a sliding door and a solid edge wall. Inspect a cell beside the wall and choose the door under the corresponding edge. The selector lists doors by x, y and north or west side. Choose **No switch** to remove the link. In v2 JSON, add `"opens": "14,10n"` to a wall placement to control the north edge door at (14, 10). Use an unkeyed, unlocked edge door. The link locks it until activation and keeps it open until restart.
 
-In an Explore room, use **Objects** to place an **Encounter trigger** and one or more **Enemy spawn** markers. Give them the same group in the inspector or leave both fields blank for the default group. Entering any trigger cell in the group spawns one enemy per matching marker, once per run. Put the markers where the enemies can reach the player. Groups without a trigger stay dormant.
+In an Explore room, choose **Objects → Enemy spawn** and place a marker or click an existing one. In the Inspector, choose **Enemy type** to preview a Possessed (default), Sprinter, Electrician or Bruiser. Set **Facing** and **Enemy spawn group** independently for each marker. Waves mode chooses monsters from the wave roster.
+
+Explore enemies start idle. They wake when they spot the player, the player gets close, or they take a hit. To wake a group at a specific location, place an **Encounter trigger** and give it the same group as the enemy markers. Blank group fields share the default group.
 
 Place an **Exit trigger** where the player should finish. Every encounter group must have fired and every enemy must be dead before an exit grants victory. The first nonempty **Exit hint** supplies the final HUD instruction for the route. In JSON, use entity types `encounter`, `zombie_spawn` and `exit`, with optional string fields `group` on encounters and spawns and `hint` on exits. Triggers cover their entire cell.
 
-Explore maps can set `enemy` on a `zombie_spawn` in JSON. Choose `possessed` (default), `sprinter`, `electrician` or `bruiser`. The four preview overrides still replace every enemy for that run.
+In JSON, `enemy` on a `zombie_spawn` accepts `possessed` (default), `sprinter`, `electrician` or `bruiser`. The four preview overrides still replace every enemy for that run.
 
 **Catalog** edits shared cell and edge brushes. Select a surface and click a texture to change every use of the brush. Create a new brush for local variations. **Objects** places the player start, enemy spawns, props, pickups and lights. Click an empty spot to place, drag a marker to move, or select one to inspect or remove it. Clear Center for fine positioning. To place a firearm, choose `pickup / weapon_revolver`, `pickup / weapon_shotgun` or `pickup / weapon_smg` in Objects.
 

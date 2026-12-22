@@ -1,13 +1,14 @@
 import { pack } from '../src/content';
 import { createBank } from '../src/content/catalog';
 import { applyTextureOverrides } from '../src/assets/overrides';
+import { ENEMY_NAMES, isEnemy } from '../src/game/roster';
 import { edgeId, HEIGHT_STEP, toV2, type LevelDataV2 } from '../src/world/levelFormat';
 import { GameMap } from '../src/world/map';
 import { drawGrid, type GridView } from './editorGrid';
 
 import { applyBorders, borderBase, borderRun, nearestBorder, resizeWall, wallHeight, type Base, type Border } from './editorEdges';
 import { createPalette } from './editorPalette';
-import { createPreview } from './editorPreview';
+import { createPreview, enemyPortrait } from './editorPreview';
 import { setupFiles } from './editorFiles';
 import { setupResize } from './editorResize';
 import { detachEntities, nearestObject, place, problems, region, removeObject, type ObjectRef } from './editorWorld';
@@ -360,13 +361,34 @@ function objectControls(host: HTMLElement, inside: (p: { x: number; y: number })
   }
   map.entities.forEach((e, index) => {
     if (!inside(e)) return;
-    line(host, e.type, String(e.name ?? ''));
+    line(host, e.type === 'zombie_spawn' ? 'Enemy spawn' : e.type, String(e.name ?? ''));
     if (e.type !== 'player_start') remove({ index, light: false });
     else numeric('Facing (degrees)', (e.angle ?? 0) * 180 / Math.PI, (level, n) => {
       detachEntities(level);
       level.entities[index].angle = n * Math.PI / 180;
     });
-    if (e.type === 'zombie_spawn' && map.data.mode === 'explore') facingControls(index, e.angle);
+    if (e.type === 'zombie_spawn' && map.data.mode === 'explore') {
+      const name = isEnemy(e.enemy) ? e.enemy : 'possessed';
+      const row = document.createElement('div');
+      row.className = 'row enemy-type';
+      const label = document.createElement('label');
+      const select = document.createElement('select');
+      for (const id of ENEMY_NAMES) select.add(new Option(id[0].toUpperCase() + id.slice(1), id));
+      select.value = name;
+      select.onchange = () => {
+        const scroll = details.scrollTop;
+        edit(level => {
+          detachEntities(level);
+          if (select.value === 'possessed') delete level.entities[index].enemy;
+          else level.entities[index].enemy = select.value;
+        });
+        details.scrollTop = scroll;
+      };
+      label.append('Enemy type', select);
+      row.append(enemyPortrait(name), label);
+      host.append(row);
+      facingControls(index, e.angle);
+    }
     if (map.data.mode === 'explore' && ['encounter', 'zombie_spawn', 'exit'].includes(e.type)) {
       const key = e.type === 'exit' ? 'hint' : 'group';
       const row = document.createElement('label');

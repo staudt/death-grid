@@ -1,10 +1,36 @@
 import { pack } from '../src/content';
 import { propLights, propSprite } from '../src/content/props';
+import type { EnemyName } from '../src/game/roster';
 import { renderWorld } from '../src/render/raycaster';
 import { loadAtlas, renderSprites, type WorldSprite } from '../src/render/sprites';
 import type { TextureBank } from '../src/render/texture';
 import { View } from '../src/render/view';
 import { type DynamicLight, GameMap } from '../src/world/map';
+
+// Keep just the front idle pose after loading the first preview of each enemy.
+const portraits = new Map<EnemyName, Promise<string>>();
+
+async function idlePortrait(name: EnemyName) {
+  const atlas = await loadAtlas(import.meta.env.BASE_URL, name === 'bruiser' ? 'bruiser-carry' : name + '-combat');
+  const frame = atlas.frames[atlas.anims.idle.frames[0][0]];
+  const canvas = document.createElement('canvas');
+  canvas.width = frame.w;
+  canvas.height = frame.h;
+  const pixels = new Uint8ClampedArray(atlas.pixels.buffer as ArrayBuffer);
+  canvas.getContext('2d')!.putImageData(new ImageData(pixels, atlas.pw, atlas.ph), -frame.x, -frame.y);
+  return canvas.toDataURL();
+}
+
+export function enemyPortrait(name: EnemyName) {
+  const img = new Image();
+  img.alt = name + ' preview';
+  if (!portraits.has(name)) portraits.set(name, idlePortrait(name));
+  portraits.get(name)!.then(url => { img.src = url; }).catch(() => {
+    portraits.delete(name);
+    img.alt = 'Preview unavailable';
+  });
+  return img;
+}
 
 export async function createPreview(canvas: HTMLCanvasElement, bank: TextureBank, onMove: () => void) {
   const view = new View(480, 270);

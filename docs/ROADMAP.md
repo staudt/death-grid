@@ -14,7 +14,7 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | L4.5 Integration checks | Done | Height-aware wave spawning, missing spawn validation and snapshot regression checks |
 | C1 Engine / content split | Done | Theme content out of the engine; one content pack registers it. Before L5 |
 | T1 Gameplay test foundation | Done | Fast simulation checks and separate Playwright browser tests |
-| L5 Editor | Done | `/tools/editor.html`: resizable levels, per-segment wall heights and a live 3D view |
+| L5 Editor | Done | `/tools/editor.html`: resizable levels, individual wall heights, enemy type previews and a live 3D view |
 | F1 See-through walls+ | Backlog | Tinted glass, more breakables |
 | F2 Triggers & lifts | In progress | F2.1 switches and F2.2 encounters and exits complete. Lifts deferred |
 | Freight Loop | Done | Early SMG pickup and five Explore encounters with 25 Possessed and five specialists at `/?level=freight` |
@@ -29,6 +29,8 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Enemy type picker.** Select an Explore spawn in Objects to choose Possessed, Sprinter, Electrician or Bruiser beside its idle sprite. The Inspector preserves facing and group. Possessed is the default when `enemy` is omitted. Waves still choose their own roster.
 
 **Machete-only start.** New runs and restarts begin in slot 1. All seven shipped maps have visible .38, shotgun and SMG pickups. Use Objects in the editor to place them on custom maps. Existing custom levels that use `ammo_9mm` to unlock the SMG now need an explicit `weapon_smg` pickup. Ammo boxes only add reserves. Rebuild the pickup frames from the HUD sheet with `npm run sprites -- props`.
 

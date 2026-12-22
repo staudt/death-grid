@@ -232,3 +232,45 @@ export class FlowField {
     return out;
   }
 }
+
+const POINT_FIELDS = 4;
+const POINT_REFRESH = 1;
+
+/**
+ * A few shared flow fields toward places other than the player, such as a noise or the
+ * player's last known position. Enemies searching the same spot share one field.
+ */
+export class PointFields {
+  private readonly cells: number[] = [];
+  private readonly fields: FlowField[] = [];
+  private readonly used: number[] = [];
+  private readonly built: number[] = [];
+
+  /** Field toward the cell containing (x, y). Rebuilt at most once a second, for doors. */
+  get(map: PathMap, x: number, y: number, time: number): FlowField {
+    const cell = Math.floor(y) * map.w + Math.floor(x);
+    let slot = this.cells.indexOf(cell);
+    if (slot < 0) {
+      if (this.fields.length < POINT_FIELDS) {
+        slot = this.fields.length;
+        this.fields.push(new FlowField());
+        this.cells.push(cell);
+        this.used.push(time);
+        this.built.push(-Infinity);
+      } else {
+        slot = 0;
+        for (let i = 1; i < this.used.length; i++) if (this.used[i] < this.used[slot]) slot = i;
+        this.cells[slot] = cell;
+        this.built[slot] = -Infinity;
+      }
+    }
+    this.used[slot] = time;
+    const field = this.fields[slot];
+    if (time - this.built[slot] >= POINT_REFRESH) {
+      field.invalidate();
+      field.update(map, x, y, 0);
+      this.built[slot] = time;
+    }
+    return field;
+  }
+}

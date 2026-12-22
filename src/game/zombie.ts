@@ -6,12 +6,16 @@ import { PLAYER_RADIUS } from './player';
 import { fireEnemyShot } from './enemyShot';
 import { NOISE } from './noise';
 import { rayCircle } from './weapons';
-import { FlowField } from './pathing';
+import { FlowField, PointFields } from './pathing';
+import type { Noise } from './noise';
 import type { Actor, GameContext, HitInfo, HitZone } from './types';
 
 export type ZombieKind = 'possessed' | 'sprinter' | 'bruiser';
 export type ZombieState = 'idle' | 'spawning' | 'chase' | 'attack' | 'pain' | 'knockdown' | 'down' | 'getUp' | 'dead'
-  | 'charge' | 'leap' | 'evade';
+  | 'charge' | 'leap' | 'evade' | 'search';
+/** What a placed enemy knows: nothing, a lead to follow, or the player in sight. */
+export type Awareness = 'calm' | 'alert' | 'combat';
+type SearchMode = 'turn' | 'go' | 'look' | 'wander';
 
 export interface EnemyPreview {
   kind: ZombieKind;
@@ -107,10 +111,27 @@ export function zombieHeight(kind: ZombieKind) {
   return BASE_HEIGHT * ZOMBIE_KINDS[kind].scale;
 }
 const SPAWN_TIME = 0.6;
-/** Idle enemies notice the player inside this forward cone and range, or anywhere within earshot. */
-const SIGHT_CONE = 70 * Math.PI / 180;
-const SIGHT_RANGE = 14;
-const NOTICE_RANGE = 1.6;
+/** Half-angle and range of sight for a calm enemy, then for an alert one. */
+const CALM_CONE = 60 * Math.PI / 180;
+const CALM_RANGE = 12;
+const ALERT_CONE = 80 * Math.PI / 180;
+const ALERT_RANGE = 16;
+/** Once fighting, an enemy keeps sight of the player in any direction within this range. */
+const COMBAT_SIGHT = 24;
+const SEE_INTERVAL = 0.2;
+/** Seconds to fill the detection meter with the player centred, within NEAR_SIGHT and at full range. */
+const NEAR_SIGHT = 4;
+const SPOT_NEAR = 0.15;
+const SPOT_FAR = 1;
+/** A crouched player beyond NEAR_SIGHT looks this much closer to the edge of sight. */
+const CROUCH_SIGHT = 0.6;
+/** Keep following the player around a corner this long after losing sight. */
+const TRACK_GRACE = 2.5;
+const SEARCH_SPEED = 0.55;
+const SCAN = 70 * Math.PI / 180;
+const WANDER_RADIUS = 3;
+/** Return to calm after this long without new evidence. */
+const CALM_AFTER = 25;
 const REACH = 0.75;
 const REACH_SLACK = 0.2;
 /** Steer straight at the player when within this distance and in sight. */
@@ -205,6 +226,28 @@ export class Zombie implements Actor {
   private hurtSfxT = 0;
   /** Seconds until a roused idle enemy starts moving; negative while undisturbed. */
   private wakeIn = -1;
+  /** Wave spawns always know where the player is. Placed enemies must see or hear them. */
+  hunter = true;
+  awareness: Awareness = 'combat';
+  /** Detection meter: alert at 0.5, combat at 1. */
+  private spot = 0;
+  private seeT = 0;
+  private lastSeenX = 0;
+  private lastSeenY = 0;
+  private lastSeenT = -Infinity;
+  private investX = 0;
+  private investY = 0;
+  /** Time of the latest evidence: a sound, a glimpse or the place the player vanished. */
+  private investAt = -Infinity;
+  private searchMode: SearchMode = 'look';
+  private modeT = 0;
+  private reactT = 0;
+  private lookFor = 0;
+  private scanBase = 0;
+  private stuckT = 0;
+  private hurry = false;
+  private wanderX = 0;
+  private wanderY = 0;
   private impact = 0;
   private legDamage = 0;
   private reelExtra = 0;
@@ -227,6 +270,7 @@ export class Zombie implements Actor {
     y: number,
     private readonly orbs: ElectricOrbs,
     private readonly preview: EnemyPreview,
+    private readonly paths = new PointFields(),
   ) {
     const rng = ctx.rng;
     const kind = preview.kind;
@@ -290,6 +334,7 @@ export class Zombie implements Actor {
       return;
     }
     this.enter(fall ? 'knockdown' : 'pain');
+    if (this.unaware) this.startle();
     this.cooldown = Math.max(this.cooldown, 0.6);
     this.ctx.sfx.play('zombie_hurt', { x: this.x, y: this.y, pitch: this.def.pitch });
   }
@@ -428,7 +473,8 @@ export class Zombie implements Actor {
       if (this.state !== 'pain') this.enter('pain');
       if (legs) this.reelExtra = LEG_REEL_EXTRA;
     }
-    if (this.state === 'idle') this.enter('chase');
+    if (this.unaware && !attacker) this.startle();
+    else if (this.state === 'idle') this.enter('chase');
     return false;
   }
 
@@ -472,11 +518,15 @@ export class Zombie implements Actor {
     this.stateT += dt;
     this.cooldown -= dt;
     this.updateGroan(dt);
+    if (!this.hunter) this.perceive(dt);
 
     switch (this.state) {
       case 'idle':
         this.moveSpeed = 0;
         this.updateIdle(dt);
+        break;
+      case 'search':
+        this.updateSearch(dt, map);
         break;
       case 'spawning':
         if (this.stateT >= SPAWN_TIME) this.enter('chase');
@@ -539,6 +589,8 @@ export class Zombie implements Actor {
     const pdy = this.y - pl.y;
     const pd = Math.hypot(pdx, pdy);
     const pmin = PLAYER_RADIUS + this.def.wallRadius;
+    // Bumping into an enemy gives the player away, whichever way it faces.
+    if (pd < pmin + 0.1 && this.unaware && pl.health > 0 && Math.abs(pl.z - this.z) <= 0.45) this.engage();
     if (pd < pmin && pd > 1e-4) {
       // Hard push-out so zombies never sit inside the player.
       const push = (pmin - pd) / dt;
@@ -565,43 +617,258 @@ export class Zombie implements Actor {
     return this.state === 'idle';
   }
 
-  /** Awake, or reacting to a rouse and about to move. */
+  /** Alerted or fighting, or reacting to a rouse and about to move. */
   get roused() {
+    if (!this.hunter) return this.awareness !== 'calm';
     return this.state !== 'idle' || this.wakeIn >= 0;
   }
 
-  /** Hold position facing `facing` until woken, the player is spotted or it takes a hit. */
+  /** A placed enemy that hasn't seen the player yet, or has lost them. */
+  get unaware() {
+    return !this.hunter && this.awareness !== 'combat';
+  }
+
+  /** Listening for sounds: placed, alive, not fighting anyone. */
+  get listening() {
+    return this.alive && this.unaware && !this.rival;
+  }
+
+  /** Hearing range multiplier. */
+  get hearing() {
+    return this.preview.leap ? 1.25 : this.kind === 'bruiser' ? 0.85 : 1;
+  }
+
+  /** Where this enemy is heading to look, while alert. */
+  get lead(): { x: number; y: number } | undefined {
+    return this.awareness === 'alert' ? { x: this.investX, y: this.investY } : undefined;
+  }
+
+  /** Hold position facing `facing`. Only sight, sound or a hit will move it. */
   standIdle(facing: number) {
     this.enter('idle');
     this.facing = wrapAngle(facing);
     this.wakeIn = -1;
+    this.hunter = false;
+    this.awareness = 'calm';
+    this.spot = 0;
   }
 
-  /** Rouse an idle enemy after a short, staggered reaction. */
+  /** Alert a calm enemy and send it to look at (x, y). Defaults to the player's position. */
+  alert(x = this.ctx.player.x, y = this.ctx.player.y) {
+    if (!this.alive || this.hunter || this.awareness !== 'calm') return;
+    this.investigate(x, y, true, Math.hypot(x - this.x, y - this.y));
+  }
+
+  /** Rouse after a short, staggered reaction. Placed enemies only become alert. */
   wake(delay = this.ctx.rng.range(0.05, 0.35)) {
+    if (!this.hunter) return this.alert();
     if (this.state !== 'idle') return;
     this.wakeIn = this.wakeIn < 0 ? delay : Math.min(this.wakeIn, delay);
   }
 
   private updateIdle(dt: number) {
-    if (this.wakeIn >= 0) {
-      this.wakeIn -= dt;
-      if (this.wakeIn <= 0) this.enter('chase');
+    if (this.wakeIn < 0) return;
+    this.wakeIn -= dt;
+    if (this.wakeIn > 0) return;
+    this.wakeIn = -1;
+    this.enter('chase');
+  }
+
+  /** A sound within earshot, delivered by the manager. */
+  hearNoise(n: Noise, distance: number) {
+    if (!this.listening) return;
+    const x = n.knownX ?? n.x;
+    const y = n.knownY ?? n.y;
+    if (this.awareness === 'calm') {
+      this.investigate(x, y, true, distance);
       return;
     }
-    this.losT -= dt;
-    if (this.losT > 0) return;
-    this.losT = 0.2;
+    // Under sustained fire, follow the first lead for a moment before switching.
+    if (this.ctx.time - this.investAt < 0.5) return;
+    const elsewhere = Math.hypot(x - this.investX, y - this.investY) > 2;
+    if (this.searchMode === 'go' || !elsewhere) {
+      this.investX = x;
+      this.investY = y;
+      this.investAt = this.ctx.time;
+      return;
+    }
+    this.investigate(x, y, true, distance);
+  }
+
+  private investigate(x: number, y: number, turn: boolean, distance = 0, hurry = false) {
+    const calm = this.awareness === 'calm';
+    this.awareness = 'alert';
+    this.investX = x;
+    this.investY = y;
+    this.investAt = this.ctx.time;
+    this.hurry = hurry;
+    this.searchMode = turn ? 'turn' : 'go';
+    this.modeT = 0;
+    this.stuckT = 0;
+    this.reactT = calm ? 0.2 + 0.3 * Math.min(1, distance / 12) : 0.1;
+    if (this.state === 'idle') {
+      this.wakeIn = -1;
+      this.enter('search');
+    }
+  }
+
+  /** Hit by the player while unaware: face the blow and hurry toward it. */
+  private startle() {
     const p = this.ctx.player;
+    this.facing = Math.atan2(p.y - this.y, p.x - this.x);
+    this.investigate(p.x, p.y, false, 0, true);
+    this.spot = Math.max(this.spot, 0.9);
+    this.seeT = 0;
+  }
+
+  /** The player is spotted: shout to nearby enemies and attack. */
+  private engage() {
+    if (this.awareness === 'combat') return;
+    const { ctx } = this;
+    const p = ctx.player;
+    this.awareness = 'combat';
+    this.spot = 1;
+    this.lastSeenX = p.x;
+    this.lastSeenY = p.y;
+    this.lastSeenT = ctx.time;
+    ctx.sfx.play('zombie_groan', { x: this.x, y: this.y, pitch: this.def.pitch * 1.12 });
+    ctx.noise?.({ x: this.x, y: this.y, radius: NOISE.shout, knownX: p.x, knownY: p.y });
+    if (this.state === 'idle') {
+      if (this.wakeIn < 0) this.wakeIn = ctx.rng.range(0.1, 0.3);
+    } else if (this.state === 'search') this.enter('chase');
+  }
+
+  /** Sight for placed enemies: fill the detection meter while the player is in view. */
+  private perceive(dt: number) {
+    this.seeT -= dt;
+    if (this.seeT > 0) return;
+    this.seeT = SEE_INTERVAL;
+    const { player: p, map } = this.ctx;
     if (p.health <= 0) return;
     const dx = p.x - this.x;
     const dy = p.y - this.y;
     const dist = Math.hypot(dx, dy);
-    if (dist > SIGHT_RANGE) return;
-    const ahead = Math.abs(wrapAngle(Math.atan2(dy, dx) - this.facing)) <= SIGHT_CONE;
-    if (dist > NOTICE_RANGE && !ahead) return;
-    if (!this.ctx.map.lineOfSight(this.x, this.y, p.x, p.y, this.z + this.height * 0.9, p.eyeZ())) return;
-    this.wake(dist > NOTICE_RANGE ? this.ctx.rng.range(0.15, 0.4) : 0.05);
+    const eye = this.z + this.height * 0.9;
+    if (this.awareness === 'combat') {
+      if (dist <= COMBAT_SIGHT && map.lineOfSight(this.x, this.y, p.x, p.y, eye, p.eyeZ())) {
+        this.lastSeenX = p.x;
+        this.lastSeenY = p.y;
+        this.lastSeenT = this.ctx.time;
+      }
+      return;
+    }
+    const calm = this.awareness === 'calm';
+    const cone = calm ? CALM_CONE : ALERT_CONE;
+    const range = calm ? CALM_RANGE : ALERT_RANGE;
+    const off = Math.abs(wrapAngle(Math.atan2(dy, dx) - this.facing));
+    const apparent = dist <= NEAR_SIGHT || !p.crouching ? dist : NEAR_SIGHT + (dist - NEAR_SIGHT) / CROUCH_SIGHT;
+    if (off > cone || apparent > range || !map.lineOfSight(this.x, this.y, p.x, p.y, eye, p.eyeZ())) {
+      this.spot = Math.max(0, this.spot - SEE_INTERVAL * 0.5);
+      return;
+    }
+    const far = clamp((apparent - NEAR_SIGHT) / (range - NEAR_SIGHT), 0, 1);
+    const fill = (SPOT_NEAR + (SPOT_FAR - SPOT_NEAR) * far) * (1 + off / cone);
+    this.spot += SEE_INTERVAL / fill;
+    if (this.spot >= 1) this.engage();
+    else if (this.spot >= 0.5 && calm) this.investigate(p.x, p.y, true, dist);
+  }
+
+  private lookAround() {
+    this.searchMode = 'look';
+    this.modeT = 0;
+    this.lookFor = this.ctx.rng.range(1.5, 3);
+    this.scanBase = this.facing;
+    this.hurry = false;
+  }
+
+  /** Pick a reachable spot near the lead and walk there, or keep looking. */
+  private pickWander(map: GameMap) {
+    const rng = this.ctx.rng;
+    for (let i = 0; i < 5; i++) {
+      const a = rng.range(-Math.PI, Math.PI);
+      const r = rng.range(1, WANDER_RADIUS);
+      const x = this.investX + Math.cos(a) * r;
+      const y = this.investY + Math.sin(a) * r;
+      const floor = map.floorAt(x, y);
+      if (map.collidesCircle(x, y, this.def.wallRadius, floor, this.height) ||
+          !map.lineOfSight(this.investX, this.investY, x, y, floor + 0.5, floor + 0.5)) continue;
+      this.wanderX = x;
+      this.wanderY = y;
+      this.searchMode = 'wander';
+      this.modeT = 0;
+      this.stuckT = 0;
+      return;
+    }
+    this.lookAround();
+  }
+
+  /** Alert: turn toward the lead, walk to it, look around, wander nearby, then calm down. */
+  private updateSearch(dt: number, map: GameMap) {
+    this.modeT += dt;
+    if (this.ctx.time - this.investAt > CALM_AFTER) {
+      this.awareness = 'calm';
+      this.spot = 0;
+      this.vx = this.vy = this.moveSpeed = 0;
+      this.enter('idle');
+      return;
+    }
+    if (this.searchMode === 'turn' || this.searchMode === 'look') {
+      this.vx = this.vy = 0;
+      this.moveSpeed = damp(this.moveSpeed, 0, 14, dt);
+      if (this.searchMode === 'look') {
+        // Sweep the view side to side around the bearing it arrived on.
+        this.turnToward(this.scanBase + Math.sin(this.modeT * 1.6) * SCAN, dt, 0.5);
+        if (this.modeT >= this.lookFor) this.pickWander(map);
+      } else {
+        if (this.modeT >= this.reactT) this.turnToward(Math.atan2(this.investY - this.y, this.investX - this.x), dt, 0.6);
+        if (this.modeT >= this.reactT + 0.8) {
+          this.searchMode = 'go';
+          this.modeT = this.stuckT = 0;
+        }
+      }
+      return;
+    }
+    const gx = this.searchMode === 'wander' ? this.wanderX : this.investX;
+    const gy = this.searchMode === 'wander' ? this.wanderY : this.investY;
+    const dx = gx - this.x;
+    const dy = gy - this.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.45 || this.stuckT > 1.2) {
+      this.lookAround();
+      return;
+    }
+    let wx = dx / dist;
+    let wy = dy / dist;
+    const waist = this.z + this.height * 0.5;
+    if (dist >= DIRECT_DIST || !map.lineOfSight(this.x, this.y, gx, gy, waist, waist) ||
+        map.reachBlocked(this.x, this.y, gx, gy, waist)) {
+      const field = this.paths.get(map, gx, gy, this.ctx.time);
+      if (field.distAt(this.x, this.y) === Infinity) {
+        this.lookAround();
+        return;
+      }
+      const d = field.dirAt(this.x, this.y, this.tmp);
+      if (d[0] !== 0 || d[1] !== 0) {
+        wx = d[0];
+        wy = d[1];
+      }
+    }
+    const waiting = this.handleDoors(wx, wy, map);
+    const tv = waiting ? 0 : this.speed * (this.hurry ? 1 : SEARCH_SPEED);
+    this.vx = damp(this.vx, wx * tv, 6, dt);
+    this.vy = damp(this.vy, wy * tv, 6, dt);
+    const moved = this.moveAndSlide(this.vx * dt, this.vy * dt, map, true);
+    const actual = Math.hypot(moved[0], moved[1]) / dt;
+    this.stuckT = !waiting && this.modeT > 0.3 && actual < tv * 0.25 ? this.stuckT + dt : 0;
+    this.moveSpeed = damp(this.moveSpeed, actual, 14, dt);
+    this.advanceGait(dt);
+    if (this.moveSpeed > 0.15) this.turnToward(Math.atan2(this.vy, this.vx), dt);
+  }
+
+  private advanceGait(dt: number) {
+    const gait = (this.preview.carry ?? this.preview.motion).anims;
+    const rate = (gait.run ?? gait.walk).fps / this.speed;
+    this.animPhase += this.moveSpeed * dt * rate;
   }
 
   private updateGroan(dt: number) {
@@ -623,6 +890,21 @@ export class Zombie implements Actor {
 
   private updateChase(dt: number, map: GameMap) {
     const ctx = this.ctx;
+    if (!this.hunter && !this.rival) {
+      // Placed enemies only chase what they have seen. Otherwise keep searching.
+      if (this.awareness !== 'combat') {
+        this.enter('search');
+        return;
+      }
+      // Follow around a corner briefly, then search where the player was last seen.
+      if (ctx.time - this.lastSeenT > TRACK_GRACE) {
+        this.awareness = 'alert';
+        this.spot = 0.5;
+        this.investigate(this.lastSeenX, this.lastSeenY, false, 0, true);
+        this.enter('search');
+        return;
+      }
+    }
     const p = this.target;
     const dx = p.x - this.x;
     const dy = p.y - this.y;
@@ -743,9 +1025,7 @@ export class Zombie implements Actor {
     const moved = this.moveAndSlide(this.vx * dt, this.vy * dt, map, want);
     const actual = Math.hypot(moved[0], moved[1]) / dt;
     this.moveSpeed = damp(this.moveSpeed, actual, 14, dt);
-    const gait = (this.preview.carry ?? this.preview.motion).anims;
-    const rate = (gait.run ?? gait.walk).fps / this.speed;
-    this.animPhase += this.moveSpeed * dt * rate;
+    this.advanceGait(dt);
 
     if (this.moveSpeed > 0.15) this.turnToward(Math.atan2(this.vy, this.vx), dt);
     else if (dist < DIRECT_DIST) this.faceTarget(dt);
@@ -1120,12 +1400,16 @@ export class Zombie implements Actor {
 
   private get usingCombat() {
     return this.state === 'attack' || this.state === 'dead' || this.state === 'spawning' || this.state === 'idle' ||
-      (this.state === 'chase' && this.moveSpeed <= 0.15);
+      (this.walking && this.moveSpeed <= 0.15);
+  }
+
+  private get walking() {
+    return this.state === 'chase' || this.state === 'search';
   }
 
   private get bruiserAtlas() {
     if (this.state === 'attack') return this.ranged ? this.preview.rotary : this.preview.boot;
-    if (this.state === 'chase' || this.state === 'spawning' || this.state === 'idle') return this.preview.carry;
+    if (this.walking || this.state === 'spawning' || this.state === 'idle') return this.preview.carry;
   }
 
   private get leapAtlas() {
@@ -1134,7 +1418,7 @@ export class Zombie implements Actor {
 
   get hitHeight() {
     if (this.leapAtlas) return this.height;
-    if (this.usingCombat || this.state === 'chase') return this.height;
+    if (this.usingCombat || this.walking) return this.height;
     const at = this.preview.motion;
     return this.height * Math.min(1, at.frames[this.previewFrame(this.preview)].h / at.refHeight);
   }
@@ -1180,7 +1464,7 @@ export class Zombie implements Actor {
       return frames[Math.min(frames.length - 1, Math.floor(this.deathT * death.fps))];
     }
     if (this.usingCombat) return preview.combat.anims.idle.frames[dir][0];
-    if (this.state === 'chase') {
+    if (this.walking) {
       const gait = preview.motion.anims.run ?? preview.motion.anims.walk;
       const frames = gait.frames[dir];
       return frames[Math.floor(this.animPhase) % frames.length];

@@ -2,7 +2,7 @@ import type { WorldSprite } from '../render/sprites';
 import { ElectricOrbs } from './electricOrbs';
 import { PLAYER_RADIUS } from './player';
 import { NOISE, type Noise } from './noise';
-import { FlowField } from './pathing';
+import { FlowField, PointFields } from './pathing';
 import type { GameContext } from './types';
 import type { EnemyName } from './roster';
 import { Zombie, zombieHeight, zombieRadius, type EnemyPreview } from './zombie';
@@ -14,6 +14,7 @@ const MAX_NOISES = 32;
 /** Owns every zombie: spawning, updating, corpse culling and sprite collection. */
 export class ZombieManager {
   readonly field = new FlowField();
+  private readonly paths = new PointFields();
   readonly zombies: Zombie[] = [];
   readonly orbs: ElectricOrbs;
   private readonly reeled = new Set<Zombie>();
@@ -104,7 +105,7 @@ export class ZombieManager {
 
   /** Rise out of the ground, or stand idle facing `idleFacing` until roused. */
   spawn(x: number, y: number, name: EnemyName = 'possessed', idleFacing?: number) {
-    const z = new Zombie(this.ctx, this.field, x, y, this.orbs, this.variant(name));
+    const z = new Zombie(this.ctx, this.field, x, y, this.orbs, this.variant(name), this.paths);
     z.z = this.ctx.map.floorAt(x, y);
     if (idleFacing !== undefined) z.standIdle(idleFacing);
     this.zombies.push(z);
@@ -134,7 +135,7 @@ export class ZombieManager {
     }
     this.orbs.update(dt, list);
     this.field.update(map, player.x, player.y, dt);
-    this.noises.length = 0;
+    this.deliverNoises();
     // Resolve secondary pushes before anyone moves. They never trigger another transfer.
     for (const z of list) z.shareImpulse(list);
     let dead = 0;
@@ -143,6 +144,29 @@ export class ZombieManager {
       if (!list[i].alive) dead++;
     }
     if (dead > MAX_CORPSES) this.cullCorpses(dead - MAX_CORPSES);
+  }
+
+  /**
+   * A listener with line of sight hears a sound within its radius. Walls muffle it: player sounds
+   * travel the walking path at 60% range, other sounds go 45% as far.
+   */
+  private deliverNoises() {
+    const map = this.ctx.map;
+    const noises = this.noises;
+    for (let i = 0; i < noises.length; i++) {
+      const n = noises[i];
+      const source = map.floorAt(n.x, n.y) + 0.6;
+      for (const z of this.zombies) {
+        if (!z.listening) continue;
+        const distance = Math.hypot(z.x - n.x, z.y - n.y);
+        const reach = n.radius * z.hearing;
+        if (distance > reach) continue;
+        const heard = map.lineOfSight(n.x, n.y, z.x, z.y, source, z.z + 0.6) ||
+          (n.fromPlayer ? this.field.distAt(z.x, z.y) <= reach * 0.6 : distance <= reach * 0.45);
+        if (heard) z.hearNoise(n, distance);
+      }
+    }
+    noises.length = 0;
   }
 
   private cullCorpses(n: number) {

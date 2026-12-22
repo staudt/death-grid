@@ -7,6 +7,7 @@ import testbed from '../content/levels/testbed.json';
 import { GameMap, type LevelData } from '../world/map';
 import { FlowField } from './pathing';
 import type { GameContext } from './types';
+import { NOISE, type Noise } from './noise';
 import { Zombie, type EnemyPreview } from './zombie';
 import { ZombieManager } from './zombies';
 import type { Input } from '../input/input';
@@ -262,6 +263,24 @@ describe('player melee guard', () => {
     expect(game.sfx.play).toHaveBeenCalledWith(...(blocked ? ['impact_wall', { pitch: 1.25 }] as const : ['player_hurt'] as const));
   });
 });
+
+/** Two rooms separated by a solid wall at x = 8. */
+const walled = [
+  '#################',
+  '#.......#.......#',
+  '#.......#.......#',
+  '#.......#.......#',
+  '#################',
+];
+/** The same rooms joined by a gap at the bottom of the wall. */
+const joined = [
+  '#################',
+  '#.......#.......#',
+  '#.......#.......#',
+  '#.......#.......#',
+  '#...............#',
+  '#################',
+];
 
 describe('Zombie FSM', () => {
   const room = ['###########', '#.........#', '#.........#', '#.........#', '###########'];
@@ -961,10 +980,11 @@ describe('Zombie FSM', () => {
     expect(z.state).toBe('idle');
     expect([z.x, z.y]).toEqual([2.5, 2.5]);
     expect(z.facing).toBeCloseTo(Math.PI);
-    // Sneaking up from behind still rouses it at arm's length.
+    // A silent player just behind it goes unnoticed.
     raw.player.x = 3.8;
-    run(mgr, raw, 0.4);
-    expect(z.state).toBe('chase');
+    run(mgr, raw, 1);
+    expect(z.state).toBe('idle');
+    expect(z.awareness).toBe('calm');
 
     const seen = mgr.spawn(2.5, 3.5, 'possessed', 0);
     raw.player.x = 8.5;
@@ -973,18 +993,24 @@ describe('Zombie FSM', () => {
     expect(seen.state).not.toBe('idle');
   });
 
-  it('wakes an idle enemy on a hit or an explicit rouse', () => {
+  it('turns a hit idle enemy toward the shooter and alerts on an explicit rouse', () => {
     const { ctx, raw } = mockCtx(room, 8.5, 2.5);
     const mgr = manager(ctx);
     const shot = mgr.spawn(2.5, 1.5, 'possessed', Math.PI);
     expect(shot.hurt(5, { z: 0.5, force: 0, dirX: -1, dirY: 0 })).toBe(false);
-    expect(shot.state).toBe('chase');
-    const called = mgr.spawn(2.5, 3.5, 'bruiser', Math.PI);
-    called.wake(0.2);
-    run(mgr, raw, 0.1);
-    expect(called.state).toBe('idle');
-    run(mgr, raw, 0.15);
-    expect(called.state).toBe('chase');
+    expect(shot.state).toBe('search');
+    expect(Math.cos(shot.facing)).toBeGreaterThan(0.9);
+    run(mgr, raw, 0.3);
+    expect(shot.awareness).toBe('combat');
+
+    const { ctx: ctx2, raw: raw2 } = mockCtx(walled, 13.5, 2.5);
+    const mgr2 = manager(ctx2);
+    const called = mgr2.spawn(2.5, 2.5, 'bruiser', Math.PI);
+    called.wake();
+    expect(called.awareness).toBe('alert');
+    run(mgr2, raw2, 2);
+    expect(called.state).toBe('search');
+    expect(raw2.damagePlayer).not.toHaveBeenCalled();
   });
 
   it('no damage if the player steps out of reach before the claws land', () => {
@@ -1144,6 +1170,117 @@ describe('Zombie FSM', () => {
     expect(mgr.pendingNoises.map(n => n.radius)).toEqual([16, 5, 4]);
     mgr.update(1 / 60);
     expect(mgr.pendingNoises.length).toBe(0);
+  });
+});
+
+describe('enemy perception', () => {
+  const room = ['###########', '#.........#', '#.........#', '#.........#', '###########'];
+
+  /** A manager whose context forwards noises to it, as the game does. */
+  function listening(rows: string[], px: number, py: number) {
+    const { ctx, raw } = mockCtx(rows, px, py);
+    const mgr = manager(ctx);
+    Object.assign(raw, { noise: (n: Noise) => mgr.hear(n) });
+    return { ctx, raw, mgr };
+  }
+
+  it('turns to walking footsteps behind it, then attacks', () => {
+    const { raw, mgr } = listening(room, 4, 2.5);
+    const z = mgr.spawn(2.5, 2.5, 'possessed', Math.PI);
+    run(mgr, raw, 2);
+    expect(z.state).toBe('idle');
+    mgr.hear({ x: 4, y: 2.5, radius: NOISE.stepWalk, fromPlayer: true });
+    run(mgr, raw, 0.1);
+    expect(z.awareness).toBe('alert');
+    run(mgr, raw, 1.5);
+    expect(z.awareness).toBe('combat');
+    expect(['chase', 'attack']).toContain(z.state);
+  });
+
+  it('does not hear crouched footsteps behind it', () => {
+    const { raw, mgr } = listening(room, 4, 2.5);
+    const z = mgr.spawn(2.5, 2.5, 'possessed', Math.PI);
+    for (let i = 0; i < 6; i++) {
+      mgr.hear({ x: 4, y: 2.5, radius: NOISE.stepCrouch, fromPlayer: true });
+      run(mgr, raw, 0.3);
+    }
+    expect(z.state).toBe('idle');
+    expect(z.awareness).toBe('calm');
+  });
+
+  it('walks slowly toward a gunshot heard around a wall without attacking', () => {
+    const { raw, mgr } = listening(joined, 11.5, 2.5);
+    const z = mgr.spawn(2.5, 2.5, 'possessed', Math.PI);
+    mgr.hear({ x: 11.5, y: 2.5, radius: NOISE.revolver, fromPlayer: true });
+    run(mgr, raw, 1.5);
+    expect(z.awareness).toBe('alert');
+    expect(z.state).toBe('search');
+    const x0 = z.x;
+    const y0 = z.y;
+    run(mgr, raw, 1);
+    const moved = Math.hypot(z.x - x0, z.y - y0);
+    expect(moved).toBeGreaterThan(0.2);
+    expect(moved).toBeLessThan(1.3 * 0.6);
+    expect(z.state).toBe('search');
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+  });
+
+  it('ignores a shot that the wall muffles beyond its reach', () => {
+    const { raw, mgr } = listening(walled, 14.5, 2.5);
+    const z = mgr.spawn(2.5, 2.5, 'possessed', Math.PI);
+    // No path: an enemy sound is heard at 45% of its radius through the wall.
+    mgr.hear({ x: 14.5, y: 2.5, radius: 20 });
+    run(mgr, raw, 0.5);
+    expect(z.awareness).toBe('calm');
+    mgr.hear({ x: 9.5, y: 2.5, radius: 20 });
+    run(mgr, raw, 0.5);
+    expect(z.awareness).toBe('alert');
+  });
+
+  it('searches where the player vanished, then calms down', () => {
+    const { raw, mgr } = listening(walled, 5.5, 2.5);
+    const z = mgr.spawn(2.5, 2.5, 'possessed', 0);
+    let guard = 0;
+    while (z.awareness !== 'combat' && guard++ < 120) run(mgr, raw, 1 / 60);
+    expect(z.awareness).toBe('combat');
+    raw.player.x = 12.5;
+    const states = new Set<string>();
+    for (let t = 0; t < 40; t += 0.25) {
+      run(mgr, raw, 0.25);
+      states.add(z.state);
+      if (z.state === 'search') expect(z.lead).toEqual({ x: 5.5, y: 2.5 });
+    }
+    expect(states.has('search')).toBe(true);
+    expect(z.awareness).toBe('calm');
+    expect(z.state).toBe('idle');
+    expect(raw.damagePlayer).not.toHaveBeenCalled();
+  });
+
+  it('alerts listeners with a shout that carries the player position', () => {
+    const { raw, mgr } = listening(room, 7.5, 2.5);
+    const spotter = mgr.spawn(3.5, 2.5, 'possessed', 0);
+    const listener = mgr.spawn(2.5, 1.5, 'possessed', Math.PI);
+    let guard = 0;
+    while (spotter.awareness !== 'combat' && guard++ < 120) run(mgr, raw, 1 / 60);
+    run(mgr, raw, 2 / 60);
+    expect(listener.awareness).toBe('alert');
+    expect(listener.lead).toEqual({ x: 7.5, y: 2.5 });
+  });
+
+  it('notices a player that bumps into it', () => {
+    const { raw, mgr } = listening(room, 3.0, 2.5);
+    const z = mgr.spawn(2.5, 2.5, 'possessed', Math.PI);
+    run(mgr, raw, 0.5);
+    expect(z.awareness).toBe('combat');
+  });
+
+  it('keeps wave spawns hunting without sight', () => {
+    const { raw, mgr } = listening(joined, 12.5, 2.5);
+    const z = mgr.spawn(2.5, 2.5, 'possessed');
+    run(mgr, raw, 3);
+    expect(z.hunter).toBe(true);
+    expect(z.state).toBe('chase');
+    expect(z.y).toBeGreaterThan(2.7);
   });
 });
 

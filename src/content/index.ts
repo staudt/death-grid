@@ -1,7 +1,6 @@
 import { isEnemy, type EnemyName } from '../game/roster';
 import { validateLevel, type LevelDataV2, type LevelData } from '../world/levelFormat';
 import type { ContentPack } from './catalog';
-import { DEFAULT_WAVES } from '../game/waves';
 import { textures } from './procedural';
 import { PROP_INFO } from './props';
 import { sounds } from './sounds';
@@ -11,11 +10,6 @@ import { loadAtlas } from '../render/sprites';
 export async function loadEnemies(level: LevelDataV2, override: string | null, base: string) {
   if (isEnemy(override)) return { enemyPreview: await loadEnemy(override, base) };
   const names = new Set<EnemyName>();
-  if (level.mode !== 'explore') {
-    for (const wave of DEFAULT_WAVES) {
-      for (const name of Object.keys(wave.mix)) if (isEnemy(name)) names.add(name);
-    }
-  }
   for (const e of [...level.entities, ...Object.values(level.brushes).map(b => b.entity)]) {
     if (e?.type === 'zombie_spawn') names.add(isEnemy(e.enemy) ? e.enemy : 'possessed');
   }
@@ -69,13 +63,11 @@ export const pack: ContentPack = {
   defaultLevel: 'mercado',
   entities: ['player_start', 'zombie_spawn', 'encounter', 'exit', 'pickup', 'prop'],
   validateLevel(level) {
-    const errors = validateLevel(level, 'zombie_spawn');
+    const errors = validateLevel(level);
     const groups = new Set<string>();
     const spawns = new Set<string>();
     const check = (e: { type?: unknown; group?: unknown; enemy?: unknown }, x: number, y: number) => {
       if (e.type !== 'encounter' && e.type !== 'exit' && e.type !== 'zombie_spawn') return;
-      if (e.type !== 'zombie_spawn' && level.mode !== 'explore') errors.push(e.type + ' requires Explore mode');
-      if (level.mode !== 'explore') return;
       if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x >= (level.rows[Math.floor(y)]?.length ?? 0)) {
         errors.push(e.type + ' outside the map at ' + x + ', ' + y);
       }

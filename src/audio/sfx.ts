@@ -637,52 +637,6 @@ const SYNTH: Record<SfxName, Spec> = {
     },
   },
 
-  wave_start: {
-    variants: 1,
-    make: (sr) => {
-      // Ominous low horn: detuned saws, slow swell, vibrato, lowpass opening up.
-      const dur = 2.6;
-      const h1 = osc(sr, 'saw');
-      const h2 = osc(sr, 'saw');
-      const h3 = osc(sr, 'saw');
-      const sub = osc(sr, 'sine');
-      const lp = new Biquad();
-      return gen(sr, dur, (t) => {
-        const vib = 1 + 0.01 * Math.sin(TAU * 5 * t);
-        const src = h1(49 * vib) * 0.5 + h2(49.4 * vib) * 0.4 + h3(73.4 * vib) * 0.25;
-        const filt = lp.set('lp', sr, 300 + 400 * Math.min(1, t / 1.5), 1).process(src);
-        const s = filt * 0.8 + sub(24.5) * 0.6;
-        const env = ss(t / 0.9) * ss((dur - t) / 0.6);
-        return Math.tanh(s * 1.3) * env;
-      });
-    },
-  },
-
-  wave_clear: {
-    variants: 1,
-    make: (sr) => {
-      // Rising resolved C major chord; each note enters slightly after the last and rings out.
-      const notes: [number, number][] = [
-        [261.63, 0],
-        [329.63, 0.07],
-        [392, 0.14],
-        [523.25, 0.21],
-        [659.25, 0.3],
-      ];
-      const dur = 1.6;
-      return gen(sr, dur, (t) => {
-        let s = 0;
-        for (const [f, start] of notes) {
-          const tt = t - start;
-          if (tt < 0) continue;
-          const env = Math.min(1, tt / 0.01) * Math.exp(-tt / 0.7);
-          s += (Math.sin(TAU * f * tt) + 0.4 * Math.sin(TAU * 2 * f * tt) + 0.15 * Math.sin(TAU * 3 * f * tt)) * env;
-        }
-        return Math.tanh(s * 0.4) * (1 - ss((t - (dur - 0.3)) / 0.3));
-      });
-    },
-  },
-
   impact_flesh: {
     variants: 1,
     make: (sr, r) => {

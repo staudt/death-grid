@@ -22,7 +22,7 @@ export function setupFiles(
   function install(key: string, data: LevelData, saved: boolean) {
     if (!Array.isArray(data?.rows) || !data.rows.length || !data.rows.every((row) => typeof row === 'string' && row.length)
       || !Array.isArray(data.entities) || !Array.isArray(data.lights) || !data.name || !data.fog
-      || !Array.isArray(data.ambient) || !['waves', 'explore'].includes(data.mode)) {
+      || !Array.isArray(data.ambient)) {
       throw new Error('Choose a Dead Grid v1 or v2 level file.');
     }
     const level = structuredClone(toV2(data));
@@ -53,7 +53,6 @@ export function setupFiles(
     const key = name();
     if (disk.has(key) || drafts.has(key)) return report('Choose a new file name for the room.');
     const room = newRoom(input('title').value.trim() || key, input('width').valueAsNumber, input('height').valueAsNumber);
-    room.mode = input('gameMode').value === 'waves' ? 'waves' : 'explore';
     install(key, room, false);
   };
   input('import').onchange = run(async () => {

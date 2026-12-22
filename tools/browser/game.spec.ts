@@ -401,28 +401,10 @@ test('last magazine warns above the reticle until ammo is picked up', async ({ p
   await expect(prompt).not.toHaveText('NO AMMO');
 });
 
-test('survival loads the current wave roster without the retired atlas', async ({ page }) => {
-  const requests: string[] = [];
-  page.on('request', request => requests.push(new URL(request.url()).pathname));
+test('start a run, walk, pause and restart', async ({ page }) => {
   await page.goto('/?level=alley');
   await page.getByRole('button', { name: 'Click to start' }).click();
-  await page.waitForFunction(() => window.game.state === 'playing');
-  const kinds = await page.evaluate(() => {
-    const g = window.game;
-    g.waves!.update(5);
-    g.waves!.update(0.5);
-    g.zombies.spawn(3.5, 3.5, 'sprinter');
-    g.zombies.spawn(4.5, 3.5, 'bruiser');
-    return g.zombies.zombies.map(z => z.kind);
-  });
-  expect(kinds).toEqual(['possessed', 'sprinter', 'bruiser']);
-  expect(requests.some(path => path.includes('/sprites/zombie.'))).toBe(false);
-});
-
-test('start a survival run, walk, pause and restart', async ({ page }) => {
-  await page.goto('/?level=alley');
-  await page.getByRole('button', { name: 'Click to start' }).click();
-  await expect(page.locator('.dg-hud')).toContainText(/Wave 1/i);
+  await expect(page.locator('.dg-hud')).toContainText('Rainy Alley');
   await collectGun(page);
   const start = await page.evaluate(() => window.game.player.y);
   await page.keyboard.down('w');
@@ -450,7 +432,6 @@ test('explore the testbed and walk through a sliding door', async ({ page }) => 
   await page.keyboard.down('w');
   await page.waitForFunction(() => window.game.player.x < 6.7);
   await page.keyboard.up('w');
-  expect(await page.evaluate(() => !!window.game.waves)).toBe(false);
 });
 
 test('a switch opens its door until restart', async ({ page }) => {

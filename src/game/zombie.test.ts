@@ -1307,7 +1307,7 @@ describe('enemy perception', () => {
     expect(away.awareness).toBe('calm');
   });
 
-  it('keeps wave spawns hunting without sight', () => {
+  it('keeps hunter spawns hunting without sight', () => {
     const { raw, mgr } = listening(joined, 12.5, 2.5);
     const z = mgr.spawn(2.5, 2.5, 'possessed');
     run(mgr, raw, 3);

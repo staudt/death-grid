@@ -23,8 +23,6 @@ export const sounds = [
   'pickup_armor',
   'door_open',
   'footstep',
-  'wave_start',
-  'wave_clear',
   'impact_flesh',
   'impact_wall',
   'glass_break',

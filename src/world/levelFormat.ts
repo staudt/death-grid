@@ -108,7 +108,8 @@ export interface EdgeDef {
 
 interface LevelCommon {
   name: string;
-  mode: 'waves' | 'explore';
+  /** Every level plays as Explore. Kept so older files, including legacy 'waves' maps, still load. */
+  mode?: 'explore' | 'waves';
   objective?: string;
   rows: string[];
   defaultFloor: string;
@@ -121,7 +122,6 @@ interface LevelCommon {
   weather?: 'rain' | null;
   lights: LightDef[];
   entities: EntityDef[];
-  waves?: unknown;
 }
 
 export interface LevelDataV2 extends LevelCommon {
@@ -209,7 +209,7 @@ export function encodeHeight(z: number | undefined, zBase = 0): string {
 }
 
 /** Problems that make a level unplayable. Empty array = valid. */
-export function validateLevel(level: LevelDataV2, spawnType: string): string[] {
+export function validateLevel(level: LevelDataV2): string[] {
   const errors: string[] = [];
   const h = level.rows.length;
   const w = Math.max(0, ...level.rows.map((r) => r.length));
@@ -239,7 +239,6 @@ export function validateLevel(level: LevelDataV2, spawnType: string): string[] {
     level.entities.some((e) => e.type === type) ||
     level.rows.some((row) => [...row].some((ch) => level.brushes[ch]?.entity?.type === type));
   if (!hasEntity('player_start')) errors.push('No player_start');
-  if (level.mode === 'waves' && !hasEntity(spawnType)) errors.push(`Waves require at least one ${spawnType}`);
 
   // Border cells must not be walkable from the ground: raised to at least 1, or closed.
   for (let y = 0; y < h; y++)

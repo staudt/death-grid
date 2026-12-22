@@ -1,6 +1,6 @@
 # Dead Grid
 
-A Wolf3D-style 2.5D zombie survival shooter with a modern feel. It is a custom software DDA raycaster in TypeScript. There is no 3D engine.
+A Wolf3D-style 2.5D shooter with a modern feel, built as a linear run of levels. It is a custom software DDA raycaster in TypeScript. There is no 3D engine.
 
 ## Run
 
@@ -13,7 +13,7 @@ npm run build      # BASE_PATH=/<repo>/ npm run build for GitHub Pages
 
 Vite 8 needs Node 20.19+ or 22.12+.
 
-[Moonrise Market](http://localhost:5173/) is the default level. Climb the blue-lit stairs, turn left into the apartment and take the right-hand passage into the market. Collect the revolver near the start, the shotgun on the stairs and the SMG in the passage. Turn right at the coolers, then left into the plaza. Clear all five fights and enter the green garage on the far side. Use `/?level=mercado` for a direct link or `/?level=alley` for the original survival map.
+[Moonrise Market](http://localhost:5173/) is the default level. Climb the blue-lit stairs, turn left into the apartment and take the right-hand passage into the market. Collect the revolver near the start, the shotgun on the stairs and the SMG in the passage. Turn right at the coolers, then left into the plaza. Clear all five fights and enter the green garage on the far side. Use `/?level=mercado` for a direct link. `/?level=alley` is the original v1-format sandbox.
 
 Play [Freight Loop](http://localhost:5173/?level=freight) for five encounters with 25 Possessed, two Sprinters, two Electricians and a Bruiser. Follow the amber lights through the loading yard and tiled passage. Climb the stairs between the burning barrels, turn left and clear the roof. Walk into the green bay to finish.
 
@@ -21,7 +21,7 @@ Play [Freight Loop](http://localhost:5173/?level=freight) for five encounters wi
 
 Run `npm run dev` and open [the editor](http://localhost:5173/tools/editor.html?level=testbed). Select a map, click cells or use arrow keys to inspect them, drag to pan and scroll to zoom. **Fit** recenters the grid. **Elevations** shows floor heights and **Entities** toggles markers. Thin walls sit on shared borders and can be inspected from either side.
 
-**File** creates rooms (5-96 cells per side), opens a file by name, saves a copy or imports JSON. For a first map, choose Explore. Waves mode also needs an enemy spawn that can reach the player. **Checks** lists border, start and navigation problems. The route check uses the game's grid flow field.
+**File** creates rooms (5-96 cells per side), opens a file by name, saves a copy or imports JSON. **Checks** lists border, start and navigation problems. The route check uses the game's grid flow field.
 
 Use **File → Resize level** to change a draft to 5–96 cells per side. The anchors keep a side or the center fixed. For example, anchor **Right** to add columns on the left. New space gets a solid perimeter. Existing walls stay in place, so paint floor over the old border wherever you want a passage. The preview shows what a crop removes, including cells replaced by the new border. Move the player start first if it would be lost. Resize is one undo step. Run **Checks** before saving to catch disconnected spawns.
 
@@ -43,9 +43,9 @@ Use the inspector to change a floor or ceiling in quarter-unit steps. With the g
 
 To create a switch, paint a sliding door and a solid edge wall. Inspect a cell beside the wall and choose the door under the corresponding edge. The selector lists doors by x, y and north or west side. Choose **No switch** to remove the link. In v2 JSON, add `"opens": "14,10n"` to a wall placement to control the north edge door at (14, 10). Use an unkeyed, unlocked edge door. The link locks it until activation and keeps it open until restart.
 
-In an Explore room, choose **Objects → Enemy spawn** and place a marker or click an existing one. In the Inspector, choose **Enemy type** to preview a Possessed (default), Sprinter, Electrician or Bruiser. Set **Facing** and **Enemy spawn group** independently for each marker. Waves mode chooses monsters from the wave roster.
+Choose **Objects → Enemy spawn** and place a marker or click an existing one. In the Inspector, choose **Enemy type** to preview a Possessed (default), Sprinter, Electrician or Bruiser. Set **Facing** and **Enemy spawn group** independently for each marker.
 
-Explore enemies start idle and fight only what they see. Each one watches a cone in front of it. A player standing still behind it goes unnoticed. Sounds alert it: footsteps nearby (sprinting carries farther, crouching is nearly silent), gunfire from across the map, bullets hitting walls, breaking glass, doors, kicks, and other enemies shouting, getting hurt or dying. Walls muffle sound. An alert enemy turns toward the sound, walks there slowly, looks around and attacks once it sees the player. A hit or a bump also gives the player away. An enemy that loses sight follows for a moment, searches where the player was last seen, then calms down. A machete hit on an enemy that hasn't spotted the player deals 2.5 times damage, and any kick knocks it down (a Bruiser only staggers). A calm enemy that sees a fresh body comes to look. Survival waves still hunt the player directly.
+Enemies start idle and fight only what they see. Each one watches a cone in front of it. A player standing still behind it goes unnoticed. Sounds alert it: footsteps nearby (sprinting carries farther, crouching is nearly silent), gunfire from across the map, bullets hitting walls, breaking glass, doors, kicks, and other enemies shouting, getting hurt or dying. Walls muffle sound. An alert enemy turns toward the sound, walks there slowly, looks around and attacks once it sees the player. A hit or a bump also gives the player away. An enemy that loses sight follows for a moment, searches where the player was last seen, then calms down. A machete hit on an enemy that hasn't spotted the player deals 2.5 times damage, and any kick knocks it down (a Bruiser only staggers). A calm enemy that sees a fresh body comes to look.
 
 To alert a group from a specific location, place an **Encounter trigger** and give it the same group as the enemy markers. Crossing it sends the group to look at the trigger. When any member becomes alert, the rest of its group follows its lead. Blank group fields share the default group.
 
@@ -65,7 +65,7 @@ Run `npm run test:browser -- editor authoring` for the editor checks. Playwright
 
 Use `npm test` for the fast Vitest suite, or target a file with `npm test -- src/game/player.test.ts`. The deployment workflow runs the fast suite and the build.
 
-For changes to input, menus, level loading or gameplay integration, run `npx playwright install chromium` once, then `npm run test:browser`. Playwright starts its own Vite server on 127.0.0.1 port 5188. It checks survival startup, movement, pause, restart and walking through a testbed door. This suite runs on demand.
+For changes to input, menus, level loading or gameplay integration, run `npx playwright install chromium` once, then `npm run test:browser`. Playwright starts its own Vite server on 127.0.0.1 port 5188. It checks startup, movement, pause, restart and walking through a testbed door. This suite runs on demand.
 
 ## Rendering checks
 
@@ -73,7 +73,7 @@ Run `npm test` to verify fixed views of alley and testbed. If a pixel hash chang
 
 Open `/?level=rooftops` for Rooftop Escape. Follow the alley, clear the courtyard, climb the stairs, press F at the striped switch and walk through the door. Restart resets the encounter and door.
 
-Open `/?level=testbed` to explore without waves. The sliding door sits beside the breakable window. Use F to operate it. In the southeast corner, face the yellow striped panel and press F to open the adjacent door.
+Open `/?level=testbed` for the engine test room. The sliding door sits beside the breakable window. Use F to operate it. In the southeast corner, face the yellow striped panel and press F to open the adjacent door.
 
 ## Controls
 
@@ -136,7 +136,7 @@ Planned work, such as cell heights, thin walls and the level editor, is in **[do
 | Path | Contents |
 |---|---|
 | `src/render/` | Raycaster, sprites, post-FX (WebGL2), rain |
-| `src/game/` | Game hub, player, weapons, zombies (flow-field AI), waves, pickups, effects |
+| `src/game/` | Game hub, player, weapons, enemies (flow-field AI), encounters and exits, pickups, effects |
 | `src/world/` | Map runtime, level formats and validation |
 | `src/content/` | Pack registration, level JSON, texture generators, prop and weapon art, sound names |
 | `src/ui/` | HUD and menus (DOM) |

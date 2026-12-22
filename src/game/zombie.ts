@@ -231,7 +231,10 @@ export class Zombie implements Actor {
   private hurtSfxT = 0;
   /** Seconds until a roused idle enemy starts moving; negative while undisturbed. */
   private wakeIn = -1;
-  /** Wave spawns always know where the player is. Placed enemies must see or hear them. */
+  /**
+   * Hunters (spawned without an idle facing) rise from the ground and always know where the player is,
+   * for scripted ambushes. Placed level enemies call standIdle() and must see or hear the player.
+   */
   hunter = true;
   awareness: Awareness = 'combat';
   /** Detection meter: alert at 0.5, combat at 1. */

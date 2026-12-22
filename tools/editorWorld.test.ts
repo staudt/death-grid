@@ -21,9 +21,7 @@ it('moves embedded starts without changing the original floor or duplicating a s
 
 it('checks routes from spawns and detects a missing start or open boundary', () => {
   const level = newRoom('Room', 9, 7);
-  level.mode = 'waves';
   const check = () => problems(new GameMap(level, bank)).errors;
-  expect(check()).toContain('Waves require at least one zombie_spawn');
   place(level, 'zombie_spawn', 7.5, 5.5);
   expect(check()).toEqual([]);
   level.rows[3] = '#########';

@@ -50,23 +50,10 @@ function room(): LevelDataV2 {
   };
 }
 
-it('requires a spawn only in waves mode, from a placed brush or explicit entity', () => {
-  const level = room();
-  expect(validateLevel(level, 'spawn')).toEqual([]);
-  level.mode = 'waves';
-  level.brushes.Z = { entity: { type: 'spawn' } };
-  expect(validateLevel(level, 'spawn')).toEqual(['Waves require at least one spawn']);
-  level.rows[2] = '#.Z.#';
-  expect(validateLevel(level, 'spawn')).toEqual([]);
-  level.rows[2] = '#...#';
-  level.entities.push({ type: 'spawn', x: 2.5, y: 2.5 });
-  expect(validateLevel(level, 'spawn')).toEqual([]);
-});
-
 it('reports malformed border heights without throwing during startup validation', () => {
   const level = room();
   level.floorZ = ['!....'];
-  expect(validateLevel(level, 'spawn')).toEqual(['floorZ row 0: bad height char "!"']);
+  expect(validateLevel(level)).toEqual(['floorZ row 0: bad height char "!"']);
 });
 
 it('validates edges linked by opens', () => {
@@ -80,16 +67,16 @@ it('validates edges linked by opens', () => {
     { x: 1, y: 2, side: 'n', brush: 'wall', opens: '2,2n' },
     { x: 2, y: 2, side: 'n', brush: 's' },
   ];
-  expect(validateLevel(level, 'spawn')).toEqual([]);
+  expect(validateLevel(level)).toEqual([]);
 
   level.edges[0].opens = '3,3w';
-  expect(validateLevel(level, 'spawn')).toEqual([
+  expect(validateLevel(level)).toEqual([
     'Switch 1,2n needs an unkeyed, unlocked edge door at 3,3w',
   ]);
 
   level.edges[0].opens = '2,2n';
   level.edgeBrushes.wall.solid = false;
-  expect(validateLevel(level, 'spawn')).toEqual(['Switch 1,2n requires a solid wall']);
+  expect(validateLevel(level)).toEqual(['Switch 1,2n requires a solid wall']);
 });
 
 function roomMap(mut?: (l: LevelDataV2) => void) {

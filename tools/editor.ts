@@ -33,7 +33,6 @@ const edgeBase = el<HTMLSelectElement>('edgeBase');
 const edgeHeight = el<HTMLInputElement>('edgeHeight');
 const shape = el<HTMLSelectElement>('shape');
 const objectType = el<HTMLSelectElement>('objectType');
-const exploreMarkers = document.querySelectorAll<HTMLElement>('[data-explore-marker]');
 const live = await createPreview(el<HTMLCanvasElement>('scene'), bank, draw);
 const palette = createPalette(el('palette'), () => draft.current, edit, (key, edge) => {
   showCatalog(false);
@@ -93,11 +92,6 @@ function refresh(loading = false) {
     live.cam.y = Math.max(0.5, Math.min(map.h - 0.5, live.cam.y + dy));
     preview = [];
   }
-  exploreObjects.hidden = exploreObjects.disabled = map.data.mode !== 'explore';
-  for (const marker of exploreMarkers) marker.hidden = exploreObjects.hidden;
-  if (exploreObjects.disabled && objectType.selectedOptions[0]?.parentElement === exploreObjects) {
-    objectType.value = 'player_start';
-  }
   el<HTMLButtonElement>('undo').disabled = !draft.canUndo;
   el<HTMLButtonElement>('redo').disabled = !draft.canRedo;
   el('play').textContent = draft.changed ? 'Play original' : 'Play level';
@@ -109,7 +103,6 @@ function refresh(loading = false) {
   el('issues').replaceChildren();
   heading(el('issues'), errors.length ? 'Errors' : warnings.length ? 'Ready to playtest' : 'All checks passed');
   line(el('issues'), 'Level', draft.current.name);
-  line(el('issues'), 'Mode', draft.current.mode);
   line(el('issues'), 'Objects', String(map.entities.length));
   line(el('issues'), 'Lights', String(map.data.lights.length));
   for (const error of errors) heading(el('issues'), error, 'p');
@@ -447,7 +440,7 @@ function objectControls(host: HTMLElement, inside: (p: { x: number; y: number })
       detachEntities(level);
       level.entities[index].angle = n * Math.PI / 180;
     });
-    if (e.type === 'zombie_spawn' && map.data.mode === 'explore') {
+    if (e.type === 'zombie_spawn') {
       const name = isEnemy(e.enemy) ? e.enemy : 'possessed';
       const row = document.createElement('div');
       row.className = 'row enemy-type';
@@ -469,7 +462,7 @@ function objectControls(host: HTMLElement, inside: (p: { x: number; y: number })
       host.append(row);
       facingControls(index, e.angle);
     }
-    if (map.data.mode === 'explore' && ['encounter', 'zombie_spawn', 'exit'].includes(e.type)) {
+    if (['encounter', 'zombie_spawn', 'exit'].includes(e.type)) {
       const key = e.type === 'exit' ? 'hint' : 'group';
       const row = document.createElement('label');
       row.className = 'row';

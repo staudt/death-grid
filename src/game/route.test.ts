@@ -172,6 +172,4 @@ it('checks brush and explicit route markers before play', () => {
   expect(pack.validateLevel(data)).toEqual([]);
   data.entities = data.entities.filter(e => e.type !== 'zombie_spawn');
   expect(pack.validateLevel(data)).toContain('Encounter needs an enemy spawn in group yard');
-  data.mode = 'waves';
-  expect(pack.validateLevel(data)).toContain('exit requires Explore mode');
 });

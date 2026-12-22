@@ -94,7 +94,7 @@ export interface HudEvents {
   hitMarker(kill: boolean, headshot: boolean): void;
   /** World angle (radians) the damage came from, for the directional indicator. */
   damageFrom(angle: number): void;
-  /** Centered announcement (e.g. "WAVE 3"). */
+  /** Centered announcement (e.g. "YOU DIED"). */
   announce(text: string, sub?: string, secs?: number): void;
   /** Small pickup feed line (e.g. "+12 SHELLS"). */
   feed(text: string): void;
@@ -130,7 +130,7 @@ export interface GameContext {
   kick(pitch: number, yaw: number): void;
   /** Applies damage and returns true if the player blocks the hit. */
   damagePlayer(dmg: number, fromX: number, fromY: number, source?: 'melee' | 'shock'): boolean | void;
-  /** Called by zombies on death (scoring / wave director). */
+  /** Called by zombies on death (kills and scoring). */
   onKill(actor: Actor, headshot: boolean): void;
   /** Make a sound enemies can hear. Omitted by tools and tests that don't need hearing. */
   noise?(n: Noise): void;

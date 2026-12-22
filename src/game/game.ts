@@ -17,7 +17,6 @@ import { Player, PLAYER_RADIUS } from './player';
 import type { Settings } from './settings';
 import type { Actor, GameContext, SfxApi, TransientLight } from './types';
 import { Route } from './route';
-import { WaveDirector } from './waves';
 import { Weapons } from './weapons';
 import { ZombieManager } from './zombies';
 import type { EnemyName } from './roster';
@@ -34,7 +33,6 @@ export interface Assets {
 export type GameState = 'title' | 'playing' | 'paused' | 'dead' | 'victory';
 
 export interface RunStats {
-  wave: number;
   kills: number;
   score: number;
   time: number;
@@ -67,12 +65,11 @@ export class Game {
   weapons!: Weapons;
   effects!: Effects;
   pickups!: Pickups;
-  waves?: WaveDirector;
   private route?: Route;
   rain: Rain | null = null;
   props: Prop[] = [];
   time = 0;
-  stats: RunStats = { wave: 0, kills: 0, score: 0, time: 0 };
+  stats: RunStats = { kills: 0, score: 0, time: 0 };
 
   private readonly sprites: WorldSprite[] = [];
   private readonly dynLights: DynamicLight[] = [];
@@ -84,7 +81,6 @@ export class Game {
   private trauma = 0;
   private lastStepPhase = 0;
   private wasGrounded = true;
-  private spawnPoints: { x: number; y: number }[] = [];
   private streak = 0;
 
   constructor(
@@ -126,7 +122,7 @@ export class Game {
     this.player = new Player();
     this.time = 0;
     this.kickHeld = 0;
-    this.stats = { wave: level.mode === 'waves' ? 1 : 0, kills: 0, score: 0, time: 0 };
+    this.stats = { kills: 0, score: 0, time: 0 };
     this.transient = [];
     this.trauma = this.recoilPitch = this.recoilYaw = 0;
     this.streak = 0;
@@ -147,15 +143,13 @@ export class Game {
     this.effects = new Effects(this.map, rng);
     this.pickups = new Pickups();
     this.props = [];
-    this.spawnPoints = [];
     for (const e of this.map.entities) {
       if (e.type === 'player_start') {
         this.player.x = this.player.prevX = e.x;
         this.player.z = this.player.groundZ = this.map.floorAt(e.x, e.y);
         this.player.y = this.player.prevY = e.y;
         this.player.angle = e.angle ?? 0;
-      } else if (e.type === 'zombie_spawn') this.spawnPoints.push({ x: e.x, y: e.y });
-      else if (e.type === 'prop' && propAtlas && this.assets.props[e.name as string]) {
+      } else if (e.type === 'prop' && propAtlas && this.assets.props[e.name as string]) {
         this.props.push({ name: e.name as string, x: e.x, y: e.y });
         const info = this.assets.props[e.name as string];
         if (info.solid) this.player.obstacles.push({ x: e.x, y: e.y, r: info.radius });
@@ -187,21 +181,9 @@ export class Game {
       noise: (n) => this.zombies.hear(n),
     };
     this.zombies = new ZombieManager(this.ctx, this.assets.enemyPreview, this.assets.roster);
-    this.route = level.mode === 'explore' && this.map.entities.some(e => e.type === 'encounter' || e.type === 'exit' || e.type === 'zombie_spawn')
+    this.route = this.map.entities.some(e => e.type === 'encounter' || e.type === 'exit' || e.type === 'zombie_spawn')
       ? new Route(this.map, this.zombies) : undefined;
     this.weapons = new Weapons(this.ctx);
-    this.waves = level.mode === 'explore' ? undefined : new WaveDirector(this.ctx, this.zombies, this.spawnPoints, undefined, {
-      onIntermission: (w) => {
-        this.stats.wave = w;
-        this.dropSupplies(w);
-      },
-      onVictory: () => {
-        setTimeout(() => {
-          this.state = 'victory';
-          this.cb.onVictory(this.stats);
-        }, 3000);
-      },
-    });
     this.rain = level.weather === 'rain' ? new Rain() : null;
     this.hud.setMap(this.map);
   }
@@ -253,7 +235,6 @@ export class Game {
     this.weapons.update(dt, this.input, this.zombies.kickTime);
     this.zombies.update(dt);
     this.effects.update(dt);
-    this.waves?.update(dt);
     if (this.route && this.state === 'playing') {
       const event = this.route.update(p.x, p.y);
       if (event === 'blocked') this.hud.feed('EXIT LOCKED - CLEAR THE AREA');
@@ -345,7 +326,7 @@ export class Game {
     this.streak = 0;
     if (p.health <= 0) {
       this.sfx.play('player_death');
-      this.hud.announce('YOU DIED', this.waves ? `Wave ${this.waves.wave}` : this.level.name, 3);
+      this.hud.announce('YOU DIED', this.level.name, 3);
       this.state = 'dead';
       setTimeout(() => this.cb.onDeath(this.stats), 1800);
     }
@@ -409,24 +390,6 @@ export class Game {
     }
   }
 
-  /** Between waves: supplies drop around the safe room. Wave 2 brings the SMG. */
-  private dropSupplies(wave: number) {
-    const p = this.player;
-    const kinds: PickupKind[] = ['ammo_shells', 'ammo_shells', 'medkit'];
-    if (wave === 2) kinds.push(this.weapons.has('smg') ? 'ammo_9mm' : 'weapon_smg');
-    if (wave >= 3) kinds.push('armor_vest', 'ammo_9mm');
-    const rng = this.ctx.rng;
-    for (const k of kinds) {
-      for (let tries = 0; tries < 40; tries++) {
-        const x = Math.floor(p.x + rng.range(-5, 5)) + 0.5;
-        const y = Math.floor(p.y + rng.range(-5, 5)) + 0.5;
-        if (this.map.isSolid(Math.floor(x), Math.floor(y))) continue;
-        if (Math.hypot(x - p.x, y - p.y) < 1.5) continue;
-        this.pickups.spawn(x, y, k);
-        break;
-      }
-    }
-  }
 
   /* ------------------------------------------------------------------ rendering */
 
@@ -535,7 +498,7 @@ export class Game {
       ammoReserve: w.ammoReserve,
       ammoType: w.ammoType,
       weapons: w.weapons,
-      objective: this.waves?.objective(this.level.objective ?? 'Survive') ?? {
+      objective: {
         title: this.level.name,
         detail: this.route?.objective() ?? this.level.objective ?? 'Explore',
       },

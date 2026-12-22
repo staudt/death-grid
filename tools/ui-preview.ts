@@ -51,7 +51,7 @@ const state: HudState = {
     { slot: 5, name: 'Grenade', owned: true, active: false, count: 3 },
     { slot: 6, name: 'Machete', owned: true, active: false },
   ],
-  objective: { title: 'Hold the Safe Room', detail: 'Waves: 3 / 5' },
+  objective: { title: 'Moonrise Market', detail: 'Clear the plaza' },
   keys: ['red', 'yellow'],
   score: 1250,
   kills: 12,
@@ -91,7 +91,7 @@ const actions: Record<string, () => void> = {
   'dmg right': () => { hud.damageFrom(state.player.angle + Math.PI / 2); state.health = Math.max(1, state.health - 8); },
   'dmg behind': () => { hud.damageFrom(state.player.angle + Math.PI); state.health = Math.max(1, state.health - 8); },
   'dmg left': () => { hud.damageFrom(state.player.angle - Math.PI / 2); state.health = Math.max(1, state.health - 8); },
-  announce: () => hud.announce('WAVE 3', 'Hold the safe room', 3),
+  announce: () => hud.announce('YOU DIED', 'Moonrise Market', 3),
   feed: () => hud.feed(['+12 SHELLS', '+25 HEALTH', '+ARMOR', 'RED KEY'][Math.floor(Math.random() * 4)]),
   'hp 100': () => (state.health = 100),
   'hp 70': () => (state.health = 70),
@@ -122,7 +122,7 @@ if (!location.search.includes('clean')) {
   document.body.appendChild(dev);
 }
 
-const STATS = { wave: 4, kills: 87, score: 12450, time: 523 };
+const STATS = { kills: 87, score: 12450, time: 523 };
 function applyView(view: string) {
   const name = view.replace('#', '');
   if ((screens as string[]).includes(name)) menus.show(name as MenuScreen, STATS);

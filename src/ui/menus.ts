@@ -4,7 +4,6 @@ import { saveSettings, type Settings } from '../game/settings';
 export type MenuScreen = 'title' | 'pause' | 'settings' | 'gameover' | 'victory';
 
 export interface MenuStats {
-  wave: number;
   kills: number;
   score: number;
   time: number;
@@ -249,7 +248,6 @@ export class Menus {
     const card = el('div', 'dg-card dg-stats', s);
     const els: Record<string, HTMLElement> = {};
     for (const [k, label] of [
-      ['wave', kind === 'gameover' ? 'Waves survived' : 'Waves cleared'],
       ['kills', 'Kills'],
       ['score', 'Score'],
       ['time', 'Time'],
@@ -266,9 +264,7 @@ export class Menus {
   private fillStats(kind: MenuScreen, stats?: MenuStats) {
     const e = this.statEls.get(kind);
     if (!e) return;
-    const st = stats ?? { wave: 0, kills: 0, score: 0, time: 0 };
-    e.wave.parentElement!.style.display = st.wave ? '' : 'none';
-    e.wave.textContent = String(st.wave);
+    const st = stats ?? { kills: 0, score: 0, time: 0 };
     e.kills.textContent = String(st.kills);
     e.score.textContent = Math.floor(st.score).toLocaleString('en-US');
     e.time.textContent = formatTime(st.time);

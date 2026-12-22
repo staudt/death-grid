@@ -62,8 +62,8 @@
       <span><i>&#9650;</i> Start</span><span><i>&#9679;</i> Spawn</span><span><i>&#9632;</i> Prop</span>
       <span><i>&#9679;</i> Pickup</span><span><i>&#10022;</i> Light</span>
       <span><i>&#9473;</i> Edge</span><span><i>&#9473;</i> Door</span>
-      <span class="encounter-marker" data-explore-marker hidden><i>&#9670;</i> Encounter</span>
-      <span class="exit-marker" data-explore-marker hidden><i>&#9873;</i> Exit</span>
+      <span class="encounter-marker"><i>&#9670;</i> Encounter</span>
+      <span class="exit-marker"><i>&#9873;</i> Exit</span>
     </div>
     <div id="workspace">
     <canvas id="grid" tabindex="0" aria-label="Level grid. Select a cell using arrow keys."></canvas>
@@ -97,7 +97,6 @@
       <div class="actions">
         <label>Width<input id="width" type="number" min="5" max="96" value="16" required></label>
         <label>Height<input id="height" type="number" min="5" max="96" value="12" required></label>
-        <label>Mode<select id="gameMode"><option>explore</option><option>waves</option></select></label>
       </div>
       <button type="submit" id="create">Create room</button>
       <h2>Import a copy</h2>

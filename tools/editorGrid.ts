@@ -107,11 +107,22 @@ export function drawGrid(canvas: HTMLCanvasElement, map: GameMap, view: GridView
         ctx.lineTo(-r * 0.65, r);
         ctx.lineTo(-r, r);
         ctx.closePath();
+      } else if (e.type === 'secret') {
+        ctx.fillStyle = '#f5e663';
+        for (let k = 0; k < 10; k++) {
+          const a = -Math.PI / 2 + (k * Math.PI) / 5;
+          const d = k % 2 ? r * 0.45 : r;
+          ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+        }
+        ctx.closePath();
       } else {
         ctx.fillStyle = e.type === 'pickup' ? '#ffcb73' : '#ff7d85';
         ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
       }
+      // Ambushers are hidden until sprung: draw them hollow.
+      if (e.type === 'zombie_spawn' && e.ambush === true) ctx.globalAlpha = 0.35;
       ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.stroke();
       if (e.type === 'zombie_spawn') {
         // Where the idle enemy looks; dashed while it defaults to its encounter.

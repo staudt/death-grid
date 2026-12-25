@@ -14,7 +14,8 @@ export interface Sentry {
 
 /** What an explore route needs from the zombie system. */
 export interface RouteEnemies {
-  spawn(x: number, y: number, kind: EnemyName, idleFacing: number): Sentry;
+  /** Without a facing, the enemy rises from the ground already hunting the player. */
+  spawn(x: number, y: number, kind: EnemyName, idleFacing?: number): Sentry;
   readonly aliveCount: number;
 }
 
@@ -38,6 +39,7 @@ export function sentryFacing(e: EntityDef, entities: readonly EntityDef[]) {
  * Explore routes place every enemy at load, standing idle. Entering an encounter cell alerts
  * the group toward that trigger. Any member becoming alert or spotting the player alerts the
  * rest toward its lead. Members fight only what they see. Rebuilt on restart.
+ * Spawns marked `ambush` stay hidden until their group is roused, then rise and hunt the player.
  */
 export class Route {
   /** Trigger cell → group → trigger position. */
@@ -45,6 +47,7 @@ export class Route {
   private readonly exits = new Set<number>();
   private readonly pending = new Set<string>();
   private readonly groups = new Map<string, Sentry[]>();
+  private readonly ambushes = new Map<string, { x: number; y: number; kind: EnemyName }[]>();
   private exitHint?: string;
   private lastCell = -1;
 
@@ -65,8 +68,13 @@ export class Route {
       if (e.type === 'zombie_spawn') {
         this.pending.add(group);
         const kind = isEnemy(e.enemy) ? e.enemy : 'possessed';
-        const sentry = enemies.spawn(e.x, e.y, kind, sentryFacing(e, map.entities));
         if (!this.groups.has(group)) this.groups.set(group, []);
+        if (e.ambush === true) {
+          if (!this.ambushes.has(group)) this.ambushes.set(group, []);
+          this.ambushes.get(group)!.push({ x: e.x, y: e.y, kind });
+          continue;
+        }
+        const sentry = enemies.spawn(e.x, e.y, kind, sentryFacing(e, map.entities));
         this.groups.get(group)!.push(sentry);
       }
     }
@@ -74,7 +82,9 @@ export class Route {
 
   private rouse(group: string, x: number, y: number) {
     if (!this.pending.delete(group)) return;
-    for (const s of this.groups.get(group) ?? []) s.alert(x, y);
+    const list = this.groups.get(group) ?? [];
+    for (const s of list) s.alert(x, y);
+    for (const a of this.ambushes.get(group) ?? []) list.push(this.enemies.spawn(a.x, a.y, a.kind));
   }
 
   update(x: number, y: number) {
@@ -86,8 +96,14 @@ export class Route {
       if (groups) for (const [group, at] of groups) this.rouse(group, at.x, at.y);
     }
     for (const group of this.pending) {
+      const members = this.groups.get(group);
+      // Silent kills can wipe out a group before it is roused. Ambushers still wait for their trigger.
+      if (members?.length && !this.ambushes.has(group) && members.every(s => !s.alive)) {
+        this.pending.delete(group);
+        continue;
+      }
       // A member that is fighting has seen the player, so it passes on where they are.
-      const first = this.groups.get(group)?.find(s => s.roused);
+      const first = members?.find(s => s.roused);
       if (first) {
         const lead = first.lead;
         this.rouse(group, lead ? lead.x : x, lead ? lead.y : y);

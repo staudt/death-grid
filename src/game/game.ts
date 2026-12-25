@@ -20,6 +20,7 @@ import { Route } from './route';
 import { Weapons } from './weapons';
 import { ZombieManager } from './zombies';
 import type { EnemyName } from './roster';
+import type { Loadout } from './campaign';
 import type { EnemyPreview } from './zombie';
 
 export interface Assets {
@@ -36,6 +37,11 @@ export interface RunStats {
   kills: number;
   score: number;
   time: number;
+  /** Placed enemies in the level. */
+  enemies: number;
+  secrets: number;
+  /** Secret areas in the level. */
+  secretTotal: number;
 }
 
 interface Prop {
@@ -45,6 +51,12 @@ interface Prop {
 }
 
 const tmpLight = new Float32Array(3);
+
+/**
+ * Chance that a kill drops a revolver: +6 .38 rounds when one is already owned. The revolver
+ * has no other source besides placed pickups, so every enemy can carry one.
+ */
+export const REVOLVER_DROP: Record<string, number> = { possessed: 0.3, sprinter: 0.5, electrician: 0.5, bruiser: 1 };
 
 /**
  * Integration hub: owns the level, the player and every gameplay system, and runs the
@@ -69,7 +81,12 @@ export class Game {
   rain: Rain | null = null;
   props: Prop[] = [];
   time = 0;
-  stats: RunStats = { kills: 0, score: 0, time: 0 };
+  stats: RunStats = { kills: 0, score: 0, time: 0, enemies: 0, secrets: 0, secretTotal: 0 };
+  /** Kit for start() and restarts: carried from the previous level, else the level's own. */
+  loadout?: Loadout;
+  /** Secret area cells not yet found. */
+  private secrets = new Set<number>();
+  private lastCell = -1;
 
   private readonly sprites: WorldSprite[] = [];
   private readonly dynLights: DynamicLight[] = [];
@@ -92,7 +109,9 @@ export class Game {
     readonly sfx: SfxApi,
     readonly hud: Hud,
     private readonly cb: { onDeath(s: RunStats): void; onVictory(s: RunStats): void },
+    loadout?: Loadout,
   ) {
+    this.loadout = loadout ?? level.loadout;
     this.presenter = new Presenter(canvas);
     this.view = new View(640, 360);
     this.start();
@@ -122,7 +141,9 @@ export class Game {
     this.player = new Player();
     this.time = 0;
     this.kickHeld = 0;
-    this.stats = { kills: 0, score: 0, time: 0 };
+    this.stats = { kills: 0, score: 0, time: 0, enemies: 0, secrets: 0, secretTotal: 0 };
+    this.secrets.clear();
+    this.lastCell = -1;
     this.transient = [];
     this.trauma = this.recoilPitch = this.recoilYaw = 0;
     this.streak = 0;
@@ -154,6 +175,13 @@ export class Game {
         const info = this.assets.props[e.name as string];
         if (info.solid) this.player.obstacles.push({ x: e.x, y: e.y, r: info.radius });
       } else if (e.type === 'pickup') this.pickups.spawn(e.x, e.y, e.name as PickupKind);
+      else if (e.type === 'secret') this.secrets.add(this.map.idx(Math.floor(e.x), Math.floor(e.y)));
+      else if (e.type === 'zombie_spawn') this.stats.enemies++;
+    }
+    this.stats.secretTotal = this.secrets.size;
+    if (this.loadout) {
+      this.player.health = Math.max(1, Math.min(100, this.loadout.health ?? 100));
+      this.player.armor = Math.max(0, Math.min(100, this.loadout.armor ?? 0));
     }
 
     const actors: Actor[] = [];
@@ -184,6 +212,7 @@ export class Game {
     this.route = this.map.entities.some(e => e.type === 'encounter' || e.type === 'exit' || e.type === 'zombie_spawn')
       ? new Route(this.map, this.zombies) : undefined;
     this.weapons = new Weapons(this.ctx);
+    if (this.loadout) this.weapons.restore(this.loadout);
     this.rain = level.weather === 'rain' ? new Rain() : null;
     this.hud.setMap(this.map);
   }
@@ -244,6 +273,13 @@ export class Game {
       }
     }
     this.pickups.update(dt, p, { apply: (k) => this.applyPickup(k) });
+    const cell = this.map.idx(Math.floor(p.x), Math.floor(p.y));
+    if (cell !== this.lastCell && this.secrets.delete(cell)) {
+      this.stats.secrets++;
+      this.hud.announce('SECRET FOUND', `${this.stats.secrets} of ${this.stats.secretTotal}`, 2);
+      this.sfx.play('pickup_armor', { pitch: 0.75 });
+    }
+    this.lastCell = cell;
     if (this.rain) this.rain.update(dt, p.x, p.y);
 
     // Footsteps synced to the head bob
@@ -332,11 +368,19 @@ export class Game {
     }
   }
 
+  /** What the player carries out of the level. */
+  carry(): Loadout {
+    return { ...this.weapons.snapshot(), health: Math.ceil(this.player.health), armor: Math.ceil(this.player.armor) };
+  }
+
   private onKill(a: Actor, headshot: boolean) {
     this.stats.kills++;
     this.streak++;
     this.stats.score += 100 + (headshot ? 50 : 0) + Math.min(this.streak, 10) * 10;
     // Occasional drops keep the fight going between resupplies.
+    if (this.ctx.rng.next() < (REVOLVER_DROP[a.enemy ?? 'possessed'] ?? 0)) {
+      this.pickups.spawn(a.x + this.ctx.rng.range(-0.15, 0.15), a.y + this.ctx.rng.range(-0.15, 0.15), 'weapon_revolver', 0.4);
+    }
     const r = this.ctx.rng.next();
     if (r < 0.1) this.pickups.spawn(a.x, a.y, 'ammo_shells', 0.4);
     else if (r < 0.14) this.pickups.spawn(a.x, a.y, 'medkit', 0.4);
@@ -352,9 +396,13 @@ export class Game {
       case 'weapon_smg': {
         const id = { weapon_revolver: 'pistol', weapon_shotgun: 'shotgun', weapon_smg: 'smg' }[kind];
         const duplicate = this.weapons.has(id);
+        const before = this.weapons.snapshot().ammo;
         if (!this.weapons.give(id)) return false;
         this.sfx.play('pickup_ammo');
-        this.hud.feed(duplicate ? 'AMMO' : id === 'pistol' ? '.38 REVOLVER' : id.toUpperCase());
+        if (duplicate) {
+          const [type, n] = Object.entries(this.weapons.snapshot().ammo).find(([t, n]) => n > (before[t] ?? 0)) ?? ['', 0];
+          this.hud.feed(`+${n - (before[type] ?? 0)} ${type}`);
+        } else this.hud.feed(id === 'pistol' ? '.38 REVOLVER' : id.toUpperCase());
         return true;
       }
       case 'medkit':

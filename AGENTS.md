@@ -40,7 +40,7 @@ Use `npm test` for fast checks. Run `npm run test:browser` separately for input,
 
 If Vitest fails across all suites reading `config` in Git Bash, retry `npx vitest run` in PowerShell. Prefer Node for scripted edits on Windows.
 
-Check visual changes in-game or run `npm run snap` and inspect the PNGs in `tools/snap-out/`. The fixed views cover alley and testbed. Also play Mercado, the default level, for regressions.
+Check visual changes in-game or run `npm run snap` and inspect the PNGs in `tools/snap-out/`. The fixed views cover alley and testbed. Also play the default episode (Blackout) and Mercado for regressions.
 
 ## Commits and Pull Requests
 

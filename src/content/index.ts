@@ -60,13 +60,20 @@ export const pack: ContentPack = {
   ],
   sounds,
   levels,
-  defaultLevel: 'mercado',
-  entities: ['player_start', 'zombie_spawn', 'encounter', 'exit', 'pickup', 'prop'],
+  defaultLevel: 'blackout1',
+  episodes: [
+    { name: 'Episode 1: Blackout', levels: ['blackout1', 'blackout2', 'blackout3', 'blackout4', 'blackout5'] },
+    { name: 'Test levels', levels: ['mercado', 'freight', 'rooftops', 'courtyard', 'favela', 'testbed', 'alley'] },
+  ],
+  entities: ['player_start', 'zombie_spawn', 'encounter', 'exit', 'secret', 'pickup', 'prop'],
   validateLevel(level) {
     const errors = validateLevel(level);
     const groups = new Set<string>();
     const spawns = new Set<string>();
-    const check = (e: { type?: unknown; group?: unknown; enemy?: unknown }, x: number, y: number) => {
+    // Groups whose every spawn is an ambush can only be sprung by an encounter trigger.
+    const placed = new Set<string>();
+    const ambushes = new Set<string>();
+    const check = (e: { type?: unknown; group?: unknown; enemy?: unknown; ambush?: unknown }, x: number, y: number) => {
       if (e.type !== 'encounter' && e.type !== 'exit' && e.type !== 'zombie_spawn') return;
       if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x >= (level.rows[Math.floor(y)]?.length ?? 0)) {
         errors.push(e.type + ' outside the map at ' + x + ', ' + y);
@@ -80,6 +87,7 @@ export const pack: ContentPack = {
         return;
       }
       (e.type === 'encounter' ? groups : spawns).add(e.group ?? '');
+      if (e.type === 'zombie_spawn') (e.ambush === true ? ambushes : placed).add(e.group ?? '');
     };
     for (const e of level.entities) check(e, e.x, e.y);
     level.rows.forEach((row, y) => {
@@ -90,6 +98,9 @@ export const pack: ContentPack = {
     });
     for (const group of groups) {
       if (!spawns.has(group)) errors.push('Encounter needs an enemy spawn in group ' + (group || '(default)'));
+    }
+    for (const group of ambushes) {
+      if (!groups.has(group) && !placed.has(group)) errors.push('Ambush needs an encounter trigger in group ' + (group || '(default)'));
     }
     return errors;
   },

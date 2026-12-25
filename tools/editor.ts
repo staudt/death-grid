@@ -49,7 +49,9 @@ for (const [name, value] of [['Player start', 'player_start'], ['Enemy spawn', '
 }
 const exploreObjects = document.createElement('optgroup');
 exploreObjects.label = 'Explore';
-exploreObjects.append(new Option('Encounter trigger', 'encounter'), new Option('Exit trigger', 'exit'));
+exploreObjects.append(
+  new Option('Encounter trigger', 'encounter'), new Option('Exit trigger', 'exit'), new Option('Secret area', 'secret'),
+);
 objectType.append(exploreObjects);
 for (const name of Object.keys(pack.props)) {
   const type = /^(medkit|ammo_|armor_|keycard_|weapon_)/.test(name) ? 'pickup' : 'prop';
@@ -461,6 +463,19 @@ function objectControls(host: HTMLElement, inside: (p: { x: number; y: number })
       row.append(enemyPortrait(name), label);
       host.append(row);
       facingControls(index, e.angle);
+      const ambush = document.createElement('label');
+      ambush.className = 'row';
+      ambush.title = 'Hidden until its group is roused, then rises from the ground hunting the player';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = e.ambush === true;
+      box.onchange = () => edit((level) => {
+        detachEntities(level);
+        if (box.checked) level.entities[index].ambush = true;
+        else delete level.entities[index].ambush;
+      });
+      ambush.append('Ambush', box);
+      host.append(ambush);
     }
     if (['encounter', 'zombie_spawn', 'exit'].includes(e.type)) {
       const key = e.type === 'exit' ? 'hint' : 'group';

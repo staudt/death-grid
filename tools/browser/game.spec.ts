@@ -301,7 +301,7 @@ test('the collected six-shot revolver fires once per press and reloads', async (
     owned: true,
     active: true,
   });
-  expect(await hud()).toMatchObject({ ammoMag: 6, ammoType: '.38', ammoReserve: -1 });
+  expect(await hud()).toMatchObject({ ammoMag: 6, ammoType: '.38', ammoReserve: 18 });
 
   await page.mouse.down({ button: 'right' });
   await page.waitForFunction(() => window.game.weapons.aim > 0.99);
@@ -327,7 +327,8 @@ test('the collected six-shot revolver fires once per press and reloads', async (
     expect((await hud()).reloading).toBe(true);
   }).toPass({ intervals: [100], timeout: 2000 });
   await page.waitForFunction(() => !window.game.weapons.hud().reloading);
-  expect(await hud()).toMatchObject({ ammoMag: 6, ammoReserve: -1 });
+  // The speedloader seats two rounds from the 18 spare.
+  expect(await hud()).toMatchObject({ ammoMag: 6, ammoReserve: 16 });
 });
 
 test('RELOAD appears above the reticle for the last two rounds and clears on auto-reload', async ({ page }) => {
@@ -374,7 +375,7 @@ test('ammo collected before a gun stays in reserve without unlocking the gun', a
   const hud = () => page.evaluate(() => window.game.weapons.hud());
   expect((await hud()).weapons.filter(w => w.owned).map(w => w.slot)).toEqual([1]);
   await collectGun(page, 'weapon_shotgun');
-  expect(await hud()).toMatchObject({ ammoMag: 6, ammoReserve: 20 });
+  expect(await hud()).toMatchObject({ ammoMag: 6, ammoReserve: 14 });
   await collectGun(page, 'weapon_smg');
   expect(await hud()).toMatchObject({ ammoMag: 30, ammoReserve: 120 });
 });
@@ -462,7 +463,7 @@ test('a switch opens its door until restart', async ({ page }) => {
 
 for (const scenario of [
   {
-    name: 'Moonrise Market', url: '/', groups: [2, 2, 3, 4, 20], smgAt: 3,
+    name: 'Moonrise Market', url: '/?level=mercado', groups: [2, 2, 3, 4, 20], smgAt: 3,
     path: [[15.5, 18.5], [15.5, 8.5], [26.5, 8.5], [26.5, 14.5], [37.5, 14.5], [37.5, 12.5], [52.5, 12.5]],
   },
   {
@@ -537,4 +538,16 @@ test('fight through the courtyard, climb to the switch and escape', async ({ pag
   await page.getByRole('button', { name: 'Restart' }).click();
   await expect(hud).toContainText('Enter the courtyard');
   expect(await page.evaluate(() => window.game.zombies.zombies.map(z => z.state))).toEqual(['idle', 'idle']);
+});
+
+test('the title screen starts Blackout by default and picks levels from other episodes', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.dg-level-episode')).toHaveText(/Episode 1: Blackout · Map 1 of 5/i);
+  expect(await page.evaluate(() => window.game.weapons.snapshot())).toMatchObject({ current: 'pistol', ammo: { '.38': 18 } });
+  await page.getByRole('button', { name: 'Test levels' }).click();
+  await page.getByRole('button', { name: /Freight Loop/ }).click();
+  await page.waitForURL(/level=freight/);
+  await expect(page.locator('.dg-level-episode')).toHaveText(/Test levels · Map 2 of 7/i);
+  await expect(page.locator('.dg-map.current')).toHaveText(/Freight Loop/);
+  expect(await page.evaluate(() => window.game.weapons.currentId)).toBe('machete');
 });

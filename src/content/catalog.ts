@@ -1,3 +1,4 @@
+import type { Campaign } from '../game/campaign';
 import { applyTextureOverrides } from '../assets/overrides';
 import type { SfxName } from '../game/types';
 import { loadAtlas, type LoadedAtlas } from '../render/sprites';
@@ -16,6 +17,8 @@ export interface ContentPack {
   sounds: readonly SfxName[];
   levels: ReadonlyMap<string, LevelData>;
   defaultLevel: string;
+  /** Episodes of ordered levels played one after another, carrying the loadout. The first is the default. */
+  episodes: readonly Campaign[];
   entities: readonly string[];
   validateLevel(level: LevelDataV2): string[];
 }

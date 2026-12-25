@@ -1,0 +1,1087 @@
+{
+  "version": 2,
+  "name": "Line 4",
+  "objective": "Get through the station",
+  "loadout": {
+    "weapons": [
+      "pistol"
+    ]
+  },
+  "rows": [
+    "#####BBBBMMBBBBGGGBBBBB############CCCCCCCCCCCC#",
+    "#####ByyyyyyyyyyyyyyyyB########uuuummmmmmmmmmmC#",
+    "#####BwwwwwwwwwwwwwwwwB########uuuummmmmmmmmmmC#",
+    "#####MwwkkwwwwwwwwwwEEB########uuuummmmmmmmmmmC#",
+    "#####MwwkkwwwwwwwwwwEEB##SSSSSSuuuuCCCCCCCoCCCC#",
+    "#####MwwwwwwwwwwwwwwEEB##pppppetttteppppSmmm####",
+    "#####BwwwwwwwwwwwwwwwwB##pppppetttteppppSmmm####",
+    "#####ByyyyyyyyyyyyyyyyB##pppppntttteppppSCCC####",
+    "#####BBBBBBB77BBBBBBBBB##ppPppettttepPppS#######",
+    "#####BBBBBBB66BBBBBBBBB##pppppetttteppppS#######",
+    "#WWWWWWWWWWW55WWWWWWWWWWWppSppettttepSppSWWWWWW#",
+    "#WWWWWWWWWWW44WWWWWWWWWWWpppppetttteppppSWWWWWW#",
+    "#WWWWWWWWWWW33WWWWWWWWWWWpppppetttteppppSWWWWWW#",
+    "#WWWWWWWWWWW22WWWWWWWWWWWpppppetttteppppSSSSSSW#",
+    "#WWWWWWWWWWW11WWWWWWWWWWWppPppettttepPppSxxxxSW#",
+    "#WWWWWWWWWWWxxWWWWWWWWWWWpppppetttteppppQxxxxSW#",
+    "#WWWWWWWWWWWrWWWWWWWWWWWWppSppettttepSppSxxxxSW#",
+    "#WWWWWWWWhhhhhhhhhhhhhhhSpppppetttteppppSSSSSSW#",
+    "#WWWWWWWWhhhHhhhhhhHhhhhSpppppetttteppppSWWWWWW#",
+    "#WWWWWWWWhhhhhhhhWhhhhhhhpppppetttteppppSWWWWWW#",
+    "#WWWWWWWWhhhhbbhhhhhhhhhhppPppettttepPppSWWWWWW#",
+    "#WWWWWWWWhhhhbbhHhhhhhhhSpppppnttttnppppSWWWWWW#",
+    "#WWWWWWWWhhhhhhhhhhhhhhhSppSppettttepSppSWWWWWW#",
+    "#WWWWWWWWhhhhhhhhhhhhhhhhpppppetttteppppSWWWWWW#",
+    "#WWWWWWWWhhhhhhhhWhhhhhhhpppppeTTTTeppppSWWWWWW#",
+    "#WWWWWWWWhhhHhhhhhhHhhhhSpppppeTTTTeppppSWWWWWW#",
+    "#WWWWWWWWhhhhhhhhhhhhhhhSppPppeTTTTepPppSWWWWWW#",
+    "#WWWWWWWWqWWWWWWWWWWWWWWWpppppeTTTTeppppSWWWWWW#",
+    "#cccccccccWWWWWWWWWWWWWWWpppppeTTTTeppppSWWWWWW#",
+    "#cccccccccWWWWWWWWWWWWWWWSSSSSSTTTTSSSSSSWWWWWW#",
+    "#WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW#",
+    "################################################"
+  ],
+  "brushes": {
+    "#": {
+      "floorZ": 4,
+      "side": "brick_dark"
+    },
+    "W": {
+      "floorZ": 2.5,
+      "side": "tile_white"
+    },
+    "S": {
+      "floorZ": 2.5,
+      "side": "tile_subway"
+    },
+    "C": {
+      "floorZ": 2.5,
+      "side": "concrete"
+    },
+    "B": {
+      "floorZ": 4,
+      "side": "brick_red"
+    },
+    "G": {
+      "floorZ": 4,
+      "side": "brick_graffiti"
+    },
+    "M": {
+      "floorZ": 4,
+      "side": "metal_shutter"
+    },
+    "c": {
+      "floor": "sidewalk",
+      "ceil": "ceiling",
+      "ceilZ": 1.25,
+      "sideUpper": "concrete"
+    },
+    "q": {
+      "floor": "sidewalk",
+      "ceil": "ceiling",
+      "ceilZ": 1,
+      "sideUpper": "concrete"
+    },
+    "h": {
+      "floor": "floor_tile",
+      "ceil": "ceiling",
+      "ceilZ": 2,
+      "sideUpper": "tile_white"
+    },
+    "H": {
+      "floor": "floor_tile",
+      "ceil": "ceiling_light_panel",
+      "ceilZ": 2,
+      "sideUpper": "tile_white"
+    },
+    "b": {
+      "floor": "floor_tile",
+      "ceil": "ceiling",
+      "ceilZ": 1,
+      "sideUpper": "tile_white"
+    },
+    "r": {
+      "floor": "floor_tile",
+      "ceil": "ceiling",
+      "ceilZ": 1,
+      "sideUpper": "tile_white"
+    },
+    "p": {
+      "floor": "tile_subway_floor",
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 2,
+      "sideUpper": "tile_subway"
+    },
+    "P": {
+      "floor": "tile_subway_floor",
+      "side": "concrete_stripe",
+      "ceil": "ceiling_light_panel",
+      "ceilZ": 2,
+      "sideUpper": "tile_subway"
+    },
+    "e": {
+      "floor": "hazard_stripe",
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 2,
+      "sideUpper": "tile_subway"
+    },
+    "n": {
+      "floorZ": -0.25,
+      "floor": "hazard_stripe",
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 2,
+      "sideUpper": "tile_subway"
+    },
+    "t": {
+      "floorZ": -0.5,
+      "floor": "wet_asphalt",
+      "side": "metal_shutter",
+      "ceil": "ceiling",
+      "ceilZ": 2,
+      "sideUpper": "concrete"
+    },
+    "u": {
+      "floorZ": -0.5,
+      "floor": "wet_asphalt",
+      "side": "metal_shutter",
+      "ceil": "ceiling",
+      "ceilZ": 1,
+      "sideUpper": "concrete"
+    },
+    "T": {
+      "floorZ": 1.25,
+      "side": "lab_panel",
+      "floor": "metal_shutter",
+      "ceil": "ceiling",
+      "ceilZ": 2,
+      "sideUpper": "concrete"
+    },
+    "m": {
+      "floorZ": -0.5,
+      "floor": "sidewalk",
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 1,
+      "sideUpper": "concrete"
+    },
+    "o": {
+      "floorZ": -0.5,
+      "floor": "sidewalk",
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 0.5,
+      "sideUpper": "concrete"
+    },
+    "Q": {
+      "floor": "tile_subway_floor",
+      "ceil": "ceiling",
+      "ceilZ": 1,
+      "sideUpper": "tile_subway",
+      "door": {
+        "tex": "tile_subway"
+      }
+    },
+    "x": {
+      "floor": "floor_tile",
+      "ceil": "ceiling",
+      "ceilZ": 1.25,
+      "sideUpper": "tile_white"
+    },
+    "y": {
+      "floor": "sidewalk",
+      "ceil": null,
+      "floorZ": 2
+    },
+    "w": {
+      "floor": "wet_asphalt",
+      "ceil": null,
+      "floorZ": 2
+    },
+    "k": {
+      "floor": "sidewalk",
+      "floorZ": 2.5,
+      "side": "concrete",
+      "ceil": null
+    },
+    "E": {
+      "floor": "floor_tile",
+      "ceil": "ceiling_light_panel",
+      "ceilZ": 3.25,
+      "sideUpper": "metal_shutter",
+      "floorZ": 2
+    },
+    "1": {
+      "floorZ": 0.25,
+      "floor": "tile_subway_floor",
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 1.5,
+      "sideUpper": "tile_white"
+    },
+    "2": {
+      "floorZ": 0.5,
+      "floor": "tile_subway_floor",
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 1.75,
+      "sideUpper": "tile_white"
+    },
+    "3": {
+      "floorZ": 0.75,
+      "floor": "tile_subway_floor",
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 2.0,
+      "sideUpper": "tile_white"
+    },
+    "4": {
+      "floorZ": 1.0,
+      "floor": "tile_subway_floor",
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 2.25,
+      "sideUpper": "tile_white"
+    },
+    "5": {
+      "floorZ": 1.25,
+      "floor": "tile_subway_floor",
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 2.5,
+      "sideUpper": "tile_white"
+    },
+    "6": {
+      "floorZ": 1.5,
+      "floor": "tile_subway_floor",
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 2.75,
+      "sideUpper": "tile_white"
+    },
+    "7": {
+      "floorZ": 1.75,
+      "floor": "tile_subway_floor",
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 3.0,
+      "sideUpper": "tile_white"
+    }
+  },
+  "edgeBrushes": {
+    "door": {
+      "tex": "door_metal",
+      "z0": 0,
+      "z1": 1,
+      "door": {}
+    },
+    "booth": {
+      "tex": "door_safe",
+      "z0": 0,
+      "z1": 1,
+      "door": {}
+    },
+    "glass": {
+      "tex": "window_glass",
+      "z0": 0,
+      "z1": 1,
+      "cutout": true,
+      "blocksSight": true,
+      "breakable": true,
+      "breaksTo": "frame"
+    },
+    "frame": {
+      "tex": "window_broken",
+      "z0": 0,
+      "z1": 1,
+      "cutout": true,
+      "reachThrough": true
+    },
+    "turnstile": {
+      "tex": "metal_shutter",
+      "z0": 0,
+      "z1": 0.45
+    },
+    "red": {
+      "tex": "door_key_red",
+      "z0": 0,
+      "z1": 1,
+      "door": {
+        "key": "red",
+        "locked": true
+      }
+    },
+    "closet": {
+      "tex": "door_metal",
+      "z0": -0.5,
+      "z1": 0.5,
+      "door": {}
+    }
+  },
+  "edges": [
+    {
+      "x": 9,
+      "y": 27,
+      "side": "n",
+      "brush": "door"
+    },
+    {
+      "x": 13,
+      "y": 20,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 14,
+      "y": 20,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 13,
+      "y": 22,
+      "side": "n",
+      "brush": "booth"
+    },
+    {
+      "x": 14,
+      "y": 22,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 13,
+      "y": 20,
+      "side": "w",
+      "brush": "glass"
+    },
+    {
+      "x": 15,
+      "y": 20,
+      "side": "w",
+      "brush": "glass"
+    },
+    {
+      "x": 13,
+      "y": 21,
+      "side": "w",
+      "brush": "glass"
+    },
+    {
+      "x": 15,
+      "y": 21,
+      "side": "w",
+      "brush": "glass"
+    },
+    {
+      "x": 21,
+      "y": 18,
+      "side": "w",
+      "brush": "turnstile"
+    },
+    {
+      "x": 21,
+      "y": 19,
+      "side": "w",
+      "brush": "turnstile"
+    },
+    {
+      "x": 21,
+      "y": 21,
+      "side": "w",
+      "brush": "turnstile"
+    },
+    {
+      "x": 21,
+      "y": 22,
+      "side": "w",
+      "brush": "turnstile"
+    },
+    {
+      "x": 21,
+      "y": 24,
+      "side": "w",
+      "brush": "turnstile"
+    },
+    {
+      "x": 21,
+      "y": 25,
+      "side": "w",
+      "brush": "turnstile"
+    },
+    {
+      "x": 12,
+      "y": 17,
+      "side": "n",
+      "brush": "red"
+    },
+    {
+      "x": 42,
+      "y": 4,
+      "side": "n",
+      "brush": "closet"
+    }
+  ],
+  "defaultFloor": "tile_subway_floor",
+  "defaultCeil": "ceiling",
+  "sky": "favela_sky",
+  "ambient": [
+    0.3,
+    0.32,
+    0.4
+  ],
+  "fog": {
+    "color": [
+      8,
+      10,
+      14
+    ],
+    "far": 40
+  },
+  "lights": [
+    {
+      "x": 4.5,
+      "y": 28.7,
+      "radius": 3,
+      "color": [
+        1,
+        0.35,
+        0.2
+      ],
+      "intensity": 1,
+      "flicker": 0.6
+    },
+    {
+      "x": 9.5,
+      "y": 27.5,
+      "radius": 2,
+      "color": [
+        1,
+        0.8,
+        0.5
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 14,
+      "y": 21,
+      "radius": 3,
+      "color": [
+        1,
+        0.85,
+        0.5
+      ],
+      "intensity": 1.1
+    },
+    {
+      "x": 16,
+      "y": 18.5,
+      "radius": 5,
+      "color": [
+        0.8,
+        0.9,
+        1
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 19,
+      "y": 24.5,
+      "radius": 5,
+      "color": [
+        0.8,
+        0.9,
+        1
+      ],
+      "intensity": 0.8,
+      "flicker": 0.4
+    },
+    {
+      "x": 12.5,
+      "y": 16.5,
+      "radius": 2,
+      "color": [
+        1,
+        0.2,
+        0.15
+      ],
+      "intensity": 1.3
+    },
+    {
+      "x": 27.5,
+      "y": 8.5,
+      "radius": 4,
+      "color": [
+        0.75,
+        1,
+        0.85
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 37.5,
+      "y": 8.5,
+      "radius": 4,
+      "color": [
+        0.75,
+        1,
+        0.85
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 27.5,
+      "y": 14.5,
+      "radius": 4,
+      "color": [
+        0.75,
+        1,
+        0.85
+      ],
+      "intensity": 0.9,
+      "flicker": 0.3
+    },
+    {
+      "x": 37.5,
+      "y": 14.5,
+      "radius": 4,
+      "color": [
+        0.75,
+        1,
+        0.85
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 27.5,
+      "y": 20.5,
+      "radius": 4,
+      "color": [
+        0.75,
+        1,
+        0.85
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 37.5,
+      "y": 20.5,
+      "radius": 4,
+      "color": [
+        0.75,
+        1,
+        0.85
+      ],
+      "intensity": 0.9,
+      "flicker": 0.5
+    },
+    {
+      "x": 27.5,
+      "y": 26.5,
+      "radius": 4,
+      "color": [
+        0.75,
+        1,
+        0.85
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 37.5,
+      "y": 26.5,
+      "radius": 4,
+      "color": [
+        0.75,
+        1,
+        0.85
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 32.5,
+      "y": 2.5,
+      "radius": 3,
+      "color": [
+        1,
+        0.15,
+        0.1
+      ],
+      "intensity": 1.2,
+      "flicker": 0.9
+    },
+    {
+      "x": 40.5,
+      "y": 2.2,
+      "radius": 3.5,
+      "color": [
+        1,
+        0.2,
+        0.1
+      ],
+      "intensity": 1,
+      "flicker": 0.7
+    },
+    {
+      "x": 44.5,
+      "y": 2.5,
+      "radius": 2,
+      "color": [
+        1,
+        0.25,
+        0.2
+      ],
+      "intensity": 1.5
+    },
+    {
+      "x": 42.5,
+      "y": 15,
+      "radius": 3,
+      "color": [
+        1,
+        0.8,
+        0.3
+      ],
+      "intensity": 1
+    },
+    {
+      "x": 12.5,
+      "y": 11.5,
+      "radius": 3,
+      "color": [
+        0.8,
+        0.85,
+        1
+      ],
+      "intensity": 0.8
+    },
+    {
+      "x": 20.5,
+      "y": 4,
+      "radius": 3,
+      "color": [
+        0.2,
+        1,
+        0.5
+      ],
+      "intensity": 1.6
+    }
+  ],
+  "entities": [
+    {
+      "type": "player_start",
+      "x": 2.5,
+      "y": 28.5,
+      "angle": 0.0
+    },
+    {
+      "type": "pickup",
+      "x": 6.5,
+      "y": 29.5,
+      "name": "medkit"
+    },
+    {
+      "type": "encounter",
+      "x": 9.5,
+      "y": 26.5,
+      "group": "hall"
+    },
+    {
+      "type": "encounter",
+      "x": 9.5,
+      "y": 27.5,
+      "group": "hall"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 16.5,
+      "y": 18.5,
+      "group": "hall",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 19.5,
+      "y": 23.5,
+      "group": "hall",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 22.5,
+      "y": 20.5,
+      "group": "hall",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 13.5,
+      "y": 21.5,
+      "group": "hall",
+      "angle": 1.5708
+    },
+    {
+      "type": "pickup",
+      "x": 14.5,
+      "y": 20.5,
+      "name": "weapon_shotgun"
+    },
+    {
+      "type": "pickup",
+      "x": 14.5,
+      "y": 21.5,
+      "name": "ammo_shells"
+    },
+    {
+      "type": "pickup",
+      "x": 10.5,
+      "y": 18.5,
+      "name": "weapon_revolver"
+    },
+    {
+      "type": "pickup",
+      "x": 22.5,
+      "y": 26.5,
+      "name": "medkit"
+    },
+    {
+      "type": "prop",
+      "x": 10.6,
+      "y": 25.4,
+      "name": "trash_bags"
+    },
+    {
+      "type": "prop",
+      "x": 22.5,
+      "y": 17.6,
+      "name": "crate"
+    },
+    {
+      "type": "encounter",
+      "x": 24.5,
+      "y": 19.5,
+      "group": "platform"
+    },
+    {
+      "type": "encounter",
+      "x": 24.5,
+      "y": 20.5,
+      "group": "platform"
+    },
+    {
+      "type": "encounter",
+      "x": 24.5,
+      "y": 23.5,
+      "group": "platform"
+    },
+    {
+      "type": "encounter",
+      "x": 24.5,
+      "y": 24.5,
+      "group": "platform"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 26.5,
+      "y": 9.5,
+      "group": "platform",
+      "enemy": "sprinter",
+      "angle": 1.5708
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 28.5,
+      "y": 13.5,
+      "group": "platform",
+      "angle": 1.5708
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 29.5,
+      "y": 25.5,
+      "group": "platform",
+      "angle": -1.5708
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 37.5,
+      "y": 12.5,
+      "group": "platform",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 38.5,
+      "y": 24.5,
+      "group": "platform",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 36.5,
+      "y": 17.5,
+      "group": "platform",
+      "angle": 3.1416
+    },
+    {
+      "type": "pickup",
+      "x": 25.5,
+      "y": 27.5,
+      "name": "ammo_shells"
+    },
+    {
+      "type": "pickup",
+      "x": 39.5,
+      "y": 6.5,
+      "name": "weapon_revolver"
+    },
+    {
+      "type": "pickup",
+      "x": 39.5,
+      "y": 27.5,
+      "name": "medkit"
+    },
+    {
+      "type": "prop",
+      "x": 25.5,
+      "y": 5.5,
+      "name": "barrel"
+    },
+    {
+      "type": "prop",
+      "x": 28.5,
+      "y": 18.5,
+      "name": "trash_bags"
+    },
+    {
+      "type": "prop",
+      "x": 38.5,
+      "y": 9.5,
+      "name": "crate"
+    },
+    {
+      "type": "secret",
+      "x": 42.5,
+      "y": 15.5
+    },
+    {
+      "type": "pickup",
+      "x": 42.5,
+      "y": 15.5,
+      "name": "armor_vest"
+    },
+    {
+      "type": "pickup",
+      "x": 43.5,
+      "y": 14.5,
+      "name": "ammo_shells"
+    },
+    {
+      "type": "pickup",
+      "x": 43.5,
+      "y": 16.5,
+      "name": "weapon_revolver"
+    },
+    {
+      "type": "pickup",
+      "x": 44.5,
+      "y": 15.5,
+      "name": "medkit"
+    },
+    {
+      "type": "encounter",
+      "x": 44.5,
+      "y": 2.5,
+      "group": "bay"
+    },
+    {
+      "type": "encounter",
+      "x": 43.5,
+      "y": 1.5,
+      "group": "bay"
+    },
+    {
+      "type": "encounter",
+      "x": 43.5,
+      "y": 2.5,
+      "group": "bay"
+    },
+    {
+      "type": "encounter",
+      "x": 43.5,
+      "y": 3.5,
+      "group": "bay"
+    },
+    {
+      "type": "pickup",
+      "x": 44.5,
+      "y": 2.5,
+      "name": "keycard_red"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 38.5,
+      "y": 2.5,
+      "group": "bay",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 42.5,
+      "y": 6.5,
+      "group": "bay",
+      "enemy": "sprinter",
+      "angle": -1.5708
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 32.5,
+      "y": 7.5,
+      "group": "bay",
+      "ambush": true
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 33.5,
+      "y": 10.5,
+      "group": "bay",
+      "ambush": true
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 32.5,
+      "y": 13.5,
+      "group": "bay",
+      "ambush": true
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 33.5,
+      "y": 16.5,
+      "group": "bay",
+      "ambush": true
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 32.5,
+      "y": 19.5,
+      "group": "bay",
+      "ambush": true
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 33.5,
+      "y": 2.5,
+      "group": "bay",
+      "enemy": "sprinter",
+      "ambush": true
+    },
+    {
+      "type": "pickup",
+      "x": 36.5,
+      "y": 3.5,
+      "name": "armor_vest"
+    },
+    {
+      "type": "pickup",
+      "x": 45.5,
+      "y": 1.5,
+      "name": "ammo_shells"
+    },
+    {
+      "type": "prop",
+      "x": 45.5,
+      "y": 3.5,
+      "name": "crate"
+    },
+    {
+      "type": "prop",
+      "x": 39.5,
+      "y": 1.5,
+      "name": "barrel"
+    },
+    {
+      "type": "encounter",
+      "x": 12.5,
+      "y": 8.5,
+      "group": "street"
+    },
+    {
+      "type": "encounter",
+      "x": 13.5,
+      "y": 8.5,
+      "group": "street"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 7.5,
+      "y": 2.5,
+      "group": "street",
+      "angle": 0.0
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 16.5,
+      "y": 6.5,
+      "group": "street",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 18.5,
+      "y": 2.5,
+      "group": "street",
+      "enemy": "sprinter",
+      "angle": 3.1416
+    },
+    {
+      "type": "pickup",
+      "x": 13.5,
+      "y": 9.5,
+      "name": "medkit"
+    },
+    {
+      "type": "prop",
+      "x": 7.5,
+      "y": 6.4,
+      "name": "streetlamp"
+    },
+    {
+      "type": "prop",
+      "x": 17.5,
+      "y": 1.6,
+      "name": "streetlamp"
+    },
+    {
+      "type": "prop",
+      "x": 11.5,
+      "y": 2.5,
+      "name": "dumpster"
+    },
+    {
+      "type": "prop",
+      "x": 19.4,
+      "y": 6.4,
+      "name": "barrel_fire"
+    },
+    {
+      "type": "exit",
+      "x": 21.5,
+      "y": 3.5,
+      "hint": "Catch the depot shuttle at the end of the street"
+    },
+    {
+      "type": "exit",
+      "x": 21.5,
+      "y": 4.5,
+      "hint": "Catch the depot shuttle at the end of the street"
+    },
+    {
+      "type": "exit",
+      "x": 21.5,
+      "y": 5.5,
+      "hint": "Catch the depot shuttle at the end of the street"
+    }
+  ]
+}

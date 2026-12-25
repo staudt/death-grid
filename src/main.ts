@@ -3,6 +3,7 @@ import { loadEnemies, pack, selectLevel } from './content';
 import { loadAssets } from './content/catalog';
 import { Sfx } from './audio/sfx';
 import { startLoop } from './core/loop';
+import { campaignStep, clearCarry, readCarry, saveCarry } from './game/campaign';
 import { Game } from './game/game';
 import { loadSettings } from './game/settings';
 import { Input } from './input/input';
@@ -13,6 +14,8 @@ import { toV2 } from './world/levelFormat';
 const params = new URLSearchParams(location.search);
 const playtest = import.meta.env.DEV && params.has('playtest') ? sessionStorage.getItem('editor-playtest') : null;
 const level = playtest ? JSON.parse(playtest) as ReturnType<typeof selectLevel> : selectLevel(params.get('level'));
+const levelName = playtest ? null : pack.levels.has(params.get('level') ?? '') ? params.get('level') : pack.defaultLevel;
+const step = campaignStep(pack.episodes, levelName);
 
 async function boot() {
   const app = document.getElementById('app')!;
@@ -56,6 +59,20 @@ async function boot() {
       game.state = 'paused';
       input.requestLock();
     },
+    onNext: () => {
+      if (!step?.next) return;
+      saveCarry(sessionStorage, step.next, game.carry());
+      const url = new URL(location.href);
+      url.searchParams.set('level', step.next);
+      location.assign(url);
+    },
+    onPickLevel: (id) => {
+      clearCarry(sessionStorage);
+      const url = new URL(location.href);
+      url.searchParams.set('level', id);
+      url.searchParams.delete('playtest');
+      location.assign(url);
+    },
     onSettingsChanged: (s) => {
       Object.assign(settings, s);
       sfx.setVolume(settings.volume);
@@ -74,7 +91,19 @@ async function boot() {
       hud.setVisible(false);
       menus.show('victory', stats);
     },
+  }, step ? readCarry(sessionStorage, levelName) : undefined);
+  const nextLevel = step?.next ? pack.levels.get(step.next) : undefined;
+  menus.setLevel({
+    episode: step ? `${step.episode.name} · Map ${step.index + 1} of ${step.count}` : undefined,
+    name: level.name,
+    objective: level.objective,
+    next: nextLevel?.name,
+    last: !!step && !step.next,
   });
+  menus.setEpisodes(pack.episodes.map(ep => ({
+    name: ep.name,
+    maps: ep.levels.filter(id => pack.levels.has(id)).map(id => ({ id, name: pack.levels.get(id)!.name })),
+  })), levelName);
 
   input.onLockChange = (locked) => {
     if (locked) {

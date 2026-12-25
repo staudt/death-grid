@@ -1,0 +1,1556 @@
+{
+  "version": 2,
+  "name": "Reservoir",
+  "objective": "Find the way through the waterworks",
+  "loadout": {
+    "weapons": [
+      "pistol",
+      "shotgun"
+    ],
+    "ammo": {
+      ".38": 18,
+      "SHELLS": 6
+    }
+  },
+  "rows": [
+    "####################################################",
+    "#CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC#",
+    "#CCCCSSuuuuuuuuucccccccccccccccCEEEECCCCCCCCCCCCCCC#",
+    "#CCCCSSuuuuuuuuuccccccccccccccceEEEECCCCCCCCCCCCCCC#",
+    "#CCCCSSCCCCCCCCCccccLcccccLccccCEEEECCCCCCCCCCCCCCC#",
+    "#CCCCSSCCCCCCCCCcccccccccccccccCCCCCCCCCCCCCCCCCCCC#",
+    "#CCCCSSCCCCCCCCCcccccccccccccccCCCCCCCCCCCCCCCCCCCC#",
+    "#CCCCSSCCCCCrrrrrrrrrrrrrrrrrrrrrrrrrCCCCCCCCCCCCCC#",
+    "#CCCCwwwwwwCrrrrrrrrrrrrrrrrrrrrrrrrrCCCCCCCCCCCCCC#",
+    "#CCCCwwwwwwkrrrrrrrrxxrrrrrrrrrrrrrxrCCCCCCCCCCCCCC#",
+    "#CCCCwwwwwwCrrrrrrrrrrrrrrrrrrrrrrrrrCCCCCCCCCCCCCC#",
+    "#CCCCCCCCCCCrrrrrrrrrrrrrrrrrrrrrrrrrCCCCCCCCCCCCCC#",
+    "#CCCCCCCCCCCpppppppppppppppppppppRrrrCCCCCCCCCCCCCC#",
+    "#CCCCCCCCCCCpXXppppppppppppppppppRrrrCCCCCCCCCCCCCC#",
+    "#CCCCCCCCCCCppppPppppPpppppPpppppRrrrCCCCNNNNNNNNNN#",
+    "#CCCCCCCCCCCpppppppppppppppppXpppRrrrrrggNNNNNNNNNN#",
+    "#CCCCCCCCCCCpppppppppppppppppXpppRrrrrrggNNNNNNNNNN#",
+    "#CCCCCttttttpppppppppppqqqpppppppRrrrrrggNNNNNNNNNN#",
+    "#CCCCCttttttpppppppppppqoqpppppppRrrrCCggNNNNNNNNNN#",
+    "#CCCCCSSCCCCpppppppppppqqqpppppppRrrrCCGgNNNNNNNNNN#",
+    "#CCCCCSSCCCCppppppppppppppppppXppRrrrCCggNNNNNNNNNN#",
+    "#CCCCCSSCCCCpppppppppppppppppppppRrrrCCggggNNNNNNNN#",
+    "#CCCCCSSCCCCppppPppppPpppppPpppppRrrrCCggggNNNNNNNN#",
+    "#CCCCCSSCCCCpppppppppppppppppppppRrrrCCggggNNNNNNNN#",
+    "#CCCCCSSCCCCpppppppppppppppppppppRrrrCCGgNNNNNNNNNN#",
+    "#CmmmmmmCmmCrrrrrrrrrrrrrrrrrrrrrrrrrCCggNNNkkkkNNN#",
+    "#CmmmmmmCmmCrrxrrrrrrrrrrrrrrrxxrrrrrCCggvvvkkkkNNN#",
+    "#CmmCmnmCmmkrrrrrrrrrrrrrrrrrrxxrrrrrCCggNNNkkkkNNN#",
+    "#CmmCmmmmmmCrrrrrrrrrrrrrrrrrrrrrrrrrCCggNNNkkkkNNN#",
+    "#CmmCmmmmmmCCCCCCCCCCCCCCCCCCCCCCCCCCCCGgNNNNNNNNNN#",
+    "#CmmCmmmmmmCCCCCCCCCCCCCCCCCCCCCCCCCCCCggNNNNNNNNNN#",
+    "#CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCNNdNNNNNCCCCCC#",
+    "#CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiiiiiiCCCCCC#",
+    "#CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiiiiiiCiiiii#",
+    "#CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiIiiiiCiiiii#",
+    "#CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiiiiiiCiiIii#",
+    "#CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiiiiiidiiiii#",
+    "#CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiIiiiiCiiiii#",
+    "#CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiiiiiiCiiiii#",
+    "####################################################"
+  ],
+  "zBase": -1.25,
+  "floorZ": [
+    "....................................................",
+    "....................................................",
+    ".....bb.............................................",
+    ".....aa.............................................",
+    ".....99.............................................",
+    ".....88.............................................",
+    ".....77.............................................",
+    ".....66.............................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "......00............................................",
+    "......11............................................",
+    "......22............................................",
+    "......33............................................",
+    "......44............................................",
+    "......55............................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "...................................................."
+  ],
+  "ceilZ": [
+    "....................................................",
+    "....................................................",
+    ".....gg.............................................",
+    ".....ff.............................................",
+    ".....ee.............................................",
+    ".....dd.............................................",
+    ".....cc.............................................",
+    ".....bb.............................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "......55............................................",
+    "......66............................................",
+    "......77............................................",
+    "......88............................................",
+    "......99............................................",
+    "......aa............................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "....................................................",
+    "...................................................."
+  ],
+  "brushes": {
+    "#": {
+      "floorZ": 5,
+      "side": "brick_dark"
+    },
+    "C": {
+      "floorZ": 4,
+      "side": "concrete"
+    },
+    "N": {
+      "floorZ": 4,
+      "side": "lab_panel"
+    },
+    "P": {
+      "floorZ": 4,
+      "side": "concrete_stripe"
+    },
+    "i": {
+      "floor": "floor_tile",
+      "floorZ": 0,
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 1.5,
+      "sideUpper": "lab_panel"
+    },
+    "I": {
+      "floor": "floor_tile",
+      "floorZ": 0,
+      "side": "concrete",
+      "ceil": "ceiling_light_panel",
+      "ceilZ": 1.5,
+      "sideUpper": "lab_panel"
+    },
+    "d": {
+      "floor": "floor_tile",
+      "floorZ": 0,
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 1,
+      "sideUpper": "lab_panel"
+    },
+    "g": {
+      "floor": "tile_subway_floor",
+      "floorZ": 0,
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 1.5,
+      "sideUpper": "lab_panel"
+    },
+    "G": {
+      "floor": "tile_subway_floor",
+      "floorZ": 0,
+      "side": "concrete",
+      "ceil": "ceiling_light_panel",
+      "ceilZ": 1.5,
+      "sideUpper": "lab_panel"
+    },
+    "v": {
+      "floor": "tile_subway_floor",
+      "floorZ": 0,
+      "side": "concrete",
+      "ceil": "metal_shutter",
+      "ceilZ": 0.6,
+      "sideUpper": "metal_shutter"
+    },
+    "r": {
+      "floor": "sidewalk",
+      "ceil": null,
+      "side": "concrete"
+    },
+    "R": {
+      "floor": "hazard_stripe",
+      "ceil": null,
+      "side": "concrete"
+    },
+    "p": {
+      "floor": "wet_asphalt",
+      "floorZ": -1.5,
+      "ceil": null,
+      "side": "concrete"
+    },
+    "q": {
+      "floor": "asphalt",
+      "floorZ": -1.5,
+      "ceil": null,
+      "side": "concrete"
+    },
+    "o": {
+      "floor": "chainlink_wall",
+      "floorZ": -1.5,
+      "ceil": null,
+      "side": "concrete"
+    },
+    "X": {
+      "floorZ": -1.0,
+      "floor": "wood_crate",
+      "side": "wood_crate",
+      "ceil": null
+    },
+    "x": {
+      "floorZ": 0.5,
+      "floor": "wood_crate",
+      "side": "wood_crate",
+      "ceil": null
+    },
+    "t": {
+      "floor": "wet_asphalt",
+      "floorZ": -1.5,
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": -0.25,
+      "sideUpper": "concrete"
+    },
+    "S": {
+      "floor": "tile_subway_floor",
+      "floorZ": 0,
+      "side": "concrete_stripe",
+      "ceil": "ceiling",
+      "ceilZ": 1.25,
+      "sideUpper": "concrete"
+    },
+    "m": {
+      "floor": "asphalt",
+      "floorZ": 0,
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 1.5,
+      "sideUpper": "chainlink_wall"
+    },
+    "n": {
+      "floor": "asphalt",
+      "floorZ": 0,
+      "side": "concrete",
+      "ceil": "ceiling_light_panel",
+      "ceilZ": 1.5,
+      "sideUpper": "chainlink_wall"
+    },
+    "k": {
+      "floor": "floor_tile",
+      "floorZ": 0,
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 1,
+      "sideUpper": "concrete"
+    },
+    "w": {
+      "floor": "floor_tile",
+      "floorZ": 0,
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 1.5,
+      "sideUpper": "concrete"
+    },
+    "u": {
+      "floor": "floor_tile",
+      "floorZ": 1.5,
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 2.75,
+      "sideUpper": "lab_panel"
+    },
+    "c": {
+      "floor": "floor_tile",
+      "floorZ": 1.5,
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 2.75,
+      "sideUpper": "lab_panel"
+    },
+    "L": {
+      "floor": "floor_tile",
+      "floorZ": 1.5,
+      "side": "concrete",
+      "ceil": "ceiling_light_panel",
+      "ceilZ": 2.75,
+      "sideUpper": "lab_panel"
+    },
+    "e": {
+      "floor": "floor_tile",
+      "floorZ": 1.5,
+      "side": "concrete",
+      "ceil": "ceiling",
+      "ceilZ": 2.5,
+      "sideUpper": "lab_panel"
+    },
+    "E": {
+      "floor": "tile_subway_floor",
+      "floorZ": 1.5,
+      "side": "concrete",
+      "ceil": "ceiling_light_panel",
+      "ceilZ": 2.75,
+      "sideUpper": "hazard_stripe"
+    }
+  },
+  "edgeBrushes": {
+    "door": {
+      "tex": "door_metal",
+      "z0": 0,
+      "z1": 1,
+      "door": {}
+    },
+    "yellow": {
+      "tex": "door_key_yellow",
+      "z0": 0,
+      "z1": 1,
+      "door": {
+        "key": "yellow",
+        "locked": true
+      }
+    },
+    "flood": {
+      "tex": "door_safe",
+      "z0": 1.5,
+      "z1": 2.5,
+      "door": {}
+    },
+    "switch": {
+      "tex": "hazard_stripe",
+      "z0": 1.5,
+      "z1": 2.5
+    },
+    "rail": {
+      "tex": "metal_shutter",
+      "z0": 0,
+      "z1": 0.4
+    },
+    "fence": {
+      "tex": "chainlink_fence",
+      "z0": 0,
+      "z1": 1.5,
+      "cutout": true
+    },
+    "glass": {
+      "tex": "window_glass",
+      "z0": 1.5,
+      "z1": 2.5,
+      "cutout": true,
+      "blocksSight": true,
+      "breakable": true,
+      "breaksTo": "frame"
+    },
+    "frame": {
+      "tex": "window_broken",
+      "z0": 1.5,
+      "z1": 2.5,
+      "cutout": true,
+      "reachThrough": true
+    }
+  },
+  "edges": [
+    {
+      "x": 45,
+      "y": 36,
+      "side": "w",
+      "brush": "door"
+    },
+    {
+      "x": 12,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 13,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 14,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 15,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 16,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 17,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 18,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 19,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 20,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 21,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 22,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 23,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 24,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 25,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 26,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 27,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 28,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 29,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 30,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 31,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 32,
+      "y": 12,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 12,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 13,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 14,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 15,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 16,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 17,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 18,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 19,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 20,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 21,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 22,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 23,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 24,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 25,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 26,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 27,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 28,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 29,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 30,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 31,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 32,
+      "y": 25,
+      "side": "n",
+      "brush": "rail"
+    },
+    {
+      "x": 6,
+      "y": 28,
+      "side": "w",
+      "brush": "fence"
+    },
+    {
+      "x": 6,
+      "y": 29,
+      "side": "w",
+      "brush": "fence"
+    },
+    {
+      "x": 6,
+      "y": 30,
+      "side": "w",
+      "brush": "fence"
+    },
+    {
+      "x": 9,
+      "y": 29,
+      "side": "n",
+      "brush": "fence"
+    },
+    {
+      "x": 10,
+      "y": 29,
+      "side": "n",
+      "brush": "fence"
+    },
+    {
+      "x": 12,
+      "y": 27,
+      "side": "w",
+      "brush": "door"
+    },
+    {
+      "x": 11,
+      "y": 9,
+      "side": "w",
+      "brush": "yellow"
+    },
+    {
+      "x": 16,
+      "y": 7,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 17,
+      "y": 7,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 18,
+      "y": 7,
+      "side": "n",
+      "brush": "frame"
+    },
+    {
+      "x": 19,
+      "y": 7,
+      "side": "n",
+      "brush": "frame"
+    },
+    {
+      "x": 20,
+      "y": 7,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 21,
+      "y": 7,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 22,
+      "y": 7,
+      "side": "n",
+      "brush": "frame"
+    },
+    {
+      "x": 23,
+      "y": 7,
+      "side": "n",
+      "brush": "frame"
+    },
+    {
+      "x": 24,
+      "y": 7,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 25,
+      "y": 7,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 26,
+      "y": 7,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 27,
+      "y": 7,
+      "side": "n",
+      "brush": "frame"
+    },
+    {
+      "x": 28,
+      "y": 7,
+      "side": "n",
+      "brush": "frame"
+    },
+    {
+      "x": 29,
+      "y": 7,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 30,
+      "y": 7,
+      "side": "n",
+      "brush": "glass"
+    },
+    {
+      "x": 23,
+      "y": 2,
+      "side": "n",
+      "brush": "switch",
+      "opens": "32,3w"
+    },
+    {
+      "x": 32,
+      "y": 3,
+      "side": "w",
+      "brush": "flood"
+    }
+  ],
+  "defaultFloor": "floor_tile",
+  "defaultCeil": "ceiling",
+  "sky": "favela_sky",
+  "ambient": [
+    0.36,
+    0.38,
+    0.5
+  ],
+  "fog": {
+    "color": [
+      10,
+      12,
+      22
+    ],
+    "far": 40
+  },
+  "lights": [
+    {
+      "x": 48.5,
+      "y": 35.5,
+      "radius": 3.5,
+      "color": [
+        1,
+        0.8,
+        0.5
+      ],
+      "intensity": 1
+    },
+    {
+      "x": 40.5,
+      "y": 35,
+      "radius": 5,
+      "color": [
+        0.8,
+        0.9,
+        1
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 39.5,
+      "y": 24.5,
+      "radius": 3,
+      "color": [
+        0.6,
+        0.9,
+        1
+      ],
+      "intensity": 0.9,
+      "flicker": 0.6
+    },
+    {
+      "x": 39.5,
+      "y": 17,
+      "radius": 3,
+      "color": [
+        1,
+        0.6,
+        0.3
+      ],
+      "intensity": 1
+    },
+    {
+      "x": 45.5,
+      "y": 26.5,
+      "radius": 2.5,
+      "color": [
+        1,
+        0.8,
+        0.3
+      ],
+      "intensity": 1.1
+    },
+    {
+      "x": 24.5,
+      "y": 18.5,
+      "radius": 3,
+      "color": [
+        1,
+        0.85,
+        0.2
+      ],
+      "intensity": 1.4
+    },
+    {
+      "x": 16,
+      "y": 18,
+      "radius": 4,
+      "color": [
+        1,
+        0.25,
+        0.15
+      ],
+      "intensity": 1,
+      "flicker": 0.4
+    },
+    {
+      "x": 30,
+      "y": 9.5,
+      "radius": 5,
+      "color": [
+        1,
+        0.6,
+        0.3
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 18,
+      "y": 26.5,
+      "radius": 5,
+      "color": [
+        1,
+        0.6,
+        0.3
+      ],
+      "intensity": 0.9
+    },
+    {
+      "x": 9,
+      "y": 17.5,
+      "radius": 3,
+      "color": [
+        1,
+        0.15,
+        0.1
+      ],
+      "intensity": 1.2,
+      "flicker": 0.8
+    },
+    {
+      "x": 6.5,
+      "y": 27.5,
+      "radius": 3.5,
+      "color": [
+        0.6,
+        1,
+        0.7
+      ],
+      "intensity": 0.8,
+      "flicker": 0.7
+    },
+    {
+      "x": 11.5,
+      "y": 9.5,
+      "radius": 2,
+      "color": [
+        1,
+        0.9,
+        0.2
+      ],
+      "intensity": 1.3
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "radius": 3,
+      "color": [
+        0.8,
+        0.85,
+        1
+      ],
+      "intensity": 0.8
+    },
+    {
+      "x": 23,
+      "y": 4,
+      "radius": 6,
+      "color": [
+        0.3,
+        0.6,
+        1
+      ],
+      "intensity": 1
+    },
+    {
+      "x": 33.5,
+      "y": 3,
+      "radius": 3,
+      "color": [
+        0.2,
+        1,
+        0.5
+      ],
+      "intensity": 1.6
+    }
+  ],
+  "entities": [
+    {
+      "type": "player_start",
+      "x": 49.5,
+      "y": 36.5,
+      "angle": 3.1416
+    },
+    {
+      "type": "pickup",
+      "x": 47.5,
+      "y": 34.5,
+      "name": "medkit"
+    },
+    {
+      "type": "encounter",
+      "x": 44.5,
+      "y": 36.5,
+      "group": "office"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 38.5,
+      "y": 33.5,
+      "group": "office",
+      "angle": 0.0
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 42.5,
+      "y": 37.5,
+      "group": "office",
+      "angle": 0.0
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 38.5,
+      "y": 37.5,
+      "group": "office",
+      "angle": 0.0
+    },
+    {
+      "type": "pickup",
+      "x": 40.5,
+      "y": 35.5,
+      "name": "weapon_smg"
+    },
+    {
+      "type": "pickup",
+      "x": 43.5,
+      "y": 33.5,
+      "name": "ammo_9mm"
+    },
+    {
+      "type": "pickup",
+      "x": 37.5,
+      "y": 38.5,
+      "name": "weapon_revolver"
+    },
+    {
+      "type": "prop",
+      "x": 41.5,
+      "y": 32.6,
+      "name": "crate"
+    },
+    {
+      "type": "prop",
+      "x": 37.6,
+      "y": 35.5,
+      "name": "crate"
+    },
+    {
+      "type": "encounter",
+      "x": 39.5,
+      "y": 30.5,
+      "group": "gallery"
+    },
+    {
+      "type": "encounter",
+      "x": 40.5,
+      "y": 30.5,
+      "group": "gallery"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 40.5,
+      "y": 19.5,
+      "group": "gallery",
+      "angle": 1.5708
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 42.5,
+      "y": 22.5,
+      "group": "gallery",
+      "enemy": "sprinter",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 39.5,
+      "y": 16.5,
+      "group": "gallery",
+      "angle": 1.5708
+    },
+    {
+      "type": "pickup",
+      "x": 41.5,
+      "y": 23.5,
+      "name": "medkit"
+    },
+    {
+      "type": "secret",
+      "x": 45.5,
+      "y": 26.5
+    },
+    {
+      "type": "pickup",
+      "x": 45.5,
+      "y": 26.5,
+      "name": "armor_vest"
+    },
+    {
+      "type": "pickup",
+      "x": 46.5,
+      "y": 27.5,
+      "name": "ammo_9mm"
+    },
+    {
+      "type": "pickup",
+      "x": 47.5,
+      "y": 25.5,
+      "name": "ammo_shells"
+    },
+    {
+      "type": "encounter",
+      "x": 37.5,
+      "y": 15.5,
+      "group": "rim"
+    },
+    {
+      "type": "encounter",
+      "x": 37.5,
+      "y": 16.5,
+      "group": "rim"
+    },
+    {
+      "type": "encounter",
+      "x": 37.5,
+      "y": 17.5,
+      "group": "rim"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 14.5,
+      "y": 9.5,
+      "group": "rim",
+      "angle": 0.0
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 24.5,
+      "y": 27.5,
+      "group": "rim",
+      "angle": 0.0
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 34.5,
+      "y": 26.5,
+      "group": "rim",
+      "angle": -1.5708
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 31.5,
+      "y": 9.5,
+      "group": "rim",
+      "angle": 0.0
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 19.5,
+      "y": 4.5,
+      "group": "rim",
+      "enemy": "electrician",
+      "angle": 1.5708
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 28.5,
+      "y": 4.5,
+      "group": "rim",
+      "enemy": "electrician",
+      "angle": 1.5708
+    },
+    {
+      "type": "pickup",
+      "x": 35.5,
+      "y": 27.5,
+      "name": "weapon_revolver"
+    },
+    {
+      "type": "pickup",
+      "x": 34.5,
+      "y": 8.5,
+      "name": "medkit"
+    },
+    {
+      "type": "pickup",
+      "x": 13.5,
+      "y": 27.5,
+      "name": "ammo_shells"
+    },
+    {
+      "type": "prop",
+      "x": 34.5,
+      "y": 11.5,
+      "name": "barrel"
+    },
+    {
+      "type": "prop",
+      "x": 35.5,
+      "y": 25.5,
+      "name": "barrel"
+    },
+    {
+      "type": "prop",
+      "x": 18.5,
+      "y": 8.5,
+      "name": "barrel_fire"
+    },
+    {
+      "type": "prop",
+      "x": 26.5,
+      "y": 27.5,
+      "name": "barrel_fire"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 13.5,
+      "group": "pit"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 14.5,
+      "group": "pit"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 15.5,
+      "group": "pit"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 16.5,
+      "group": "pit"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 17.5,
+      "group": "pit"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 18.5,
+      "group": "pit"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 19.5,
+      "group": "pit"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 20.5,
+      "group": "pit"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 21.5,
+      "group": "pit"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 22.5,
+      "group": "pit"
+    },
+    {
+      "type": "encounter",
+      "x": 32.5,
+      "y": 23.5,
+      "group": "pit"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 14.5,
+      "y": 18.5,
+      "group": "pit",
+      "enemy": "bruiser",
+      "angle": 0.0
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 19.5,
+      "y": 16.5,
+      "group": "pit",
+      "angle": 0.0
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 19.5,
+      "y": 20.5,
+      "group": "pit",
+      "angle": 0.0
+    },
+    {
+      "type": "encounter",
+      "x": 24.5,
+      "y": 18.5,
+      "group": "drain"
+    },
+    {
+      "type": "encounter",
+      "x": 23.5,
+      "y": 18.5,
+      "group": "drain"
+    },
+    {
+      "type": "encounter",
+      "x": 25.5,
+      "y": 18.5,
+      "group": "drain"
+    },
+    {
+      "type": "encounter",
+      "x": 24.5,
+      "y": 17.5,
+      "group": "drain"
+    },
+    {
+      "type": "encounter",
+      "x": 24.5,
+      "y": 19.5,
+      "group": "drain"
+    },
+    {
+      "type": "pickup",
+      "x": 24.5,
+      "y": 18.5,
+      "name": "keycard_yellow"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 18.5,
+      "y": 13.5,
+      "group": "drain",
+      "ambush": true
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 30.5,
+      "y": 13.5,
+      "group": "drain",
+      "ambush": true
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 18.5,
+      "y": 23.5,
+      "group": "drain",
+      "ambush": true
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 30.5,
+      "y": 23.5,
+      "group": "drain",
+      "ambush": true
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 9.5,
+      "y": 17.5,
+      "group": "drain",
+      "enemy": "sprinter",
+      "angle": 0.0
+    },
+    {
+      "type": "pickup",
+      "x": 31.5,
+      "y": 18.5,
+      "name": "ammo_9mm"
+    },
+    {
+      "type": "pickup",
+      "x": 13.5,
+      "y": 23.5,
+      "name": "medkit"
+    },
+    {
+      "type": "encounter",
+      "x": 6.5,
+      "y": 23.5,
+      "group": "maze"
+    },
+    {
+      "type": "encounter",
+      "x": 7.5,
+      "y": 23.5,
+      "group": "maze"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 2.5,
+      "y": 30.5,
+      "group": "maze",
+      "enemy": "sprinter",
+      "angle": -1.5708
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 9.5,
+      "y": 30.5,
+      "group": "maze",
+      "enemy": "sprinter",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 3.5,
+      "y": 25.5,
+      "group": "maze",
+      "angle": 0.0
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 5.5,
+      "y": 29.5,
+      "group": "maze",
+      "angle": 0.0
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 10.5,
+      "y": 25.5,
+      "group": "maze",
+      "angle": 3.1416
+    },
+    {
+      "type": "pickup",
+      "x": 2.5,
+      "y": 28.5,
+      "name": "medkit"
+    },
+    {
+      "type": "pickup",
+      "x": 10.5,
+      "y": 30.5,
+      "name": "weapon_revolver"
+    },
+    {
+      "type": "pickup",
+      "x": 5.5,
+      "y": 26.5,
+      "name": "armor_vest"
+    },
+    {
+      "type": "encounter",
+      "x": 10.5,
+      "y": 9.5,
+      "group": "stairs"
+    },
+    {
+      "type": "encounter",
+      "x": 11.5,
+      "y": 9.5,
+      "group": "stairs"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 6.5,
+      "y": 3.5,
+      "group": "stairs",
+      "enemy": "electrician",
+      "angle": 1.5708
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 9.5,
+      "y": 2.5,
+      "group": "stairs",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 7.5,
+      "y": 9.5,
+      "group": "stairs",
+      "angle": 0.0
+    },
+    {
+      "type": "pickup",
+      "x": 5.5,
+      "y": 10.5,
+      "name": "medkit"
+    },
+    {
+      "type": "encounter",
+      "x": 15.5,
+      "y": 2.5,
+      "group": "control"
+    },
+    {
+      "type": "encounter",
+      "x": 15.5,
+      "y": 3.5,
+      "group": "control"
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 24.5,
+      "y": 3.5,
+      "group": "control",
+      "angle": 3.1416
+    },
+    {
+      "type": "zombie_spawn",
+      "x": 29.5,
+      "y": 5.5,
+      "group": "control",
+      "angle": 3.1416
+    },
+    {
+      "type": "pickup",
+      "x": 17.5,
+      "y": 5.5,
+      "name": "ammo_9mm"
+    },
+    {
+      "type": "pickup",
+      "x": 30.5,
+      "y": 2.5,
+      "name": "medkit"
+    },
+    {
+      "type": "exit",
+      "x": 35.5,
+      "y": 2.5,
+      "hint": "Open the floodgate from the control room"
+    },
+    {
+      "type": "exit",
+      "x": 35.5,
+      "y": 3.5,
+      "hint": "Open the floodgate from the control room"
+    },
+    {
+      "type": "exit",
+      "x": 35.5,
+      "y": 4.5,
+      "hint": "Open the floodgate from the control room"
+    }
+  ]
+}

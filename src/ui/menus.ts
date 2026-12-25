@@ -7,12 +7,38 @@ export interface MenuStats {
   kills: number;
   score: number;
   time: number;
+  /** Placed enemies, shown as kills out of this when set. */
+  enemies?: number;
+  secrets?: number;
+  secretTotal?: number;
+}
+
+/** An episode as the title screen lists it. */
+export interface MenuEpisode {
+  name: string;
+  maps: { id: string; name: string }[];
+}
+
+/** Where the loaded level sits in a campaign. */
+export interface MenuLevelInfo {
+  /** Shown above the level name, e.g. "Episode 1: Blackout · Map 2 of 5". */
+  episode?: string;
+  name: string;
+  objective?: string;
+  /** Name of the next campaign level. Victory offers to continue when set. */
+  next?: string;
+  /** The final campaign level. Victory reports the episode as complete. */
+  last?: boolean;
 }
 
 export interface MenuCallbacks {
   onStart(): void;
   onResume(): void;
   onRestart(): void;
+  /** Continue to the next campaign level. */
+  onNext?(): void;
+  /** Start a level picked on the title screen, with a fresh loadout. */
+  onPickLevel?(id: string): void;
   onSettingsChanged(s: Settings): void;
 }
 
@@ -54,6 +80,9 @@ export class Menus {
   private current: MenuScreen | null = null;
   private settingsReturn: MenuScreen = 'pause';
   private readonly statEls = new Map<MenuScreen, Record<string, HTMLElement>>();
+  private levelEls?: { episode: HTMLElement; name: HTMLElement; objective: HTMLElement };
+  private episodeCard?: HTMLElement;
+  private victoryEls?: { title: HTMLElement; tagline: HTMLElement; next: HTMLButtonElement; restart: HTMLButtonElement };
 
   constructor(
     root: HTMLElement,
@@ -90,11 +119,49 @@ export class Menus {
     if (screen === 'gameover' || screen === 'victory') this.fillStats(screen, stats);
     if (screen === 'settings') this.syncSettingsUI();
     if (screen) {
-      const first = this.screens.get(screen)?.querySelector<HTMLElement>('.dg-btn.primary');
+      const first = this.screens.get(screen)?.querySelector<HTMLElement>('.dg-btn.primary:not([hidden])');
       first?.focus({ preventScroll: true });
     } else if (document.activeElement instanceof HTMLElement && this.layer.contains(document.activeElement)) {
       document.activeElement.blur();
     }
+  }
+
+  /** Show the level and campaign position on the title screen and set up the victory actions. */
+  setLevel(info: MenuLevelInfo) {
+    if (this.levelEls) {
+      this.levelEls.episode.textContent = info.episode ?? '';
+      this.levelEls.name.textContent = info.name;
+      this.levelEls.objective.textContent = info.objective ?? '';
+    }
+    const v = this.victoryEls;
+    if (!v) return;
+    v.next.hidden = !info.next;
+    if (info.next) v.next.textContent = 'Next: ' + info.next;
+    v.restart.className = 'dg-btn ' + (info.next ? 'small' : 'primary big');
+    v.title.textContent = info.last ? 'EPISODE COMPLETE' : info.next ? 'LEVEL CLEAR' : 'VICTORY';
+    v.tagline.textContent = info.last ? 'The grid is back online. For now.' : info.next ? info.name + ' is behind you.' : 'You made it out alive.';
+  }
+
+  /** List the episodes on the title screen. Selecting a tab shows its maps; picking a map loads it. */
+  setEpisodes(episodes: MenuEpisode[], current: string | null) {
+    const card = this.episodeCard;
+    if (!card) return;
+    card.replaceChildren();
+    card.hidden = !episodes.length;
+    el('div', 'dg-card-title', card, 'EPISODES');
+    const tabs = el('div', 'dg-episode-tabs', card);
+    const list = el('div', 'dg-episode-maps', card);
+    const show = (index: number) => {
+      tabs.querySelectorAll('button').forEach((b, i) => b.classList.toggle('active', i === index));
+      list.replaceChildren();
+      episodes[index].maps.forEach((map, i) => {
+        const b = this.button(list, `${i + 1}. ${map.name}`, () => this.cb.onPickLevel?.(map.id), 'small dg-map');
+        b.classList.toggle('current', map.id === current);
+        b.dataset.level = map.id;
+      });
+    };
+    episodes.forEach((ep, i) => this.button(tabs, ep.name, () => show(i), 'small dg-episode'));
+    show(Math.max(0, episodes.findIndex(ep => ep.maps.some(m => m.id === current))));
   }
 
   /* ------------------------------ builders ------------------------------ */
@@ -127,11 +194,20 @@ export class Menus {
     const s = this.screen('title');
     this.logo(s);
     el('div', 'dg-tagline', s, 'Hold the line. Survive the grid.');
+    const level = el('div', 'dg-level', s);
+    this.levelEls = {
+      episode: el('div', 'dg-level-episode', level),
+      name: el('div', 'dg-level-name', level),
+      objective: el('div', 'dg-level-objective', level),
+    };
     const actions = el('div', 'dg-actions', s);
     this.button(actions, 'Click to start', () => this.cb.onStart(), 'primary big');
     this.button(actions, 'Settings', () => this.show('settings'), 'small');
 
-    const card = el('div', 'dg-card dg-controls', s);
+    const row = el('div', 'dg-title-row', s);
+    this.episodeCard = el('div', 'dg-card dg-episodes', row);
+    this.episodeCard.hidden = true;
+    const card = el('div', 'dg-card dg-controls', row);
     el('div', 'dg-card-title', card, 'CONTROLS');
     const grid = el('div', 'dg-controls-grid', card);
     for (const [keys, action] of CONTROLS) {
@@ -243,12 +319,13 @@ export class Menus {
 
   private buildEnd(kind: 'gameover' | 'victory') {
     const s = this.screen(kind, kind);
-    el('div', 'dg-end-title', s, kind === 'gameover' ? 'YOU DIED' : 'VICTORY');
-    el('div', 'dg-tagline', s, kind === 'gameover' ? 'The grid claimed another one.' : 'You made it out alive.');
+    const title = el('div', 'dg-end-title', s, kind === 'gameover' ? 'YOU DIED' : 'VICTORY');
+    const tagline = el('div', 'dg-tagline', s, kind === 'gameover' ? 'The grid claimed another one.' : 'You made it out alive.');
     const card = el('div', 'dg-card dg-stats', s);
     const els: Record<string, HTMLElement> = {};
     for (const [k, label] of [
       ['kills', 'Kills'],
+      ['secrets', 'Secrets'],
       ['score', 'Score'],
       ['time', 'Time'],
     ] as const) {
@@ -258,14 +335,21 @@ export class Menus {
     }
     this.statEls.set(kind, els);
     const actions = el('div', 'dg-actions', s);
-    this.button(actions, 'Restart', () => this.cb.onRestart(), 'primary big');
+    if (kind === 'victory') {
+      const next = this.button(actions, 'Next level', () => this.cb.onNext?.(), 'primary big');
+      next.hidden = true;
+      const restart = this.button(actions, 'Restart', () => this.cb.onRestart(), 'primary big');
+      this.victoryEls = { title, tagline, next, restart };
+    } else this.button(actions, 'Restart', () => this.cb.onRestart(), 'primary big');
   }
 
   private fillStats(kind: MenuScreen, stats?: MenuStats) {
     const e = this.statEls.get(kind);
     if (!e) return;
     const st = stats ?? { kills: 0, score: 0, time: 0 };
-    e.kills.textContent = String(st.kills);
+    e.kills.textContent = st.enemies ? `${st.kills} / ${st.enemies}` : String(st.kills);
+    e.secrets.textContent = `${st.secrets ?? 0} / ${st.secretTotal ?? 0}`;
+    e.secrets.parentElement!.hidden = !st.secretTotal;
     e.score.textContent = Math.floor(st.score).toLocaleString('en-US');
     e.time.textContent = formatTime(st.time);
   }

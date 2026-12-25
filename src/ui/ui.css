@@ -1101,3 +1101,66 @@
   color: #f4efe3;
   -webkit-text-stroke: calc(var(--u) * 0.6) #000;
 }
+
+/* Campaign position on the title screen */
+.dg-menu [hidden] {
+  display: none !important;
+}
+.dg-level {
+  text-align: center;
+  margin-top: calc(var(--u) * 6);
+}
+.dg-level-episode {
+  font-size: calc(var(--u) * 12);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #8f7f76;
+}
+.dg-level-name {
+  font-size: calc(var(--u) * 26);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f2e4d8;
+  margin-top: calc(var(--u) * 4);
+}
+.dg-level-objective {
+  font-size: calc(var(--u) * 13);
+  color: #b9a79c;
+  margin-top: calc(var(--u) * 4);
+}
+
+/* Episode picker beside the controls on the title screen */
+.dg-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--u) * 22);
+}
+.dg-title-row .dg-controls-grid {
+  grid-template-columns: repeat(2, auto);
+}
+.dg-episodes {
+  min-width: calc(var(--u) * 300);
+}
+.dg-episode-tabs,
+.dg-episode-maps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 8);
+}
+.dg-episode-maps {
+  flex-direction: column;
+  margin-top: calc(var(--u) * 12);
+}
+.dg-btn.dg-episode,
+.dg-btn.dg-map {
+  font-size: calc(var(--u) * 12);
+  padding: calc(var(--u) * 8) calc(var(--u) * 14);
+  text-align: left;
+}
+.dg-btn.dg-episode:not(.active) {
+  opacity: 0.55;
+}
+.dg-btn.dg-map.current {
+  color: var(--gold);
+  border-color: var(--gold);
+}

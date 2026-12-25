@@ -29,6 +29,8 @@ export interface HitInfo {
 
 /** Anything bullets can hit (zombies, explosive barrels...). */
 export interface Actor {
+  /** Roster name for enemies (possessed, sprinter, electrician, bruiser). */
+  readonly enemy?: string;
   x: number;
   y: number;
   /** Collision/hit radius in world units. */

@@ -625,6 +625,10 @@ export class Zombie implements Actor {
     this.hitDealt = false;
   }
 
+  get enemy() {
+    return this.preview.electric ? 'electrician' : this.kind;
+  }
+
   /** Stand where the level placed it until roused. */
   get idle() {
     return this.state === 'idle';

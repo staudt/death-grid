@@ -13,7 +13,11 @@ npm run build      # BASE_PATH=/<repo>/ npm run build for GitHub Pages
 
 Vite 8 needs Node 20.19+ or 22.12+.
 
-[Moonrise Market](http://localhost:5173/) is the default level. Climb the blue-lit stairs, turn left into the apartment and take the right-hand passage into the market. Collect the revolver near the start, the shotgun on the stairs and the SMG in the passage. Turn right at the coolers, then left into the plaza. Clear all five fights and enter the green garage on the far side. Use `/?level=mercado` for a direct link. `/?level=alley` is the original v1-format sandbox.
+The game opens on [Episode 1: Blackout](http://localhost:5173/). The title screen lists the episodes: pick **Test levels** for Moonrise Market, Freight Loop and the other sandbox maps.
+
+[Moonrise Market](http://localhost:5173/?level=mercado): climb the blue-lit stairs, turn left into the apartment and take the right-hand passage into the market. Collect the revolver near the start, the shotgun on the stairs and the SMG in the passage. Turn right at the coolers, then left into the plaza. Clear all five fights and enter the green garage on the far side. Use `/?level=mercado` for a direct link. `/?level=alley` is the original v1-format sandbox.
+
+The five-map episode [Blackout](http://localhost:5173/?level=blackout1) is the default: start with the .38 in a rainy substation and finish with the full arsenal in Grid Control. Use **Next** on the victory screen to carry your health, armor and weapons into the following map. See [the gameplay reference](docs/GAMEPLAY.md#campaign) for the maps and campaign rules.
 
 Play [Freight Loop](http://localhost:5173/?level=freight) for five encounters with 25 Possessed, two Sprinters, two Electricians and a Bruiser. Follow the amber lights through the loading yard and tiled passage. Climb the stairs between the burning barrels, turn left and clear the roof. Walk into the green bay to finish.
 
@@ -50,6 +54,8 @@ Enemies start idle and fight only what they see. Each one watches a cone in fron
 To alert a group from a specific location, place an **Encounter trigger** and give it the same group as the enemy markers. Crossing it sends the group to look at the trigger. When any member becomes alert, the rest of its group follows its lead. Blank group fields share the default group.
 
 Place an **Exit trigger** where the player should finish. Every encounter group must have fired and every enemy must be dead before an exit grants victory. The first nonempty **Exit hint** supplies the final HUD instruction for the route. In JSON, use entity types `encounter`, `zombie_spawn` and `exit`, with optional string fields `group` on encounters and spawns and `hint` on exits. Triggers cover their entire cell.
+
+Tick **Ambush** on an enemy spawn to hide it until its group is roused; it then rises from the floor hunting the player. In JSON this is `"ambush": true`, and the group needs an encounter trigger. **Objects → Secret area** places a `secret` cell that counts toward the end stats. A level's optional `loadout` gives its starting kit when it is not entered from the previous campaign level, for example `"loadout": { "weapons": ["pistol", "shotgun"], "ammo": { "SHELLS": 16 }, "armor": 25 }`.
 
 In JSON, `enemy` on a `zombie_spawn` accepts `possessed` (default), `sprinter`, `electrician` or `bruiser`. The four preview overrides still replace every enemy for that run.
 
@@ -95,7 +101,7 @@ Open `/?level=testbed` for the engine test room. The sliding door sits beside th
 | Use / open door | F |
 | Switch weapon | 1–6 or mouse wheel |
 | Draw machete | 1 (starting weapon) |
-| Draw .38 revolver | 2 (six rounds, unlimited reserve) |
+| Draw .38 revolver | 2 (six rounds; extra revolvers and enemy drops refill it) |
 | Draw shotgun | 3 |
 | Draw SMG | 4 |
 | Pause | Esc |

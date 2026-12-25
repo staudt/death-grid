@@ -25,13 +25,28 @@ Planned work for Dead Grid. Update the **Status** table when a phase starts or f
 | C2 Game data as content | Backlog | Weapons, enemies and sfx as pack data. Once the new theme is decided |
 | AI1 Enemy perception | Done | Placed enemies see in a cone, hear noise, search when alerted and attack only what they see. Crouching, sneak attacks and corpse sightings support stealth |
 | Linear campaign cleanup | Done | Survival waves, unused enemy atlases and placeholder weapon art retired; feature notes moved to [GAMEPLAY.md](GAMEPLAY.md) |
-| G1 Campaign progression | Next | Ordered levels, a Next level action and loadout carried between levels |
+| G1 Campaign progression | Done | Episodes with a title-screen picker, Next level, carried loadout, kills out of total and secrets on the end screen |
+| Episode 1: Blackout | Done | Five maps (`blackout1`–`blackout5`) from a .38 start to the full arsenal, one new enemy type per map, keycards, ambushes and secrets |
 | [P1–P5 Performance](PERFORMANCE.md) | Backlog | Measure frame pacing on desktop and laptop before choosing renderer changes |
 | A Art pipeline & polish | In progress | Machete-only start and three firearm pickups on all seven maps. Player and Bruiser tracers have wider, glowing tips. Matching SMG recoil from the hip and down sights, lower hip position, clear iron sights and inspection playable. Pickup, scenery and SMG sheets complete. Faster close-range shocks, faster tracking minigun bursts and four-way enemy sprites playable. Enemy infighting, charged kicks and stronger sprint and jump kicks playable. Compact bitmap HUD with four visible injury stages playable. Automatic reloads, last-magazine warnings and crowd collision playable. Slot 1 machete supports the three-swing combo, charged chops, sprint attacks and jump attacks. Electrician volleys, Sprinter follow-up attacks, Bruiser hip fire, kick recovery, seated knockdowns and distinct death poses playable in preview. Shotgun iron sights and raised reload, inspection for the shotgun and six-shot .38, collectible .38, stronger headshot blood spray and cumulative leg knockdowns playable |
 
 L1–L5 run in order. C1 can happen any time before L5 (the editor needs its catalog). The F phases come after L5, in any order. C2 and the A items can be done at any time.
 
 ## Where we left off
+
+**Episode 1: Blackout (2026-12-25).** Five campaign maps in `src/content/levels/blackout1.json`–`blackout5.json`, listed in `pack.campaign` (`src/content/index.ts`). New modules and fields:
+
+- `src/game/campaign.ts`: `Loadout`, `campaignStep`, `saveCarry` and `readCarry`. `Weapons.snapshot()` and `restore()` move the inventory; `Game.carry()` adds health and armor. `main.ts` saves the carry on **Next** and the next page reads it.
+- Level fields: optional `loadout`. Entity fields: `"ambush": true` on `zombie_spawn` (held back by `Route` until the group is roused, then spawned as hunters) and a new `secret` entity type. The editor has an Ambush checkbox and a Secret area object.
+- `Route` now counts a group as cleared when all its placed members die unroused (stealth kills used to lock the exit).
+- `src/content/campaign.test.ts` walks every campaign map without jumping, collecting keys and pressing switches, and checks that the exit, each encounter and every pickup and secret are reachable.
+- The maps were laid out with a throwaway Python script; the JSON is the source of truth now. Edit them in the editor.
+
+**Ammo and episodes (same day).** The .38 is finite (24 on pickup, drops from every enemy type, placed revolvers as ammo) and the shotgun comes with a full load plus six. `pack.campaign` became `pack.episodes`: Blackout first (the default, so `/` opens `blackout1`) and Test levels with every older map. The title screen's Episodes card picks any map and clears the carry.
+
+Not yet done: none of the five maps has been played by hand start to finish, so balance (ammo, health, Bruiser fights in maps 4 and 5) is a first pass. A dedicated .38 ammo box sprite would read better than reusing the revolver pickup (Astra). Open owner question: keep score?
+
+**Known test issues:** `a low .38 hit trips a nearby Possessed…` fails about three runs in four on a clean checkout of 5af0df2 too (the follow-up headshot misses). In the browser suite, the two kick specs (`the Bruiser kick holds fire…`, `a kick blocks held fire…`) also fail on a clean checkout of 5af0df2. `Moonrise Market connects every fight` is flaky on both: the first Mercado group can spot the player during the real-time wait before the scripted walk, which merges the first two groups.
 
 **Phase change: linear campaign (2026-12-22).** The game is becoming a linear, Doom-like run of levels. The cleanup for it is done:
 
@@ -41,7 +56,7 @@ L1–L5 run in order. C1 can happen any time before L5 (the editor needs its cat
 - Feature notes moved out of this handoff into [the gameplay reference](GAMEPLAY.md). Keep this section to what the next session needs.
 - [AGENTS.md](../AGENTS.md) now covers working alongside Astra, which produces the image assets. Untracked sheets in `assets/sheets/` and `assets/concept/` (bruiser-center, bruiser-march, possessed-rake, revolver-idle and others) are older drafts that nothing references. They are left untouched for their owner to keep or delete.
 
-**Next: G1 Campaign progression** (not started). Today one level loads per page through `?level=`, and victory ends the run. Proposed steps:
+**G1 Campaign progression** (steps 1–2 done with Episode 1, above). Original plan:
 
 1. An ordered campaign list in the content pack (Mercado → Freight Loop → Rooftops to start) and a "Next level" action on the victory screen.
 2. Carry health, armor, weapons and ammo between levels, with a fresh loadout on a new game or restart from the first level.

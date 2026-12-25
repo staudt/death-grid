@@ -6,7 +6,21 @@ Current behaviour of shipped systems. Update the relevant section when a change 
 
 Every level plays as Explore: placed enemies, one-shot encounter groups, switches and exits. Pick a level with `/?level=<name>`.
 
-**Moonrise Market.** The default is now [mercado](http://localhost:5173/?level=mercado). Edit it in the [level editor](http://localhost:5173/tools/editor.html?level=mercado). Two enemies meet the player on the steps, two at the landing and three in the apartment. The SMG is in the passage before the market fight. The plaza has 16 Possessed, two Sprinters, one Electrician and one Bruiser. Clear all groups and reach the green garage.
+**Episodes.** The pack lists episodes in `pack.episodes`; the first is the default, so `/` opens its first map. The title screen's Episodes card shows a tab per episode and its maps. Picking a map loads it with that level's own loadout (any carried loadout is dropped). **Test levels** holds Moonrise Market, Freight Loop, Rooftop Escape, the two favela studies, Testbed and Alley in that order.
+
+**Episode 1: Blackout.** Five campaign maps, starting at [blackout1](http://localhost:5173/?level=blackout1). Each adds one enemy type and the arsenal grows toward the finale:
+
+| Map | Name | New threat | Weapons | Key ideas |
+|---|---|---|---|---|
+| 1 | Substation 9 | Possessed (20) | Start with the .38. Shotgun in a secret | Rainy lot, a yard seen through a fence, a control room with windows over it, a balcony drop, gate switch |
+| 2 | Line 4 | Sprinter (21) | Shotgun in the ticket booth | Metro station, track pit, red keycard in the north tunnel springs an ambush, stairs up to a street exit |
+| 3 | Morro | Electrician (34) | SMG in a secret | Favela hillside on four tiers, snipers on lajes, blue keycard ambush in a house, blue gate to the top |
+| 4 | Reservoir | Bruiser (30) | SMG in the pump office | Drained pit with the Bruiser and the yellow keycard, filter maze, control room switch opens the floodgate |
+| 5 | Grid Control | All four (59) | Full arsenal | Hub with three keycard wings, an airlock with red, blue and yellow doors, core arena finale |
+
+Every map has one or two secrets (a door textured like the wall, or a crawl vent). The level files are ordinary v2 JSON and open in the editor.
+
+**Moonrise Market.** Play [mercado](http://localhost:5173/?level=mercado) from the Test levels episode. Edit it in the [level editor](http://localhost:5173/tools/editor.html?level=mercado). Two enemies meet the player on the steps, two at the landing and three in the apartment. The SMG is in the passage before the market fight. The plaza has 16 Possessed, two Sprinters, one Electrician and one Bruiser. Clear all groups and reach the green garage.
 
 **Freight Loop.** Play `/?level=freight` for 30 enemies across receiving (6), dispatch (5), the substation (8), gantry (4) and rooftop (7). Follow the amber lights to the green bay. The 25 Possessed, two Sprinters, two Electricians and one Bruiser replace the mixed legacy roster. Unnamed spawns on older maps use Possessed.
 
@@ -21,6 +35,18 @@ Every level plays as Explore: placed enemies, one-shot encounter groups, switche
 **Testbed.** `/?level=testbed` is the height and edge test level (stairs, pit, platform, crawl vent, railing, chain-link fence, breakable window, edge door and switch). It is an Explore level.
 
 **Alley.** `/?level=alley` is a v1-format sandbox map ("Rainy Alley", objective "Clear the alley"). Its seven old spawn cells now hold idle Possessed.
+
+## Campaign
+
+The pack's `campaign` lists levels in order. The title screen shows the episode and map number. On victory, **Next** loads the following level and carries health, armor, weapons, loaded rounds, spare ammo and the drawn weapon (session storage, read only by that level). Restart and death replay the level with the loadout it was entered with. A level opened directly, or the first map, uses its own `loadout` field (weapon ids `pistol`, `shotgun`, `smg`; ammo by type `SHELLS`, `9MM`; `health`, `armor`), or the machete alone if it has none. The last map's victory reads EPISODE COMPLETE. End stats show kills out of placed enemies and secrets found.
+
+**Ammo scarcity.** A newly found .38 comes with 24 rounds (six loaded, 18 spare, reserve capped at 48) and a shotgun with a full load plus six shells. Picking up a revolver you already own adds six rounds, so placed revolvers double as .38 ammo. Every kill can drop a revolver: 30% for Possessed, 50% for Sprinters and Electricians, always for Bruisers (`REVOLVER_DROP` in `src/game/game.ts`). The older random drops (shells, medkits, 9mm with the SMG) still apply. Blackout maps carry three to six placed revolvers and fewer shell and 9mm boxes.
+
+**Ambushes.** A `zombie_spawn` with `"ambush": true` stays hidden until its group is roused, then rises from the floor already hunting the player. Validation requires an encounter trigger (or a placed member) in the group. In the editor, select the spawn and tick Ambush; hidden spawns draw faded.
+
+**Secrets.** An entity of type `secret` marks a cell. Entering it shows SECRET FOUND and counts toward the end stats. Place one with Objects → Secret area.
+
+**Silent clears.** A group whose placed members all die before it is roused counts as cleared, so stealth kills can no longer lock the exit.
 
 ## Player movement & melee
 
@@ -38,7 +64,7 @@ Every level plays as Explore: placed enemies, one-shot encounter groups, switche
 
 **Machete-only start.** New runs and restarts begin in slot 1. All seven shipped maps have visible .38, shotgun and SMG pickups. Use Objects in the editor to place them on custom maps. Existing custom levels that use `ammo_9mm` to unlock the SMG now need an explicit `weapon_smg` pickup. Ammo boxes only add reserves. Rebuild the pickup frames from the HUD sheet with `npm run sprites -- props`.
 
-**.38 revolver.** Press 2 to draw it, I to [inspect the closed cylinder](../assets/concept/revolver-inspect.gif), right-click to aim and R to reload. The rear notch and red post align at screen center. Reloading raises the cylinder and brings the weapon 20% closer in the view. Six rounds, unlimited reserve, 36 base damage and 0.34 seconds between shots. The 1.5-second [speedloader reload](../assets/concept/revolver-action.gif) seats all six together. Switching before that point preserves the old count. Switching after it keeps the refill. Preview in `/tools/weapon-preview.html#weapon=revolver` or step through the atlas in `/tools/sprites/preview.html`. Rebuild with `npx tsx tools/sprites/revolver.ts`.
+**.38 revolver.** Press 2 to draw it, I to [inspect the closed cylinder](../assets/concept/revolver-inspect.gif), right-click to aim and R to reload. The rear notch and red post align at screen center. Reloading raises the cylinder and brings the weapon 20% closer in the view. Six rounds, a 48-round reserve, 36 base damage and 0.34 seconds between shots. The 1.5-second [speedloader reload](../assets/concept/revolver-action.gif) seats all six together. Switching before that point preserves the old count. Switching after it keeps the refill. Preview in `/tools/weapon-preview.html#weapon=revolver` or step through the atlas in `/tools/sprites/preview.html`. Rebuild with `npx tsx tools/sprites/revolver.ts`.
 
 **Shotgun.** Slot 3 has low iron sights and no side saddle. Fire twice and press R to see the [raised reload](../assets/concept/shotgun-action.gif). The support hand loads one red shell per cycle. Press I to [inspect the shotgun](../assets/concept/shotgun-inspect.gif). Aiming, shooting, reloading and switching interrupt the pose. Right-click aligns the brass bead between the rear sight ears at screen center. Preview at `/tools/weapon-preview.html#weapon=shotgun` and rebuild with `npm run sprites -- shotgun`.
 

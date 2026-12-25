@@ -111,6 +111,11 @@ interface LevelCommon {
   /** Every level plays as Explore. Kept so older files, including legacy 'waves' maps, still load. */
   mode?: 'explore' | 'waves';
   objective?: string;
+  /**
+   * Starting kit when the level isn't entered from the previous campaign level. Interpreted by the
+   * game: weapon ids, spare ammo by type, health and armor. Omitted = machete only.
+   */
+  loadout?: { weapons?: string[]; ammo?: Record<string, number>; health?: number; armor?: number };
   rows: string[];
   defaultFloor: string;
   defaultCeil: string | null;

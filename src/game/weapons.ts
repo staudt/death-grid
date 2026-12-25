@@ -107,7 +107,7 @@ export const WEAPON_DEFS: readonly WeaponDef[] = [
     name: '.38 REVOLVER',
     ammoType: '.38',
     magSize: 6,
-    reserveMax: -1,
+    reserveMax: 48,
     damage: 36,
     headMultiplier: 2.5,
     pellets: 1,
@@ -605,7 +605,18 @@ export interface WeaponHud {
   weapons: { slot: number; name: string; owned: boolean; active: boolean }[];
 }
 
-const GIVE_RESERVE: Record<string, number> = { smg: 90, shotgun: 12, pistol: 0 };
+/** Spare rounds with a newly found gun: the .38 comes with 24 in all and the shotgun with a full load plus six. */
+const GIVE_RESERVE: Record<string, number> = { smg: 90, shotgun: 6, pistol: 18 };
+/** Spare rounds from a gun already owned (another revolver on the floor or an enemy's drop). */
+const DUPLICATE_RESERVE: Record<string, number> = { smg: 90, shotgun: 6, pistol: 6 };
+
+/** Weapon ids are machete, pistol (the .38), shotgun and smg. Ammo is keyed by type (SHELLS, 9MM). */
+export interface WeaponLoadout {
+  weapons: string[];
+  ammo: Record<string, number>;
+  mags: Record<string, number>;
+  current: string;
+}
 
 export class Weapons {
   private readonly defs = WEAPON_DEFS;
@@ -722,13 +733,43 @@ export class Weapons {
     const i = this.defs.findIndex((d) => d.id === id);
     if (i < 0) return false;
     const d = this.defs[i];
+    if (this.owned[i]) return this.addAmmo(d.ammoType, DUPLICATE_RESERVE[id] ?? d.magSize);
     const reserve = GIVE_RESERVE[id] ?? d.magSize;
-    if (this.owned[i]) return this.addAmmo(d.ammoType, reserve);
     this.owned[i] = true;
     this.cores[i].mag = d.startMag;
     this.pool.add(d.ammoType, reserve);
     this.requestSwitch(i);
     return true;
+  }
+
+  /** Owned weapons, loaded rounds and spare ammo, for carrying into the next level. */
+  snapshot(): WeaponLoadout {
+    const ammo: Record<string, number> = {};
+    const mags: Record<string, number> = {};
+    for (const [i, d] of this.defs.entries()) {
+      if (!this.owned[i]) continue;
+      if (d.magSize > 0) mags[d.id] = this.cores[i].mag;
+      if (d.reserveMax >= 0 && d.ammoType) ammo[d.ammoType] = this.pool.amount(d.ammoType);
+    }
+    return {
+      weapons: this.defs.filter((_, i) => this.owned[i]).map((d) => d.id),
+      ammo, mags, current: this.defs[this.pending ?? this.cur].id,
+    };
+  }
+
+  /** Replace the inventory without animation. Unknown ids are ignored and the machete is always kept. */
+  restore(l: Partial<WeaponLoadout>) {
+    this.reset();
+    for (const [i, d] of this.defs.entries()) {
+      if (!l.weapons?.includes(d.id)) continue;
+      this.owned[i] = true;
+      this.cores[i].mag = Math.min(d.magSize, Math.max(0, l.mags?.[d.id] ?? d.startMag));
+      if (l.ammo?.[d.ammoType] === undefined) this.pool.add(d.ammoType, GIVE_RESERVE[d.id] ?? 0);
+    }
+    for (const [type, n] of Object.entries(l.ammo ?? {})) this.pool.set(type, n);
+    const pick = this.defs.findIndex((d, i) => d.id === l.current && this.owned[i]);
+    // Default to the highest-slot firearm, as if it was the last one picked up.
+    this.cur = pick >= 0 ? pick : this.owned.lastIndexOf(true);
   }
 
   /** Each run starts with just the machete. */

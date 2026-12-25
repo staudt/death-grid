@@ -244,7 +244,9 @@ describe('magazine weapons', () => {
   });
 
   it('reloads all six chambers together and keeps seated rounds through a switch', () => {
-    const core = new WeaponCore(def('pistol'), new AmmoPool({}));
+    const pool = new AmmoPool({ '.38': 48 });
+    pool.set('.38', 18);
+    const core = new WeaponCore(def('pistol'), pool);
     expect(core.mag).toBe(6);
     for (let i = 0; i < 5; i++) expect(run(core, 0.4, FIRE)).toEqual(['fire']);
     expect(run(core, 0.4, FIRE)).toEqual(['fire', 'reloadStart']);
@@ -253,6 +255,7 @@ describe('magazine weapons', () => {
     expect(core.mag).toBe(0);
     expect(run(core, 1.1, { ...IDLE, reload: true })).toEqual(['reloadStart', 'insert']);
     expect(core.mag).toBe(6);
+    expect(pool.amount('.38')).toBe(12);
     expect(core.reloading).toBe(true);
     core.cancel();
     expect(core.mag).toBe(6);
@@ -260,9 +263,12 @@ describe('magazine weapons', () => {
   });
 
   it('finishes a partial cylinder with a single loader and no extra shot', () => {
-    const core = new WeaponCore(def('pistol'), new AmmoPool({}), 4);
+    const pool = new AmmoPool({ '.38': 48 });
+    pool.set('.38', 18);
+    const core = new WeaponCore(def('pistol'), pool, 4);
     expect(run(core, 2, { ...IDLE, reload: true })).toEqual(['reloadStart', 'insert', 'reloadDone']);
     expect(core.mag).toBe(6);
+    expect(pool.amount('.38')).toBe(16);
   });
 
   it('smg is full auto at its fire interval', () => {
@@ -306,14 +312,17 @@ describe('magazine weapons', () => {
     expect(pool.amount('9MM')).toBe(0);
   });
 
-  it('revolver has infinite reserve and never drains the pool', () => {
-    const pool = new AmmoPool({ '9MM': 180 });
+  it('revolver reloads only what its own .38 pool holds', () => {
+    const pool = new AmmoPool({ '9MM': 180, '.38': 48 });
     pool.set('9MM', 20);
+    pool.set('.38', 4);
     const core = new WeaponCore(def('pistol'), pool, 0);
-    expect(core.reserve).toBe(-1);
+    expect(core.reserve).toBe(4);
     run(core, 3, { fire: false, fireHeld: false, reload: true });
-    expect(core.mag).toBe(6);
+    expect(core.mag).toBe(4);
+    expect(pool.amount('.38')).toBe(0);
     expect(pool.amount('9MM')).toBe(20);
+    expect(core.canReload()).toBe(false);
   });
 });
 
@@ -351,7 +360,12 @@ describe('weapon pickups', () => {
     expect(guns.currentId).toBe('machete');
     expect(guns.hud().weapons.filter(w => w.owned).map(w => w.slot)).toEqual([1]);
     expect(guns.give('pistol')).toBe(true);
-    expect(guns.give('pistol')).toBe(false);
+    expect(guns.snapshot().ammo['.38']).toBe(18);
+    // Each further revolver adds six rounds until the 48-round reserve is full.
+    let extra = 0;
+    while (guns.give('pistol')) extra++;
+    expect(extra).toBe(5);
+    expect(guns.snapshot().ammo['.38']).toBe(48);
     expect(guns.give('smg')).toBe(true);
     expect(guns.give('smg')).toBe(true);
     expect(guns.give('smg')).toBe(false);
@@ -426,5 +440,30 @@ describe('reloadPose', () => {
     run(core, 0.5);
     expect(core.phase).toBe('idle');
     expect(reloadPose(core)).toBe(0);
+  });
+});
+
+describe('campaign loadout', () => {
+  it('carries owned guns, loaded rounds, spare ammo and the drawn weapon', () => {
+    const guns = new Weapons({} as GameContext);
+    guns.give('pistol');
+    guns.give('shotgun');
+    const kit = guns.snapshot();
+    expect(kit).toMatchObject({ weapons: ['machete', 'pistol', 'shotgun'], current: 'shotgun', ammo: { '.38': 18, SHELLS: 6 } });
+    const next = new Weapons({} as GameContext);
+    next.restore({ ...kit, mags: { ...kit.mags, shotgun: 2 } });
+    expect(next.currentId).toBe('shotgun');
+    expect(next.has('smg')).toBe(false);
+    expect(next.hud()).toMatchObject({ ammoMag: 2, ammoReserve: 6 });
+  });
+
+  it('fills a level loadout that names only weapons and caps ammo at the reserve size', () => {
+    const guns = new Weapons({} as GameContext);
+    guns.restore({ weapons: ['pistol', 'smg', 'rocket'], ammo: { SHELLS: 999 } });
+    expect(guns.currentId).toBe('smg');
+    expect(guns.has('machete')).toBe(true);
+    expect(guns.hud().ammoReserve).toBe(90);
+    expect(guns.snapshot().ammo).toEqual({ '.38': 18, '9MM': 90 });
+    expect(guns.addAmmo('SHELLS', 1)).toBe(false);
   });
 });

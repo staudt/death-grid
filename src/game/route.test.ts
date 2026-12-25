@@ -13,7 +13,7 @@ const bank = createBank(pack.textures);
 const level = () => structuredClone(rooftops) as unknown as LevelDataV2;
 
 interface FakeSentry {
-  x: number; y: number; kind: EnemyName; facing: number; alive: boolean; roused: boolean;
+  x: number; y: number; kind: EnemyName; facing?: number; alive: boolean; roused: boolean;
   lead?: { x: number; y: number };
   alert(x: number, y: number): void;
 }
@@ -26,7 +26,7 @@ function fakeEnemies() {
     get aliveCount() { return placed.filter(s => s.alive).length; },
     get awake() { return placed.filter(s => s.alive && s.roused).length; },
     kill() { for (const s of placed) { s.alive = false; s.roused = true; } },
-    spawn(x: number, y: number, kind: EnemyName, facing: number) {
+    spawn(x: number, y: number, kind: EnemyName, facing?: number) {
       const s: FakeSentry = {
         x, y, kind, facing, alive: true, roused: false,
         alert(x: number, y: number) { this.roused = true; this.lead = { x, y }; },
@@ -172,4 +172,44 @@ it('checks brush and explicit route markers before play', () => {
   expect(pack.validateLevel(data)).toEqual([]);
   data.entities = data.entities.filter(e => e.type !== 'zombie_spawn');
   expect(pack.validateLevel(data)).toContain('Encounter needs an enemy spawn in group yard');
+});
+
+it('keeps ambushers hidden until their trigger, then raises them hunting', () => {
+  const data = level();
+  data.entities.push(
+    { type: 'encounter', x: 9.5, y: 4.5, group: 'trap' },
+    { type: 'zombie_spawn', x: 8.5, y: 2.5, group: 'trap', ambush: true },
+    { type: 'zombie_spawn', x: 8.5, y: 6.5, group: 'trap', ambush: true, enemy: 'sprinter' },
+  );
+  expect(pack.validateLevel(data)).toEqual([]);
+  const map = new GameMap(data, bank);
+  const enemies = fakeEnemies();
+  const route = new Route(map, enemies);
+  const before = enemies.placed.length;
+  route.update(1.5, 4.5);
+  enemies.kill();
+  route.update(4.5, 4.5);
+  // Everyone placed is dead, but the trap hasn't been sprung, so the exit stays shut.
+  expect(route.update(17.5, 4.5)).toBe('blocked');
+  route.update(9.5, 4.5);
+  const risen = enemies.placed.slice(before);
+  expect(risen.map(s => [s.kind, s.facing])).toEqual([['possessed', undefined], ['sprinter', undefined]]);
+  expect(route.update(17.5, 4.5)).toBe('blocked');
+  for (const s of risen) s.alive = false;
+  expect(route.update(17.6, 4.5)).toBe('victory');
+});
+
+it('rejects an ambush that nothing can spring', () => {
+  const data = level();
+  data.entities.push({ type: 'zombie_spawn', x: 8.5, y: 2.5, group: 'lonely', ambush: true });
+  expect(pack.validateLevel(data)).toContain('Ambush needs an encounter trigger in group lonely');
+});
+
+it('counts a group wiped out before it was roused as cleared', () => {
+  const map = new GameMap(level(), bank);
+  const enemies = fakeEnemies();
+  const route = new Route(map, enemies);
+  for (const s of enemies.placed) s.alive = false;
+  route.update(1.5, 4.5);
+  expect(route.update(17.5, 4.5)).toBe('victory');
 });
